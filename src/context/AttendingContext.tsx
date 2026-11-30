@@ -8,9 +8,6 @@ import { toast } from '@/hooks/use-toast';
 const KEY = 'sync.attending.v1';
 const PREFS_KEY = 'sync.attending.prefs.v1';
 
-/** Demo profile (created at login, no onboarding) starts with a few registered
- *  Porto events so the calendar shows real content instead of empty states. */
-const DEMO_SEED_ATTENDING = ['8', '21', '14'];
 
 export type ReminderMethod = 'none' | 'sms' | 'email';
 
@@ -41,19 +38,11 @@ export const useAttending = () => {
   return ctx;
 };
 
-const SEEDED_KEY = 'sync.attending.seeded.v1';
-
 const loadSet = (): Set<string> => {
   if (typeof window === 'undefined') return new Set();
   try {
+    // Only events the member registered for themselves; no sample calendar.
     const raw = window.localStorage.getItem(KEY);
-    const profile = getUserProfile();
-    const isDemo = !!profile && !profile.onboardedAt;
-    // Demo persona gets a seeded calendar exactly once; later removals stick.
-    if (isDemo && (!raw || raw === '[]') && !window.localStorage.getItem(SEEDED_KEY)) {
-      window.localStorage.setItem(SEEDED_KEY, '1');
-      return new Set(DEMO_SEED_ATTENDING);
-    }
     return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
   } catch { return new Set(); }
 };
