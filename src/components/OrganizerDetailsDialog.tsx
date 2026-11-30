@@ -3,6 +3,9 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { Organizer } from '@/types/event';
 import { Star, MapPin, Calendar, Instagram, Linkedin, Mail, Quote } from 'lucide-react';
 import { format } from 'date-fns';
+import { useMemo } from 'react';
+import { useEvents } from '@/context/EventsContext';
+import { hostProfileFromEvents } from '@/lib/hostProfile';
 
 interface Props {
   organizer: Organizer;
@@ -10,33 +13,25 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-const fallbackPhotos = [
-  'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=800&h=500&fit=crop',
-  'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800&h=500&fit=crop',
-  'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800&h=500&fit=crop',
-  'https://images.unsplash.com/photo-1543007630-9710e4a00a20?w=800&h=500&fit=crop',
-  'https://images.unsplash.com/photo-1496843916299-590492c751f4?w=800&h=500&fit=crop',
-  'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=800&h=500&fit=crop',
-  'https://images.unsplash.com/photo-1505236858219-8359eb29e329?w=800&h=500&fit=crop',
-];
-
-
 const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
-  const photos = organizer.photos?.length ? organizer.photos : [
-    ...(organizer.avatar ? [organizer.avatar.replace(/w=\d+&h=\d+/, 'w=800&h=500')] : []),
-    ...fallbackPhotos,
-  ].slice(0, 8);
+  const { events } = useEvents();
+  // Built from the host's own events in SYNC: their categories and their event photos.
+  const fromEvents = useMemo(() => hostProfileFromEvents(organizer.name, events), [organizer.name, events]);
+  const photos = organizer.photos?.length ? organizer.photos : fromEvents.photos;
   // Real reviews only; none are collected yet.
   const testimonials = organizer.testimonials ?? [];
   // Only the host's own words; no invented bio.
   const bio = organizer.bio?.trim();
-  const eventTypes = organizer.eventTypes?.length ? organizer.eventTypes : ['Weekly meetups', 'Beginner-friendly sessions', 'Social mixers', 'Seasonal special events'];
+  const eventTypes = organizer.eventTypes?.length ? organizer.eventTypes : fromEvents.types;
+  const social = organizer.social;
+  const hasSocial = !!(social?.instagram || social?.linkedin || social?.email);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
         <div className="overflow-y-auto">
-          {/* Carousel */}
+          {/* Carousel: the host's own event photos only */}
+          {photos.length > 0 && (
           <Carousel className="w-full">
             <CarouselContent>
               {photos.map((src, i) => (
@@ -47,15 +42,16 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <CarouselPrevious className="left-2" />
-            <CarouselNext className="right-2" />
+            {photos.length > 1 && <CarouselPrevious className="left-2" />}
+            {photos.length > 1 && <CarouselNext className="right-2" />}
           </Carousel>
+          )}
 
           <div className="px-6 py-5 space-y-5">
             {/* Header */}
             <div className="flex items-start gap-3">
               {organizer.avatar && (
-                <img src={organizer.avatar} alt={organizer.name} className="w-16 h-16 rounded-full object-cover -mt-12 ring-4 ring-background" />
+                <img src={organizer.avatar} alt={organizer.name} className={`w-16 h-16 rounded-full object-cover ring-4 ring-background ${photos.length > 0 ? '-mt-12' : ''}`} />
               )}
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg font-light tracking-[0.015em] text-foreground">{organizer.name}</h2>
@@ -92,6 +88,7 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
             )}
 
             {/* Event types */}
+            {eventTypes.length > 0 && (
             <section>
               <h3 className="text-sm font-semibold text-foreground mb-2">Types of events</h3>
               <div className="flex flex-wrap gap-1.5">
@@ -100,6 +97,7 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
                 ))}
               </div>
             </section>
+            )}
 
             {/* Testimonials */}
             <section>
@@ -124,7 +122,7 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
             </section>
 
             {/* Social */}
-            {organizer.social && (
+            {hasSocial && (
               <section>
                 <h3 className="text-sm font-semibold text-foreground mb-2">Connect</h3>
                 <div className="flex items-center gap-2">
