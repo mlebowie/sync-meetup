@@ -78,6 +78,8 @@ export interface Event {
   title: string;
   description: string;
   date: Date;
+  /** Last day of an event that runs over several days (a market from 5 to 8 Dec). */
+  endDate?: Date;
   time: string;
   location: string;
   imageUrl: string;

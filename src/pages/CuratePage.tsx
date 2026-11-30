@@ -22,7 +22,7 @@ import AddPartnerEventDialog from '@/components/AddPartnerEventDialog';
 import PartnerLinksDialog from '@/components/PartnerLinksDialog';
 import RemoveEventDialog from '@/components/RemoveEventDialog';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
-import { isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
+import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
 import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImagePlus, Link2 } from 'lucide-react';
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -132,7 +132,8 @@ const CuratePage = () => {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<Row>>({});
   // Date and times are edited in Porto time, then converted on save.
-  const [when, setWhen] = useState({ date: '', start: '', end: '' });
+  // lastDay is set only for an event over several days (a market from 5 to 8 Dec).
+  const [when, setWhen] = useState({ date: '', lastDay: '', start: '', end: '' });
   const [repeat, setRepeat] = useState<RepeatValue>({ recurrence: 'one-off', until: '' });
   const [repeatTouched, setRepeatTouched] = useState(false);
   // Edit every upcoming date of a series, not just this one.
@@ -147,7 +148,11 @@ const CuratePage = () => {
     // Waiting shows only events at least 24 hours away, so anything reviewed can
     // still be published in time. Published hides events that have passed.
     if (tab === 'pending') query = query.gte('starts_at', new Date(Date.now() + 24 * 3600_000).toISOString());
-    if (tab === 'approved') query = query.gte('starts_at', new Date().toISOString());
+    // An event over several days stays in Published until its last day ends.
+    if (tab === 'approved') {
+      const now = new Date().toISOString();
+      query = query.or(`starts_at.gte.${now},ends_at.gte.${now}`);
+    }
     const { data, error } = await query.order('starts_at', { ascending: true }).limit(300);
     if (error) {
       toast({ title: 'Could not load events', description: error.message });
@@ -282,7 +287,13 @@ const CuratePage = () => {
     setEditing(row.id);
     setDraft({ ...row, category: normalizeCategory(row.category, row.title) });
     const start = isoToLisbon(row.starts_at);
-    setWhen({ date: start.date, start: start.time, end: row.ends_at ? isoToLisbon(row.ends_at).time : '' });
+    const end = row.ends_at ? isoToLisbon(row.ends_at) : null;
+    setWhen({
+      date: start.date,
+      lastDay: end && isMultiDay(row.starts_at, row.ends_at) ? end.date : '',
+      start: start.time,
+      end: end ? end.time : '',
+    });
     // Only repeats switched on in SYNC show here; a source's own "weekly" is a hint.
     setRepeat({
       recurrence: (row.generate_dates ? row.recurrence : 'one-off') as Repeat,
@@ -323,10 +334,21 @@ const CuratePage = () => {
       toast({ title: 'Add a date and start time' });
       return;
     }
+    const multiDay = !!when.lastDay && when.lastDay !== when.date;
+    if (multiDay && when.lastDay < when.date) {
+      toast({ title: 'The last day must be after the first day' });
+      return;
+    }
     const startsAt = lisbonToIso(when.date, when.start);
-    // An end time earlier than the start (e.g. 23:00–01:00) runs past midnight.
-    let endsAt: string | null = when.end ? lisbonToIso(when.date, when.end) : null;
-    if (endsAt && endsAt <= startsAt) endsAt = new Date(new Date(endsAt).getTime() + 86_400_000).toISOString();
+    // Over several days, the event runs until closing time on its last day
+    // (or the end of that day); the card shows the daily hours.
+    // Otherwise an end time earlier than the start (e.g. 23:00–01:00) runs past midnight.
+    let endsAt: string | null = multiDay
+      ? lisbonToIso(when.lastDay, when.end || '23:59')
+      : when.end
+        ? lisbonToIso(when.date, when.end)
+        : null;
+    if (!multiDay && endsAt && endsAt <= startsAt) endsAt = new Date(new Date(endsAt).getTime() + 86_400_000).toISOString();
     setBusy(id);
     const patch = {
       starts_at: startsAt,
@@ -404,6 +426,10 @@ const CuratePage = () => {
           const sibStart = lisbonToIso(day, when.start);
           let sibEnd: string | null = when.end ? lisbonToIso(day, when.end) : null;
           if (sibEnd && sibEnd <= sibStart) sibEnd = new Date(new Date(sibEnd).getTime() + 86_400_000).toISOString();
+          // Each date of a series over several days lasts as long as this one.
+          if (multiDay && endsAt) {
+            sibEnd = new Date(new Date(sibStart).getTime() + (new Date(endsAt).getTime() - new Date(startsAt).getTime())).toISOString();
+          }
           await supabase
             .from('events')
             // Tags (Waitlist, partner) stay per date.
@@ -572,7 +598,11 @@ const CuratePage = () => {
                         </Badge>
                         <span className="text-muted-foreground">
                           {dayLabel(row.starts_at)}
-                          {row.ends_at ? `–${isoToLisbon(row.ends_at).time}` : ''}
+                          {row.ends_at
+                            ? isMultiDay(row.starts_at, row.ends_at)
+                              ? ` → ${dayLabel(row.ends_at)} (daily${row.time_label ? `, ${row.time_label}` : ''})`
+                              : `–${isoToLisbon(row.ends_at).time}`
+                            : ''}
                         </span>
                         {row.review_note && (
                           <Badge className="bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-100" title={row.review_note}>
@@ -610,9 +640,9 @@ const CuratePage = () => {
                             onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
                             placeholder="Title"
                           />
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-2 gap-2">
                             <label className="space-y-1 text-xs text-muted-foreground">
-                              Date
+                              {when.lastDay ? 'First day' : 'Date'}
                               <Input
                                 type="date"
                                 value={when.date}
@@ -620,7 +650,18 @@ const CuratePage = () => {
                               />
                             </label>
                             <label className="space-y-1 text-xs text-muted-foreground">
-                              Starts
+                              Last day (optional, for events over several days)
+                              <Input
+                                type="date"
+                                value={when.lastDay}
+                                min={when.date || undefined}
+                                onChange={(e) => setWhen((w) => ({ ...w, lastDay: e.target.value }))}
+                              />
+                            </label>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="space-y-1 text-xs text-muted-foreground">
+                              {when.lastDay ? 'Opens each day' : 'Starts'}
                               <Input
                                 type="time"
                                 value={when.start}
@@ -628,7 +669,7 @@ const CuratePage = () => {
                               />
                             </label>
                             <label className="space-y-1 text-xs text-muted-foreground">
-                              Ends (optional)
+                              {when.lastDay ? 'Closes each day (optional)' : 'Ends (optional)'}
                               <Input
                                 type="time"
                                 value={when.end}

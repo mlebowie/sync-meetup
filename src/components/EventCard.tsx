@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
 import { MessageSquare, Heart, TrendingUp, UserPlus, Forward, Ticket } from 'lucide-react';
-import { format } from 'date-fns';
 import ParticipantAvatars from './ParticipantAvatars';
 import OrganizerPopover from './OrganizerPopover';
 import EventDetailsModal from './EventDetailsModal';
@@ -31,6 +30,7 @@ import TicketSheet from './TicketSheet';
 import SignupSheet from './SignupSheet';
 import { takePendingIntent, IntentAction } from '@/lib/pendingIntent';
 import { startTime24 } from '@/lib/startTime';
+import { eventDayLabel } from '@/lib/eventDay';
 
 interface EventCardProps {
   event: Event;
@@ -336,7 +336,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
             <div className="flex items-center justify-between gap-3 whitespace-nowrap">
               <span className="flex items-center gap-2">
                 <Calendar06 className="h-4 w-4 shrink-0 text-primary-text" />
-                {format(event.date, 'EEE, MMM d')}
+                {eventDayLabel(event)}
               </span>
               <span className="flex items-center gap-2">
                 <Clock01 className="h-4 w-4 shrink-0 text-primary-text" />
