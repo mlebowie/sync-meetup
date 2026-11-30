@@ -54,8 +54,8 @@ function hash(str: string): number {
 
 const womenParticipants = mockParticipants.filter((p) => mockWomenParticipantIds.includes(p.id));
 
-/** Sample attendee faces; women-only events only ever show women. */
-function facesFor(id: string, womenOnly = false): Participant[] {
+/** Sample attendee faces for admin test mode only; women-only events only ever show women. */
+export function sampleFacesFor(id: string, womenOnly = false): Participant[] {
   const pool = womenOnly ? womenParticipants : mockParticipants;
   const h = hash(id);
   const count = Math.min(2 + (h % 3), pool.length);
@@ -71,16 +71,18 @@ function timeLabel(date: Date, raw: string | null): string {
 
 export function rowToEvent(row: EventRow): Event {
   const date = new Date(row.starts_at);
-  const h = hash(row.id);
   const soldOut = (row.tags ?? []).includes('sold-out');
   // Control tags change how the event behaves; they aren't shown as topics.
   const visibleTags = (row.tags ?? []).filter(t => t !== 'sold-out' && t !== 'sync-partner' && t !== 'featured');
-  const capacity = Math.max(
-    (row.attendee_count ?? 6 + (h % 22)) + 1,
-    row.capacity ?? (row.attendee_count ?? 6 + (h % 22)) + 4 + (h % 14),
-  );
+  // Only numbers taken from the event's own page; 0 means unknown (nothing is made up).
+  // Fullness comes from the curator's sold-out tag, never from these numbers.
+  const going = row.attendee_count ?? 0;
+  const knownCapacity = row.capacity ?? 0;
+  const capacity = soldOut
+    ? Math.max(knownCapacity, going, 1)
+    : knownCapacity > 0 ? Math.max(knownCapacity, going + 1) : 0;
   // Sold-out events show as full, so the card offers the waitlist instead of registration.
-  const attendees = soldOut ? capacity : row.attendee_count ?? 6 + (h % 22);
+  const attendees = soldOut ? capacity : going;
   const source = (['meetup', 'eventbrite', 'luma', 'agenda-porto', 'porto-coffee-week', 'expat-girls-porto', 'partner', 'fisga', 'ma-to'] as const).includes(
     row.source as 'meetup',
   )
@@ -101,7 +103,8 @@ export function rowToEvent(row: EventRow): Event {
     groupSize: (row.group_size as GroupSize) ?? 'medium',
     maxParticipants: capacity,
     currentParticipants: attendees,
-    participants: facesFor(row.id, row.women_only ?? false),
+    // No real attendee list yet: faces are added only in admin test mode (EventsContext).
+    participants: [],
     category: normalizeCategory(row.category, row.title),
     tags: visibleTags.length ? visibleTags : [row.category || 'social'],
     partner: (row.tags ?? []).includes('sync-partner'),
@@ -124,10 +127,11 @@ export function rowToEvent(row: EventRow): Event {
           id: `org-${hash(row.organizer_name)}`,
           name: row.organizer_name,
           type: 'company',
-          rating: 4.3 + ((h % 6) / 10),
-          reviewCount: 12 + (h % 90),
+          // No reviews or hosting history are collected yet, so none are shown (0 = hidden).
+          rating: 0,
+          reviewCount: 0,
           location: 'Porto, Portugal',
-          eventsHosted: 4 + (h % 40),
+          eventsHosted: 0,
           // Only the host's own words, entered while curating.
           bio: row.organizer_bio?.trim() || undefined,
           social: {},

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rowToEvent } from '@/lib/liveEvents';
+import { rowToEvent, sampleFacesFor } from '@/lib/liveEvents';
 import { mockWomenParticipantIds } from '@/data/mockData';
 
 const baseRow = {
@@ -12,12 +12,17 @@ const baseRow = {
   tags: [],
 };
 
-describe('women-only attendee faces', () => {
-  it('only shows women on women-only events', () => {
+describe('attendee faces', () => {
+  it('shows no made-up attendees on real events', () => {
+    const event = rowToEvent({ ...baseRow, id: 'event-1', women_only: false } as never);
+    expect(event.participants).toEqual([]);
+  });
+
+  it('test-mode sample faces only show women on women-only events', () => {
     for (let i = 0; i < 50; i++) {
-      const event = rowToEvent({ ...baseRow, id: `event-${i}`, women_only: true } as never);
-      expect(event.participants.length).toBeGreaterThan(0);
-      for (const p of event.participants) expect(mockWomenParticipantIds).toContain(p.id);
+      const faces = sampleFacesFor(`event-${i}`, true);
+      expect(faces.length).toBeGreaterThan(0);
+      for (const p of faces) expect(mockWomenParticipantIds).toContain(p.id);
     }
   });
 });

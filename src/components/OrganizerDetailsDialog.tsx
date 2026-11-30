@@ -20,19 +20,14 @@ const fallbackPhotos = [
   'https://images.unsplash.com/photo-1505236858219-8359eb29e329?w=800&h=500&fit=crop',
 ];
 
-const fallbackTestimonials = [
-  { author: 'Sofia M.', rating: 5, text: 'Consistently well-run events. The host actually remembers your name by week two.', date: new Date() },
-  { author: 'Diego R.', rating: 5, text: 'Showed up solo, left with three people I still meet up with.', date: new Date() },
-  { author: 'Marta L.', rating: 4, text: 'Always on time, well-organised, and the group is friendly to newcomers.', date: new Date() },
-];
 
 const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
   const photos = organizer.photos?.length ? organizer.photos : [
     ...(organizer.avatar ? [organizer.avatar.replace(/w=\d+&h=\d+/, 'w=800&h=500')] : []),
     ...fallbackPhotos,
   ].slice(0, 8);
-  const testimonials = organizer.testimonials?.length ? organizer.testimonials :
-    (organizer.recentReview ? [organizer.recentReview, ...fallbackTestimonials] : fallbackTestimonials);
+  // Real reviews only; none are collected yet.
+  const testimonials = organizer.testimonials ?? [];
   // Only the host's own words; no invented bio.
   const bio = organizer.bio?.trim();
   const eventTypes = organizer.eventTypes?.length ? organizer.eventTypes : ['Weekly meetups', 'Beginner-friendly sessions', 'Social mixers', 'Seasonal special events'];
@@ -67,18 +62,24 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
                 <p className="text-xs text-muted-foreground capitalize">
                   {organizer.type === 'company' ? 'Organization' : 'Host'} · {organizer.location}
                 </p>
+                {(organizer.reviewCount > 0 || organizer.eventsHosted > 0) && (
                 <div className="flex items-center gap-2 mt-1 text-xs">
+                  {organizer.reviewCount > 0 && (
                   <span className="flex items-center gap-1">
                     <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
                     <span className="font-semibold text-foreground">{organizer.rating.toFixed(1)}</span>
                     <span className="text-muted-foreground">({organizer.reviewCount} reviews)</span>
                   </span>
-                  <span className="text-muted-foreground">·</span>
+                  )}
+                  {organizer.reviewCount > 0 && organizer.eventsHosted > 0 && <span className="text-muted-foreground">·</span>}
+                  {organizer.eventsHosted > 0 && (
                   <span className="flex items-center gap-1 text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5" />
                     {organizer.eventsHosted} events hosted
                   </span>
+                  )}
                 </div>
+                )}
               </div>
             </div>
 
@@ -103,6 +104,7 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
             {/* Testimonials */}
             <section>
               <h3 className="text-sm font-semibold text-foreground mb-2">Testimonials</h3>
+              {testimonials.length === 0 && <p className="text-sm text-muted-foreground">No reviews yet.</p>}
               <div className="space-y-2">
                 {testimonials.slice(0, 5).map((t, i) => (
                   <div key={i} className="p-3 rounded-lg border bg-card">

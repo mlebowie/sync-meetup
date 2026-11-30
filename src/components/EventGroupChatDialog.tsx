@@ -97,7 +97,7 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
         <DialogHeader className="p-4 border-b">
           <DialogTitle className="text-base font-display">{event.title}</DialogTitle>
           <DialogDescription className="text-xs">
-            Group chat · {event.currentParticipants} attendees · {format(event.date, 'MMM d')}
+            Group chat{event.currentParticipants > 0 ? ` · ${event.currentParticipants} attendees` : ''} · {format(event.date, 'MMM d')}
             <span className="block mt-1 text-muted-foreground">
               This chat disappears <span className="font-semibold text-foreground">48 hours</span> after the event takes place.
             </span>
