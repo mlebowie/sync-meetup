@@ -144,11 +144,13 @@ Deno.serve(async (req) => {
             `if no year is given, use the next occurrence. Write the description in clear English (translate if needed), ` +
             `2-4 sentences, no emojis or hashtags. Never invent facts: use null when something is not stated.\n` +
             `Reply with JSON only:\n` +
-            `{"title":string,"description":string,"date":"YYYY-MM-DD"|null,"start_time":"HH:MM"|null,"end_time":"HH:MM"|null,` +
+            `{"title":string,"description":string,"date":"YYYY-MM-DD"|null,"last_day":"YYYY-MM-DD"|null,"start_time":"HH:MM"|null,"end_time":"HH:MM"|null,` +
             `"venue_name":string|null,"address":string|null,"price":string|null,"is_free":boolean|null,` +
             `"category":one of ${JSON.stringify(CATEGORIES)},` +
             `"vibe":"chill"|"social"|"lively" (social energy, not physical effort),"group_size":"small"|"medium"|"large",` +
             `"women_only":boolean,"language":string|null,"registration_url":string|null,"warnings":string[]}\n` +
+            `For an event open every day over several days (a market from 5 to 8 December), "date" is the first day, "last_day" the last ` +
+            `and the times are the daily opening hours; otherwise "last_day" is null.\n` +
             `Use "warnings" for anything the curator should double-check (missing date, ambiguous time, not in Porto, not in English).`,
         },
         {
@@ -181,6 +183,10 @@ Deno.serve(async (req) => {
   const startTime =
     typeof raw.start_time === 'string' && /^\d{2}:\d{2}$/.test(raw.start_time) ? raw.start_time : null;
   const endTime = typeof raw.end_time === 'string' && /^\d{2}:\d{2}$/.test(raw.end_time) ? raw.end_time : null;
+  const lastDay =
+    date && typeof raw.last_day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.last_day) && raw.last_day > date
+      ? raw.last_day
+      : null;
   const price = text(raw.price, 60) ?? (raw.is_free === true ? 'Free' : null);
   const imageUrl = await imageLookup;
 
@@ -191,6 +197,7 @@ Deno.serve(async (req) => {
       date,
       start_time: startTime,
       end_time: endTime,
+      last_day: lastDay,
       venue_name: text(raw.venue_name, 200),
       location: text(raw.address, 300),
       price_label: price,

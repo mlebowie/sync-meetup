@@ -31,6 +31,8 @@ interface EventForm {
   date: string;
   start_time: string;
   end_time: string;
+  /** Last day of an event over several days (a market from 5 to 8 Dec). */
+  last_day: string;
   venue_name: string;
   location: string;
   photo: string | null;
@@ -53,6 +55,7 @@ const blank = (): EventForm => ({
   date: '',
   start_time: '',
   end_time: '',
+  last_day: '',
   venue_name: '',
   location: '',
   photo: null,
@@ -102,6 +105,7 @@ const missing = (f: EventForm) =>
     !f.title.trim() && 'title',
     !f.description.trim() && 'description',
     !f.date && 'date',
+    f.date && f.last_day && f.last_day < f.date && 'last day',
     !f.start_time && 'start time',
     !f.venue_name.trim() && 'venue',
     !f.category && 'category',
@@ -134,7 +138,7 @@ export default function PartnerSubmit() {
   const duplicate = (i: number) =>
     setForms((list) => [
       ...list.slice(0, i + 1),
-      { ...list[i], date: '', start_time: '', end_time: '' },
+      { ...list[i], date: '', last_day: '', start_time: '', end_time: '' },
       ...list.slice(i + 1),
     ]);
 
@@ -282,10 +286,11 @@ export default function PartnerSubmit() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor={field(i, 'date')}>
-                        Date<Req />
+                        {f.last_day ? 'First day' : 'Date'}
+                        <Req />
                       </Label>
                       <Input
                         id={field(i, 'date')}
@@ -296,8 +301,25 @@ export default function PartnerSubmit() {
                       />
                     </div>
                     <div className="space-y-2">
+                      <Label htmlFor={field(i, 'last_day')}>Last day</Label>
+                      <Input
+                        id={field(i, 'last_day')}
+                        type="date"
+                        className={bad('last day')}
+                        min={f.date || undefined}
+                        value={f.last_day}
+                        onChange={(e) => update(i, { last_day: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <p className="-mt-1 text-xs text-muted-foreground">
+                    Open every day over several days, like a market? Add the last day, then the daily hours.
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+                    <div className="space-y-2">
                       <Label htmlFor={field(i, 'start_time')}>
-                        Starts<Req />
+                        {f.last_day ? 'Opens each day' : 'Starts'}
+                        <Req />
                       </Label>
                       <Input
                         id={field(i, 'start_time')}
@@ -308,7 +330,7 @@ export default function PartnerSubmit() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor={field(i, 'end_time')}>Ends</Label>
+                      <Label htmlFor={field(i, 'end_time')}>{f.last_day ? 'Closes each day' : 'Ends'}</Label>
                       <Input
                         id={field(i, 'end_time')}
                         type="time"

@@ -55,6 +55,8 @@ interface Draft {
   date: string | null;
   start_time: string | null;
   end_time: string | null;
+  /** Last day of an event over several days (a market from 5 to 8 Dec). */
+  last_day: string | null;
   venue_name: string | null;
   location: string | null;
   price_label: string | null;
@@ -82,6 +84,7 @@ function cleanDraft(raw: Record<string, unknown>): Draft {
     date: isDate(raw.date) ? raw.date : null,
     start_time: isTime(raw.start_time) ? raw.start_time : null,
     end_time: isTime(raw.end_time) ? raw.end_time : null,
+    last_day: isDate(raw.last_day) && isDate(raw.date) && raw.last_day > raw.date ? raw.last_day : null,
     venue_name: text(raw.venue_name, 200),
     location: text(raw.location ?? raw.address, 300),
     price_label: text(raw.price_label ?? raw.price, 60),
@@ -184,7 +187,16 @@ Deno.serve(async (req) => {
         title: d.title,
         description: d.description,
         starts_at: startsAt,
-        ends_at: d.end_time ? lisbonToIso(d.date, d.end_time) : null,
+        // Over several days it ends at closing time on the last day; an end
+        // earlier than the start (23:00–01:00) runs past midnight.
+        ends_at: d.last_day
+          ? lisbonToIso(d.last_day, d.end_time ?? '23:59')
+          : d.end_time
+            ? (() => {
+                const e = lisbonToIso(d.date, d.end_time);
+                return e > startsAt ? e : new Date(new Date(e).getTime() + 86_400_000).toISOString();
+              })()
+            : null,
         time_label: d.end_time ? `${d.start_time}–${d.end_time}` : d.start_time,
         venue_name: d.venue_name,
         location: d.location ?? d.venue_name ?? 'Porto',
