@@ -29,3 +29,22 @@ describe('event categories', () => {
     expect(normalizeCategory(null)).toBe('Social networking');
   });
 });
+
+describe('markets', () => {
+  const src = read('supabase/functions/scrape-events/index.ts');
+  const market = new RegExp(src.match(/const MARKET =\s*\/(.*)\/;/)![1]);
+  const isMarket = (title: string) => market.test(` ${title} `.toLowerCase());
+
+  it('files Christmas markets and fairs as Pop-up events', () => {
+    for (const t of ['Serralves Mercado de Natal', 'Feira de Natal de Matosinhos', 'Christmas Market at Fisga', 'Vintage Market', 'Flea market', 'Makers Fair']) {
+      expect(isMarket(t)).toBe(true);
+    }
+    expect(src).toContain("if (isMarket(raw)) return 'Pop-up events';");
+  });
+
+  it('leaves events that only mention a market alone', () => {
+    for (const t of ['Digital Marketing Meetup', 'Job market talk', 'Concert at Mercado Ferreira Borges', 'Sexta-feira jazz']) {
+      expect(isMarket(t)).toBe(false);
+    }
+  });
+});

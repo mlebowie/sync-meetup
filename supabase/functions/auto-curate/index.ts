@@ -153,7 +153,7 @@ Return JSON with these keys:
 - organizer_name: who organises or hosts the event, exactly as the page names them (the group, venue or person), or null if the page does not say.
 - organizer_bio: 1 to 3 factual sentences from the page's about-the-organiser text, or null.
 - image_url: the event's own image (https), or null if only a logo or placeholder.
-- category: exactly one of: ${CATEGORIES.join(', ')}. The activity decides, not the setting (a photo walk or book club is Arts & culture; a run club is Sports; a club night or DJ set is Music & live events; dance classes and socials are Dance; business networking is Professional development, tech networking is Tech & AI, make-friends socials are Social networking; workshops go where their subject is).
+- category: exactly one of: ${CATEGORIES.join(', ')}. The activity decides, not the setting (a photo walk or book club is Arts & culture; a run club is Sports; a club night or DJ set is Music & live events; dance classes and socials are Dance; business networking is Professional development, tech networking is Tech & AI, make-friends socials are Social networking; workshops go where their subject is; markets, Christmas markets, flea markets and makers' or craft fairs are Pop-up events, even when they sell art).
 - category_unclear: true if two labels fit equally.
 - start_local and end_local: Porto wall-clock times "YYYY-MM-DDTHH:MM" from the page (a time with no zone is Porto time); end_local null if not given.
 - recurrence: "one-off", "weekly", "biweekly" or "monthly", from what the page says.

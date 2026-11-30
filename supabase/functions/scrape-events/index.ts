@@ -1080,7 +1080,22 @@ const AGENDA_SECTION_RULES: [RegExp, string][] = [
   [/famil|kids|criança/, 'Cultural exchange'],
 ];
 
+/**
+ * Markets are Pop-up events, even when they sell art or crafts or Agenda Porto
+ * files them under Art or Family: Christmas markets (Mercado de Natal, Feira de
+ * Natal), flea markets, makers' and craft fairs. Only the title and the
+ * source's own section are read, so a concert that mentions a market in its
+ * description keeps its own label.
+ */
+const MARKET =
+  /christmas (?:market|fair|bazaa?r)|xmas (?:market|fair)|mercad(?:o|inho)s? (?:de |do )?natal|feira (?:de |do )?natal|natal (?:market|fair)|(?:christmas|xmas|holiday|winter|natal|flea|makers'?|crafts?|artisan|vintage|design|art|book|record|vinyl|plant|food|farmers'?|night|street|second-?hand|sunday|saturday) markets?\b|market day|mercadinho|flea|makers'? fair|crafts? fair|bazaa?r/;
+
+function isMarket(raw: RawEvent): boolean {
+  return MARKET.test(` ${raw.title ?? ''} ${raw.category ?? ''} `.toLowerCase());
+}
+
 function canonicalCategory(raw: RawEvent, source?: SourceId): string {
+  if (isMarket(raw)) return 'Pop-up events';
   if (source === 'agenda-porto') {
     const section = ` ${raw.category ?? ''} `.toLowerCase();
     for (const [re, label] of AGENDA_SECTION_RULES) if (re.test(section)) return label;
@@ -1739,7 +1754,8 @@ Deno.serve(async (req) => {
               : raw.organizer_bio
                 ? { organizer_bio: raw.organizer_bio }
                 : {}),
-            category: t?.category ?? canonicalCategory(raw, source),
+            // A market is always a Pop-up event, even if an earlier date was published under another label.
+            category: isMarket(raw) ? 'Pop-up events' : (t?.category ?? canonicalCategory(raw, source)),
             price_label: raw.price?.trim()?.slice(0, 60) || agendaPrice(raw, source),
             attendee_count:
               typeof raw.attendees === 'number' && raw.attendees > 0 ? Math.round(raw.attendees) : null,
