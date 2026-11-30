@@ -16,7 +16,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { lisbonToIso } from '@/lib/lisbonTime';
+import { endsAtIso, lisbonToIso } from '@/lib/lisbonTime';
 import EventFlagToggles from '@/components/EventFlagToggles';
 import RepeatFields, { type RepeatValue } from '@/components/RepeatFields';
 import { EVENT_CATEGORIES } from '@/lib/categories';
@@ -41,6 +41,8 @@ interface Draft {
   date: string | null;
   start_time: string | null;
   end_time: string | null;
+  /** Last day of an event over several days (a market from 5 to 8 Dec). */
+  last_day?: string | null;
   venue_name: string | null;
   location: string | null;
   price_label: string | null;
@@ -139,6 +141,11 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       return;
     }
 
+    if (draft.last_day && draft.last_day < draft.date) {
+      toast({ title: 'The last day must be after the first day' });
+      return;
+    }
+
     setBusy('saving');
     const startsAt = lisbonToIso(draft.date, draft.start_time);
     const sourceEventId = `${slug(organizer)}-${draft.date}-${draft.start_time.replace(':', '')}-${slug(draft.title)}`;
@@ -154,7 +161,7 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       title: draft.title.trim(),
       description: draft.description,
       starts_at: startsAt,
-      ends_at: draft.end_time ? lisbonToIso(draft.date, draft.end_time) : null,
+      ends_at: endsAtIso(draft.date, draft.start_time, draft.end_time, draft.last_day),
       time_label: draft.end_time ? `${draft.start_time}–${draft.end_time}` : draft.start_time,
       venue_name: draft.venue_name,
       image_url: /^https?:\/\//.test(imageUrl.trim()) ? imageUrl.trim() : null,
@@ -298,13 +305,29 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
               <Label>Title</Label>
               <Input value={draft.title} onChange={(e) => field('title', e.target.value)} />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Date</Label>
+                <Label>{draft.last_day ? 'First day' : 'Date'}</Label>
                 <Input type="date" value={draft.date ?? ''} onChange={(e) => field('date', e.target.value || null)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Starts</Label>
+                <Label>Last day (optional)</Label>
+                <Input
+                  type="date"
+                  value={draft.last_day ?? ''}
+                  min={draft.date ?? undefined}
+                  onChange={(e) => field('last_day', e.target.value || null)}
+                />
+              </div>
+            </div>
+            {draft.last_day && (
+              <p className="text-xs text-muted-foreground -mt-1">
+                For an event open every day over these dates. Enter its daily hours below.
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>{draft.last_day ? 'Opens each day' : 'Starts'}</Label>
                 <Input
                   type="time"
                   value={draft.start_time ?? ''}
@@ -312,7 +335,7 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Ends</Label>
+                <Label>{draft.last_day ? 'Closes each day' : 'Ends'}</Label>
                 <Input
                   type="time"
                   value={draft.end_time ?? ''}

@@ -32,6 +32,20 @@ export function isMultiDay(startIso: string, endIso?: string | null): boolean {
   return !!endIso && new Date(endIso).getTime() - new Date(startIso).getTime() >= 24 * 3600_000;
 }
 
+/**
+ * When an event ends, from the form's Porto date and times. With a last day
+ * after the first (a market from 5 to 8 Dec) it ends at closing time on that
+ * day, or at its end with no closing time. Otherwise an end time earlier than
+ * the start (23:00–01:00) runs past midnight.
+ */
+export function endsAtIso(date: string, start: string, end?: string | null, lastDay?: string | null): string | null {
+  if (lastDay && lastDay > date) return lisbonToIso(lastDay, end || '23:59');
+  if (!end) return null;
+  const startsAt = lisbonToIso(date, start);
+  const endsAt = lisbonToIso(date, end);
+  return endsAt > startsAt ? endsAt : new Date(new Date(endsAt).getTime() + 86_400_000).toISOString();
+}
+
 /** The time shown on an event card: "19:00", or "19:00–21:00" with an end time. */
 export function timeLabelFor(start: string, end?: string | null): string {
   return end ? `${start}–${end}` : start;
