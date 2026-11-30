@@ -47,6 +47,7 @@ interface EventForm {
   pet_friendly: boolean;
   register_url: string;
   english: string;
+  host_message: string;
 }
 
 const blank = (): EventForm => ({
@@ -70,6 +71,7 @@ const blank = (): EventForm => ({
   pet_friendly: false,
   register_url: '',
   english: '',
+  host_message: '',
 });
 
 const MAX_EVENTS = 15;
@@ -503,6 +505,21 @@ export default function PartnerSubmit() {
                         <SelectItem value="no">Portuguese only</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor={field(i, 'host_message')}>Message to attendees</Label>
+                    <Textarea
+                      id={field(i, 'host_message')}
+                      rows={3}
+                      maxLength={1000}
+                      placeholder="For example: Look for the yellow umbrella by the entrance. Bring water and comfy shoes."
+                      value={f.host_message}
+                      onChange={(e) => update(i, { host_message: e.target.value })}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Optional. Everyone who registers on SYNC sees it from you in the event's group chat.
+                    </p>
                   </div>
 
                   {gaps.length > 0 && <p className="text-xs text-destructive">Still needed: {gaps.join(', ')}</p>}

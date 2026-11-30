@@ -69,6 +69,8 @@ interface Draft {
   women_only: boolean;
   lgbtq_friendly: boolean;
   pet_friendly: boolean;
+  /** Shown to everyone who registers, as the host's first message in the group chat. */
+  host_message: string | null;
 }
 
 const httpUrl = (v: unknown) => {
@@ -97,6 +99,7 @@ function cleanDraft(raw: Record<string, unknown>): Draft {
     women_only: raw.women_only === true,
     lgbtq_friendly: raw.lgbtq_friendly === true,
     pet_friendly: raw.pet_friendly === true,
+    host_message: text(raw.host_message, 1000),
   };
 }
 
@@ -211,6 +214,8 @@ Deno.serve(async (req) => {
         women_only: d.women_only,
         lgbtq_friendly: d.lgbtq_friendly,
         pet_friendly: d.pet_friendly,
+        // Only sent when written, so submissions keep working if this deploys before the column exists.
+        ...(d.host_message ? { host_message: d.host_message } : {}),
         tags: ['sync-partner'],
         classified: true,
         review_status: 'pending',

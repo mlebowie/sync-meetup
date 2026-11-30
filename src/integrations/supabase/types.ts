@@ -206,6 +206,7 @@ export type Database = {
           whatsapp_url: string | null
           women_only: boolean
           good_first_event: boolean
+          host_message: string | null
         }
         Insert: {
           activity_level?: string | null
@@ -257,6 +258,7 @@ export type Database = {
           whatsapp_url?: string | null
           women_only?: boolean
           good_first_event?: boolean
+          host_message?: string | null
         }
         Update: {
           activity_level?: string | null
@@ -308,6 +310,7 @@ export type Database = {
           whatsapp_url?: string | null
           women_only?: boolean
           good_first_event?: boolean
+          host_message?: string | null
         }
         Relationships: []
       }
