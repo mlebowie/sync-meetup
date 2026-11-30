@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
   const { data: partner } = await supabase
     .from('partner_organisers')
-    .select('id,name,bio,register_url,whatsapp_url,submit_enabled')
+    .select('*')
     .eq('submit_token', token)
     .maybeSingle();
   if (!partner || !partner.submit_enabled) {
@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
   }
 
   const action = body.action;
-  if (action === 'info') return json({ partner: partner.name });
+  if (action === 'info') return json({ partner: partner.name, host_message: partner.host_message ?? null });
 
   if (action === 'submit') {
     const incoming = Array.isArray(body.events) ? body.events.slice(0, MAX_EVENTS_PER_SUBMIT) : [];

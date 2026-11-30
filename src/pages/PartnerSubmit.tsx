@@ -121,6 +121,8 @@ const Req = () => <span className="text-destructive" aria-hidden="true"> *</span
 export default function PartnerSubmit() {
   const { token = '' } = useParams();
   const [partner, setPartner] = useState<string | null>(null);
+  /** The partner's standard message, used on events where they leave the box empty. */
+  const [standardMessage, setStandardMessage] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [forms, setForms] = useState<EventForm[]>([blank()]);
   const [showErrors, setShowErrors] = useState(false);
@@ -130,7 +132,10 @@ export default function PartnerSubmit() {
 
   useEffect(() => {
     call({ token, action: 'info' })
-      .then((d) => setPartner(d.partner))
+      .then((d) => {
+        setPartner(d.partner);
+        setStandardMessage(d.host_message ?? null);
+      })
       .catch((e) => setLinkError(e.message));
   }, [token]);
 
@@ -513,12 +518,14 @@ export default function PartnerSubmit() {
                       id={field(i, 'host_message')}
                       rows={3}
                       maxLength={1000}
-                      placeholder="For example: Look for the yellow umbrella by the entrance. Bring water and comfy shoes."
+                      placeholder={standardMessage ?? 'For example: Look for the yellow umbrella by the entrance. Bring water and comfy shoes.'}
                       value={f.host_message}
                       onChange={(e) => update(i, { host_message: e.target.value })}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Optional. Everyone who registers on SYNC sees it from you in the event's group chat.
+                      {standardMessage
+                        ? 'Optional. Leave it empty to send your standard message (shown above). Everyone who registers on SYNC sees it from you in the event\'s group chat.'
+                        : 'Optional. Everyone who registers on SYNC sees it from you in the event\'s group chat.'}
                     </p>
                   </div>
 

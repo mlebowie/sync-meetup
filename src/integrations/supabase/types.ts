@@ -124,6 +124,7 @@ export type Database = {
           register_url: string | null
           whatsapp_url: string | null
           bio: string | null
+          host_message: string | null
           submit_token: string | null
           submit_enabled: boolean
           auto_merge: boolean
@@ -136,6 +137,7 @@ export type Database = {
           register_url?: string | null
           whatsapp_url?: string | null
           bio?: string | null
+          host_message?: string | null
           submit_token?: string | null
           submit_enabled?: boolean
           auto_merge?: boolean
@@ -148,6 +150,7 @@ export type Database = {
           register_url?: string | null
           whatsapp_url?: string | null
           bio?: string | null
+          host_message?: string | null
           submit_token?: string | null
           submit_enabled?: boolean
           auto_merge?: boolean
