@@ -127,3 +127,25 @@ export const subscribeTestRecaps = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
+
+// --- Sample people: the made-up members (mockParticipants) appear only in test mode. Real members
+// see an event's attendees only once real members register (not yet stored in the database).
+
+let samplePeopleOn = false;
+const samplePeopleListeners = new Set<() => void>();
+
+/** Set by ActivityHistoryProvider whenever test mode is worked out. */
+export const setSamplePeopleOn = (on: boolean) => {
+  if (on === samplePeopleOn) return;
+  samplePeopleOn = on;
+  samplePeopleListeners.forEach(l => l());
+};
+
+export const getSamplePeopleOn = () => samplePeopleOn;
+
+export const subscribeSamplePeople = (listener: () => void) => {
+  samplePeopleListeners.add(listener);
+  return () => {
+    samplePeopleListeners.delete(listener);
+  };
+};

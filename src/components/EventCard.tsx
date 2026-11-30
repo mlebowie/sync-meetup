@@ -89,7 +89,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const wishlisted = isWishlisted(event.id);
   const familiarCount = guest ? 0 : event.participants.filter(p => crossedPathsWith(p.id) > 0).length;
-  const isFull = event.currentParticipants >= event.maxParticipants;
+  const isFull = event.maxParticipants > 0 && event.currentParticipants >= event.maxParticipants;
   const primaryLabel = isAttending
     ? (cancelArmed ? 'Cancel registration?' : 'Attending')
     : isFull ? 'Join Waitlist' : paid ? 'Get tickets' : 'Register';

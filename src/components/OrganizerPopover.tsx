@@ -56,21 +56,25 @@ const OrganizerPopover = ({ organizer, className }: OrganizerPopoverProps) => {
             </div>
           </div>
 
+          {organizer.reviewCount > 0 && (
           <div className="flex items-center gap-2 mt-3">
             <StarRating rating={organizer.rating} />
             <span className="text-sm font-semibold text-foreground">{organizer.rating.toFixed(1)}</span>
             <span className="text-xs text-muted-foreground">({organizer.reviewCount} reviews)</span>
           </div>
+          )}
 
           <div className="flex flex-col gap-1.5 mt-3 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5 text-destructive shrink-0" />
               <span>{organizer.location}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span>{organizer.eventsHosted} events hosted</span>
-            </div>
+            {organizer.eventsHosted > 0 && (
+              <div className="flex items-center gap-2">
+                <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>{organizer.eventsHosted} events hosted</span>
+              </div>
+            )}
           </div>
         </div>
 

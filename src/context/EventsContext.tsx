@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode, useSyncExternalStore } from 'react';
 import { Event } from '@/types/event';
 import { mockEvents } from '@/data/mockData';
-import { fetchLiveEvents } from '@/lib/liveEvents';
+import { fetchLiveEvents, sampleFacesFor } from '@/lib/liveEvents';
+import { getSamplePeopleOn, subscribeSamplePeople } from '@/lib/testMode';
 import { getDailyRotatingEvents } from '@/lib/dailyEvents';
 
 interface EventsContextValue {
@@ -54,15 +55,29 @@ export const EventsProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const sample = useMemo(fallback, []);
+  const samplePeopleOn = useSyncExternalStore(subscribeSamplePeople, getSamplePeopleOn);
+
+  // Attendee faces: sample people in admin test mode only. Everyone else sees none until real
+  // registrations are stored and shared.
+  const events = useMemo(() => {
+    const list = live ?? sample;
+    return list.map(e => ({
+      ...e,
+      participants: samplePeopleOn
+        ? (e.participants.length ? e.participants : sampleFacesFor(e.id, e.womenOnly ?? false))
+        : [],
+    }));
+  }, [live, sample, samplePeopleOn]);
+
   const value = useMemo<EventsContextValue>(
     () => ({
-      events: live ?? sample,
+      events,
       loading,
       isLive: !!live,
       updatedAt,
       error,
     }),
-    [live, sample, loading, updatedAt, error],
+    [events, live, loading, updatedAt, error],
   );
 
   // Render immediately with the sample set so every route (landing, login,

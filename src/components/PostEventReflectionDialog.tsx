@@ -41,7 +41,7 @@ const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
 );
 
 const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Props) => {
-  const { tagAttendee, hasTaggedMe } = useActivityHistory();
+  const { tagAttendee, hasTaggedMe, testOn } = useActivityHistory();
   const { rateEvent } = useEventRatings();
   const { addPhoto } = useEventMedia();
   const { toast } = useToast();
@@ -73,9 +73,10 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
   const options = useMemo<Participant[]>(() => {
     const base = event?.participants ?? [];
     const seen = new Set(base.map(p => p.id));
-    const extra = mockParticipants.filter(p => !seen.has(p.id));
+    // The wider sample pool is for admin test mode only; real members see real co-attendees.
+    const extra = testOn ? mockParticipants.filter(p => !seen.has(p.id)) : [];
     return [...base, ...extra];
-  }, [event?.participants]);
+  }, [event?.participants, testOn]);
 
   if (!event) return null;
 

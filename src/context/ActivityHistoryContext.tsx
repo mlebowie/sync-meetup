@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, ReactNode, use
 import { PastAttendance, TaggedConnection } from '@/types/event';
 import { useAdmin } from '@/hooks/useAdmin';
 import { getUserProfile } from '@/lib/userProfile';
-import { DEMO_CONNECTION_TAGS, DEMO_PAST_ATTENDANCE, isTestMode, lastTestMode, rememberTestMode } from '@/lib/testMode';
+import { DEMO_CONNECTION_TAGS, DEMO_PAST_ATTENDANCE, isTestMode, lastTestMode, rememberTestMode, setSamplePeopleOn } from '@/lib/testMode';
 
 const TEST_TAGS_KEY = 'sync.testTags.v1';
 
@@ -37,6 +37,8 @@ interface ActivityHistoryValue {
   isConnected: (participantId: string) => boolean;
   /** Everyone you are connected with: you tagged each other after the same event. */
   connectionIds: Set<string>;
+  /** Admin test mode is on (sample people and demo shortcuts). */
+  testOn: boolean;
 }
 
 const ActivityHistoryContext = createContext<ActivityHistoryValue | null>(null);
@@ -47,8 +49,6 @@ export const useActivityHistory = () => {
   return ctx;
 };
 
-// Simulate: these mock users have already tagged "me" after past events.
-const SEEDED_TAGS_OF_ME = new Set(['1', '4', '6', '7', '9', '12', '13']);
 
 export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) => {
   const [ownHistory, setHistory] = useState<PastAttendance[]>([]);
@@ -75,6 +75,9 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [adminLoading, isAdmin, sessionEmail, profileVersion],
   );
+
+  // Sample people appear on events only in test mode.
+  useEffect(() => setSamplePeopleOn(testOn), [testOn]);
 
   // Test mode: the past events where you met your demo connections, for "Familiar faces" on cards.
   const history = useMemo<PastAttendance[]>(() => {
@@ -139,7 +142,8 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
   }, []);
 
   // In test mode everyone tags you back, so any tag unlocks a conversation.
-  const hasTaggedMe = useCallback((id: string) => testOn || SEEDED_TAGS_OF_ME.has(id), [testOn]);
+  // Real tag-backs come from the database once tagging is stored there; in test mode everyone tags back.
+  const hasTaggedMe = useCallback((_id: string) => testOn, [testOn]);
 
   const isConnected = useCallback((id: string) => {
     return tags.some(t => t.participantId === id) && hasTaggedMe(id);
@@ -162,7 +166,8 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
     hasTaggedMe,
     isConnected,
     connectionIds,
-  }), [history, addAttendance, seriesCount, crossedPathsWith, topCoAttendees, categoryAffinity, tags, tagAttendee, hasTaggedMe, isConnected, connectionIds]);
+    testOn,
+  }), [history, addAttendance, seriesCount, crossedPathsWith, topCoAttendees, categoryAffinity, tags, tagAttendee, hasTaggedMe, isConnected, connectionIds, testOn]);
 
   return (
     <ActivityHistoryContext.Provider value={value}>{children}</ActivityHistoryContext.Provider>

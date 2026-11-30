@@ -9,6 +9,7 @@ import { Calendar06, Clock01, Marker02 } from './icons/StratisIcons';
 import OrganizerDetailsDialog from './OrganizerDetailsDialog';
 import EventPhotoCarousel from './EventPhotoCarousel';
 import { useEventRatings } from '@/context/EventRatingContext';
+import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { vibeMeta } from '@/lib/vibe';
 import { shareEvent } from '@/lib/shareEvent';
@@ -57,21 +58,6 @@ const sourceNames: Record<string, string> = {
 };
 
 
-function syntheticTestimonials(event: Event) {
-  // Build 2 extra testimonials from past participants for richer social proof
-  const pool = event.participants.slice(0, 2);
-  const quotes = [
-    'Showed up not knowing anyone, left with plans for next week.',
-    'Easy crowd, well-organised. The kind of thing you put on repeat.',
-    'Exactly what the description promised. Came back the next week.',
-  ];
-  return pool.map((p, i) => ({
-    author: p.name,
-    rating: 5,
-    text: quotes[i % quotes.length],
-  }));
-}
-
 // V1: switch on once the friend-worthy score is defined and based on real answers, not sample data.
 const SHOW_FRIEND_SCORE = false;
 
@@ -79,10 +65,12 @@ const EventDetailsModal = ({
   event, open, onOpenChange, isAttending, cancelArmed = false, onAttend, primaryLabel, priceLabel, onOpenGroupChat, onParticipantClick, guest = false,
 }: EventDetailsModalProps) => {
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
-  const { friendScore, ratingCount } = useEventRatings();
+  const { friendScore, ratingCount, ratings } = useEventRatings();
   const wishlisted = isWishlisted(event.id);
   const org = event.organizer;
-  const extraTestimonials = syntheticTestimonials(event);
+  // Only real comments left on the "Would you bring a friend?" step after this event.
+  const testimonials = ratings.filter(r => r.eventId === event.id && r.comment?.trim());
+  const myName = getUserProfile()?.firstName?.trim() || 'A member';
   const [orgOpen, setOrgOpen] = useState(false);
   const testimonialsRef = useRef<HTMLElement>(null);
   
@@ -250,13 +238,15 @@ const EventDetailsModal = ({
                       {isAttending ? <MessageSquare className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
                       Group chat
                     </button>
-                    <span className="flex items-center gap-1 text-xs text-sage-deep">
-                      <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
-                      {org.rating.toFixed(1)} ({org.reviewCount} reviews)
-                    </span>
+                    {org.reviewCount > 0 && (
+                      <span className="flex items-center gap-1 text-xs text-sage-deep">
+                        <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+                        {org.rating.toFixed(1)} ({org.reviewCount} reviews)
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs md:text-sm text-sage-deep mt-0.5">
-                    {org.eventsHosted} events hosted · {org.location}
+                    {org.eventsHosted > 0 ? `${org.eventsHosted} events hosted · ` : ''}{org.location}
                   </p>
                   <button onClick={() => setOrgOpen(true)} className="text-sm font-semibold text-primary-text hover:underline mt-1">
                     View host profile →
@@ -281,25 +271,23 @@ const EventDetailsModal = ({
           {/* Testimonials */}
           <section ref={testimonialsRef} id={`event-testimonials-${event.id}`} className="scroll-mt-4">
             <h3 className="text-base md:text-lg font-bold leading-snug text-foreground mb-2">What people said</h3>
-            <div className="space-y-2">
-              {org?.recentReview && (
-                <div className="p-4 rounded-xl border border-sage/40 bg-white/60">
-                  <Quote className="h-4 w-4 text-primary-text mb-1" />
-                  <p className="text-sm md:text-base text-foreground">"{org.recentReview.text}"</p>
-                  <p className="text-xs md:text-sm font-semibold text-sage-deep mt-1">{org.recentReview.author}</p>
-                </div>
-              )}
-              {extraTestimonials.map((t, i) => (
-                <div key={i} className="p-4 rounded-xl border border-sage/40 bg-white/60">
-                  <Quote className="h-4 w-4 text-primary-text mb-1" />
-                  <p className="text-sm md:text-base text-foreground">"{t.text}"</p>
-                  <p className="text-xs md:text-sm font-semibold text-sage-deep mt-1">{t.author}</p>
-                </div>
-              ))}
-            </div>
+            {testimonials.length === 0 ? (
+              <p className="text-sm text-sage-deep">No reviews yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {testimonials.map(t => (
+                  <div key={t.eventId + t.ratedAt} className="p-4 rounded-xl border border-sage/40 bg-white/60">
+                    <Quote className="h-4 w-4 text-primary-text mb-1" />
+                    <p className="text-sm md:text-base text-foreground">"{t.comment!.trim()}"</p>
+                    <p className="text-xs md:text-sm font-semibold text-sage-deep mt-1">{myName}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
-          {/* Attendees */}
+          {/* Attendees (only once there are real ones to show) */}
+          {event.participants.length > 0 && (
           <section>
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-base md:text-lg font-bold leading-snug text-foreground">Who's going</h3>
@@ -322,6 +310,7 @@ const EventDetailsModal = ({
               ))}
             </div>
           </section>
+          )}
         </div>
 
         {/* Sticky CTAs (Figma): full-width Register, message pill, heart, share */}
