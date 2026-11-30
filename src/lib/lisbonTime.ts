@@ -24,6 +24,14 @@ export function isoToLisbon(iso: string): { date: string; time: string } {
   return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
 }
 
+/**
+ * True for an event that runs over several days, such as a market from 5 to 8
+ * December. An evening that runs past midnight (23:00–01:00) is not one.
+ */
+export function isMultiDay(startIso: string, endIso?: string | null): boolean {
+  return !!endIso && new Date(endIso).getTime() - new Date(startIso).getTime() >= 24 * 3600_000;
+}
+
 /** The time shown on an event card: "19:00", or "19:00–21:00" with an end time. */
 export function timeLabelFor(start: string, end?: string | null): string {
   return end ? `${start}–${end}` : start;

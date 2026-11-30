@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import syncLogo from '@/assets/sync-logo.png';
 import { Calendar, MapPin, Clock, Bell, Mail, MessageSquare, X, Check, Eye, Send, CalendarPlus, Share2, Apple, MessageCircle, Link2, Users, UserPlus } from 'lucide-react';
-import { format } from 'date-fns';
 import { Event } from '@/types/event';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -17,6 +16,7 @@ import InviteFriendsDialog from '@/components/InviteFriendsDialog';
 import InvitedSummary from '@/components/InvitedSummary';
 import { googleCalendarUrl, downloadIcs, shareStrings } from '@/lib/eventCalendar';
 import { startTime24 } from '@/lib/startTime';
+import { eventDayLabel } from '@/lib/eventDay';
 
 interface Props {
   allEvents: Event[];
@@ -137,7 +137,7 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
             </div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
               <Calendar className="h-3 w-3" />
-              {format(event.date, 'EEE, MMM d')}
+              {eventDayLabel(event)}
               <Clock className="h-3 w-3 ml-2" />
               {startTime24(event.time)}
             </div>

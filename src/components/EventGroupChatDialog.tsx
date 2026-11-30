@@ -38,11 +38,12 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
   const icebreaker = event ? getIcebreaker(event) : '';
 
   const expiresAt = useMemo(
-    () => (event ? new Date(event.date.getTime() + CHAT_LIFETIME_HOURS * 60 * 60 * 1000) : null),
+    () => (event ? new Date((event.endDate ?? event.date).getTime() + CHAT_LIFETIME_HOURS * 60 * 60 * 1000) : null),
     [event]
   );
   const hoursRemaining = expiresAt ? differenceInHours(expiresAt, now) : 0;
-  const eventEnded = event ? now.getTime() >= event.date.getTime() : false;
+  // An event over several days ends on its last day.
+  const eventEnded = event ? now.getTime() >= (event.endDate ?? event.date).getTime() : false;
   const isExpired = expiresAt ? now.getTime() >= expiresAt.getTime() : false;
   const inFinal24h = eventEnded && !isExpired && hoursRemaining <= 24;
 

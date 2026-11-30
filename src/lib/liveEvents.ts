@@ -4,6 +4,7 @@ import { toVibe } from '@/lib/vibe';
 import { normalizeCategory } from '@/lib/categories';
 import { mockParticipants, mockWomenParticipantIds } from '@/data/mockData';
 import { startTime24, time24 } from '@/lib/startTime';
+import { isMultiDay } from '@/lib/lisbonTime';
 
 export interface EventRow {
   id: string;
@@ -12,6 +13,7 @@ export interface EventRow {
   title: string;
   description: string | null;
   starts_at: string;
+  ends_at?: string | null;
   time_label: string | null;
   venue_name: string | null;
   location: string | null;
@@ -90,6 +92,7 @@ export function rowToEvent(row: EventRow): Event {
     title: row.title,
     description: row.description || `${row.category ?? 'Social'} event in Porto. Details on ${source}.`,
     date,
+    endDate: row.ends_at && isMultiDay(row.starts_at, row.ends_at) ? new Date(row.ends_at) : undefined,
     time: timeLabel(date, row.time_label),
     location: row.location || row.venue_name || 'Porto, Portugal',
     imageUrl: row.image_url || FALLBACK_IMAGE,
@@ -135,16 +138,22 @@ export function rowToEvent(row: EventRow): Event {
 
 /** Real events collected from Eventbrite, Meetup and Lu.ma. */
 export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: Date | null }> {
+  const now = new Date().toISOString();
+  const cutoff = new Date(Date.now() - 2 * 3600_000).toISOString();
   const { data, error } = await supabase
     .from('events')
     .select('*')
     .eq('review_status', 'approved')
-    .gte('starts_at', new Date(Date.now() - 2 * 3600_000).toISOString())
+    // Events that started in the last two hours, plus events over several days
+    // (a market from 5 to 8 Dec) until their last day ends.
+    .or(`starts_at.gte.${cutoff},ends_at.gte.${now}`)
     .order('starts_at', { ascending: true })
     .limit(200);
 
   if (error) throw error;
-  const rows = (data ?? []) as unknown as EventRow[];
+  const rows = ((data ?? []) as unknown as EventRow[]).filter(
+    (r) => r.starts_at >= cutoff || isMultiDay(r.starts_at, r.ends_at),
+  );
   const updated = rows.reduce<number>((max, r) => Math.max(max, new Date(r.updated_at).getTime()), 0);
   return { events: rows.map(rowToEvent), updatedAt: updated ? new Date(updated) : null };
 }
