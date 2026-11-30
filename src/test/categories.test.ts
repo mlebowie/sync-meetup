@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EVENT_CATEGORIES, normalizeCategory } from '@/lib/categories';
+import { EVENT_CATEGORIES, isMarketTitle, normalizeCategory } from '@/lib/categories';
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const quoted = (text: string) => [...text.matchAll(/'([A-Z][^']+)'/g)].map((m) => m[1]);
@@ -27,5 +27,14 @@ describe('event categories', () => {
     expect(normalizeCategory('Sports & fitness', 'Air Up: Breathwork, Yoga & Aerial Yoga')).toBe('Health & wellness');
     expect(normalizeCategory('sports')).toBe('Sports');
     expect(normalizeCategory(null)).toBe('Social networking');
+  });
+});
+
+describe('markets are pop-up events', () => {
+  it('matches market titles only', () => {
+    expect(isMarketTitle('Porto Christmas Market')).toBe(true);
+    expect(isMarketTitle('Vintage & Makers Markets')).toBe(true);
+    expect(isMarketTitle('Digital Marketing Meetup')).toBe(false);
+    expect(isMarketTitle('Supermarket sweep')).toBe(false);
   });
 });

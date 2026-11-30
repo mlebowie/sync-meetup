@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { lisbonToIso } from '@/lib/lisbonTime';
 import EventFlagToggles from '@/components/EventFlagToggles';
 import RepeatFields, { type RepeatValue } from '@/components/RepeatFields';
-import { EVENT_CATEGORIES } from '@/lib/categories';
+import { EVENT_CATEGORIES, isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
 import { AlertTriangle, Loader2, Plus, Sparkles } from 'lucide-react';
 
 /**
@@ -199,7 +199,12 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
   };
 
   const field = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((d) => (d ? { ...d, [key]: value } : d));
+    setDraft((d) => {
+      if (!d) return d;
+      const next = { ...d, [key]: value };
+      // Markets are always Pop-up events.
+      return isMarketTitle(next.title) ? { ...next, category: MARKET_CATEGORY } : next;
+    });
 
   return (
     <Dialog

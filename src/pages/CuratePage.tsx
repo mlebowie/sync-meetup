@@ -17,7 +17,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select';
-import { EVENT_CATEGORIES, normalizeCategory } from '@/lib/categories';
+import { EVENT_CATEGORIES, normalizeCategory, isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
 import AddPartnerEventDialog from '@/components/AddPartnerEventDialog';
 import PartnerLinksDialog from '@/components/PartnerLinksDialog';
 import RemoveEventDialog from '@/components/RemoveEventDialog';
@@ -637,7 +637,14 @@ const CuratePage = () => {
                         <div className="space-y-3">
                           <Input
                             value={draft.title ?? ''}
-                            onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
+                            onChange={(e) =>
+                              setDraft((d) => ({
+                                ...d,
+                                title: e.target.value,
+                                // One-day markets are always Pop-up events.
+                                ...(isMarketTitle(e.target.value) && !when.lastDay ? { category: MARKET_CATEGORY } : {}),
+                              }))
+                            }
                             placeholder="Title"
                           />
                           <div className="grid grid-cols-2 gap-2">

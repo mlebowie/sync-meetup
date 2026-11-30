@@ -1,3 +1,4 @@
+import { isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Copy, Plus, Trash2 } from 'lucide-react';
@@ -128,7 +129,14 @@ export default function PartnerSubmit() {
   }, [token]);
 
   const update = (i: number, patch: Partial<EventForm>) =>
-    setForms((list) => list.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+    setForms((list) =>
+      list.map((f, j) => {
+        if (j !== i) return f;
+        const next = { ...f, ...patch };
+        // Markets are always Pop-up events.
+        return isMarketTitle(next.title) ? { ...next, category: MARKET_CATEGORY } : next;
+      }),
+    );
 
   // A copy keeps everything but the date and times, for a series of similar events.
   const duplicate = (i: number) =>

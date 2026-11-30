@@ -203,3 +203,7 @@ These notes, and "Different price on …", survive later collector runs until th
 ## 22. Long descriptions
 
 Each collector run ends by shortening up to 8 Waiting descriptions that run over 300 words (Lu.ma's often do). The AI rewrites them in 120–250 words, and fills any empty Event details field (organiser, price, venue, address) that the text states. The card gets the note "Description shortened from N to M words; check it against the event page", and later runs keep the short version. Events a curator has saved are never touched. Edit on /curate shows the word count and marks it red over 300.
+
+## 23. Markets are pop-up events
+
+A one-day event with "market" or "markets" in its title (Christmas market, vintage market, makers' market) is always filed under **Pop-up events**. A trigger on `events` (`markets_are_pop_up`, using `is_one_day_market`) sets it on every insert or edit, whoever saves it: the collector, the automatic curator, the partner form, Add event or Edit on /curate. An event that ends on a later day (set with the last-day field) keeps its own category; an evening market that closes after midnight still counts as one day. The forms pick Pop-up events as soon as the title says market. The migration also re-files the markets already in SYNC.
