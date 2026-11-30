@@ -543,6 +543,17 @@ export default function PartnerSubmissionsPanel({ onCount }: Props) {
                                 onChange={(e) => edit(r.id, { organizer_bio: e.target.value })}
                               />
                             </label>
+                            {d.host_message !== undefined && (
+                              <label className="block space-y-1 text-xs text-muted-foreground">
+                                Message to attendees (optional, shown first in the group chat)
+                                <Textarea
+                                  rows={2}
+                                  maxLength={1000}
+                                  value={d.host_message}
+                                  onChange={(e) => edit(r.id, { host_message: e.target.value })}
+                                />
+                              </label>
+                            )}
                             <div className="flex flex-wrap gap-x-4 gap-y-2">
                               {FLAGS.map(({ key, label }) => (
                                 <label key={key} className="flex items-center gap-2 text-xs">

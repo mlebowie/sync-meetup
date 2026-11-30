@@ -69,6 +69,8 @@ interface Draft {
   women_only: boolean;
   lgbtq_friendly: boolean;
   pet_friendly: boolean;
+  /** Shown to everyone who registers, as the host's first message in the group chat. */
+  host_message: string | null;
 }
 
 const httpUrl = (v: unknown) => {
@@ -97,6 +99,7 @@ function cleanDraft(raw: Record<string, unknown>): Draft {
     women_only: raw.women_only === true,
     lgbtq_friendly: raw.lgbtq_friendly === true,
     pet_friendly: raw.pet_friendly === true,
+    host_message: text(raw.host_message, 1000),
   };
 }
 
@@ -136,7 +139,7 @@ Deno.serve(async (req) => {
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
   const { data: partner } = await supabase
     .from('partner_organisers')
-    .select('id,name,bio,register_url,whatsapp_url,submit_enabled')
+    .select('*')
     .eq('submit_token', token)
     .maybeSingle();
   if (!partner || !partner.submit_enabled) {
@@ -144,7 +147,7 @@ Deno.serve(async (req) => {
   }
 
   const action = body.action;
-  if (action === 'info') return json({ partner: partner.name });
+  if (action === 'info') return json({ partner: partner.name, host_message: partner.host_message ?? null });
 
   if (action === 'submit') {
     const incoming = Array.isArray(body.events) ? body.events.slice(0, MAX_EVENTS_PER_SUBMIT) : [];
@@ -211,6 +214,8 @@ Deno.serve(async (req) => {
         women_only: d.women_only,
         lgbtq_friendly: d.lgbtq_friendly,
         pet_friendly: d.pet_friendly,
+        // Only sent when written, so submissions keep working if this deploys before the column exists.
+        ...(d.host_message ? { host_message: d.host_message } : {}),
         tags: ['sync-partner'],
         classified: true,
         review_status: 'pending',

@@ -124,6 +124,7 @@ export type Database = {
           register_url: string | null
           whatsapp_url: string | null
           bio: string | null
+          host_message: string | null
           submit_token: string | null
           submit_enabled: boolean
           auto_merge: boolean
@@ -136,6 +137,7 @@ export type Database = {
           register_url?: string | null
           whatsapp_url?: string | null
           bio?: string | null
+          host_message?: string | null
           submit_token?: string | null
           submit_enabled?: boolean
           auto_merge?: boolean
@@ -148,6 +150,7 @@ export type Database = {
           register_url?: string | null
           whatsapp_url?: string | null
           bio?: string | null
+          host_message?: string | null
           submit_token?: string | null
           submit_enabled?: boolean
           auto_merge?: boolean
@@ -206,6 +209,7 @@ export type Database = {
           whatsapp_url: string | null
           women_only: boolean
           good_first_event: boolean
+          host_message: string | null
         }
         Insert: {
           activity_level?: string | null
@@ -257,6 +261,7 @@ export type Database = {
           whatsapp_url?: string | null
           women_only?: boolean
           good_first_event?: boolean
+          host_message?: string | null
         }
         Update: {
           activity_level?: string | null
@@ -308,6 +313,7 @@ export type Database = {
           whatsapp_url?: string | null
           women_only?: boolean
           good_first_event?: boolean
+          host_message?: string | null
         }
         Relationships: []
       }

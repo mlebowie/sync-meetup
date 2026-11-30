@@ -31,6 +31,8 @@ export interface PartnerRow {
   lgbtq_friendly: boolean | null;
   pet_friendly: boolean | null;
   good_first_event: boolean | null;
+  /** Undefined until the host_message column exists. */
+  host_message?: string | null;
 }
 
 /** The editable copy of a row. Date and times are Porto wall-clock values. */
@@ -53,6 +55,8 @@ export interface PartnerDraft {
   lgbtq_friendly: boolean;
   pet_friendly: boolean;
   good_first_event: boolean;
+  /** The partner's message to attendees; undefined until the column exists. */
+  host_message?: string;
 }
 
 export const toDraft = (r: PartnerRow): PartnerDraft => {
@@ -76,6 +80,7 @@ export const toDraft = (r: PartnerRow): PartnerDraft => {
     lgbtq_friendly: !!r.lgbtq_friendly,
     pet_friendly: !!r.pet_friendly,
     good_first_event: !!r.good_first_event,
+    ...(r.host_message !== undefined ? { host_message: r.host_message ?? '' } : {}),
   };
 };
 
@@ -184,5 +189,6 @@ export function draftToPatch(d: PartnerDraft) {
     lgbtq_friendly: d.lgbtq_friendly,
     pet_friendly: d.pet_friendly,
     good_first_event: d.good_first_event,
+    ...(d.host_message !== undefined ? { host_message: blank(d.host_message) } : {}),
   };
 }

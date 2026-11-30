@@ -109,6 +109,8 @@ export interface Event {
   live?: boolean;
   /** Listed by a SYNC partner organisation. */
   partner?: boolean;
+  /** The organiser's message to attendees, shown first in the group chat. */
+  hostMessage?: string;
   /** Where to sign up, when it differs from the listing (a partner's own Luma page). */
   registerUrl?: string;
   /** A partner's WhatsApp group, the easiest way to join them. */

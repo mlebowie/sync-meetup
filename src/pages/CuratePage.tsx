@@ -63,6 +63,8 @@ interface Row {
   series_generated: boolean | null;
   generate_dates: boolean | null;
   review_note: string | null;
+  /** The organiser's message to attendees, shown first in the group chat (undefined until the column exists). */
+  host_message?: string | null;
 }
 
 interface Template {
@@ -388,6 +390,8 @@ const CuratePage = () => {
       group_size: draft.group_size,
       image_url: draft.image_url?.trim() ? draft.image_url.trim() : null,
       organizer_bio: draft.organizer_bio?.trim() ? draft.organizer_bio.trim() : null,
+      // Only sent once the column exists (it then loads with the row as null or text).
+      ...(draft.host_message !== undefined ? { host_message: draft.host_message?.trim() || null } : {}),
       // Organiser, price and where it is: blank stays blank so the Missing badge shows.
       organizer_name: draft.organizer_name?.trim() || null,
       price_label: draft.price_label?.trim() || null,
@@ -822,6 +826,15 @@ const CuratePage = () => {
                             onChange={(e) => setDraft((d) => ({ ...d, organizer_bio: e.target.value }))}
                             placeholder={`Host bio (optional): a few lines from ${draft.organizer_name || 'the host'} about themselves. Shown as "About the host".`}
                           />
+                          {draft.host_message !== undefined && (
+                            <Textarea
+                              rows={3}
+                              maxLength={1000}
+                              value={draft.host_message ?? ''}
+                              onChange={(e) => setDraft((d) => ({ ...d, host_message: e.target.value }))}
+                              placeholder={`Message to attendees (optional): from ${draft.organizer_name || 'the host'}, shown first in the group chat to everyone who registers.`}
+                            />
+                          )}
                           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                             <Select
                               value={draft.category ?? ''}

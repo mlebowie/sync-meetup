@@ -3,6 +3,7 @@ import { Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,8 @@ interface Partner {
   name: string;
   submit_token: string | null;
   submit_enabled: boolean;
+  /** Standard message to attendees; undefined until the column exists. */
+  host_message?: string | null;
 }
 
 /** Same shape as the database's new_submit_token(): name, then six random characters. */
@@ -46,7 +49,7 @@ export default function PartnerLinksDialog() {
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from('partner_organisers')
-      .select('id,name,submit_token,submit_enabled')
+      .select('*')
       .order('name');
     if (error) toast({ title: 'Could not load partners', description: error.message });
     setPartners((data ?? []) as Partner[]);
@@ -132,6 +135,19 @@ export default function PartnerLinksDialog() {
                 <Button size="sm" variant="secondary" onClick={() => save(p.id, { submit_token: newToken(p.name) })}>
                   Create link
                 </Button>
+              )}
+              {p.host_message !== undefined && (
+                <Textarea
+                  key={`${p.id}-${p.host_message ?? ''}`}
+                  rows={2}
+                  maxLength={1000}
+                  defaultValue={p.host_message ?? ''}
+                  placeholder="Standard message to attendees (optional): shown first in the group chat of their events that have no message of their own."
+                  onBlur={(e) => {
+                    const next = e.target.value.trim() || null;
+                    if (next !== (p.host_message ?? null)) save(p.id, { host_message: next });
+                  }}
+                />
               )}
             </li>
           ))}

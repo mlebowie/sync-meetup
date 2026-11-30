@@ -20,6 +20,7 @@ export interface EventRow {
   image_url: string | null;
   organizer_name: string | null;
   organizer_bio?: string | null;
+  host_message?: string | null;
   register_url?: string | null;
   whatsapp_url?: string | null;
   also_on?: string[] | null;
@@ -119,6 +120,7 @@ export function rowToEvent(row: EventRow): Event {
     trending: attendees > 40,
     sourceUrl: row.source_url,
     registerUrl: row.register_url || undefined,
+    hostMessage: row.host_message?.trim() || undefined,
     whatsappUrl: row.whatsapp_url || undefined,
     alsoOn: row.also_on?.length ? row.also_on : undefined,
     priceLabel: row.price_label ?? undefined,
