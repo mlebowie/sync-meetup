@@ -123,6 +123,8 @@ export default function PartnerSubmit() {
   const [partner, setPartner] = useState<string | null>(null);
   /** The partner's standard message, used on events where they leave the box empty. */
   const [standardMessage, setStandardMessage] = useState<string | null>(null);
+  const [standardDraft, setStandardDraft] = useState('');
+  const [standardState, setStandardState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [linkError, setLinkError] = useState<string | null>(null);
   const [forms, setForms] = useState<EventForm[]>([blank()]);
   const [showErrors, setShowErrors] = useState(false);
@@ -135,6 +137,7 @@ export default function PartnerSubmit() {
       .then((d) => {
         setPartner(d.partner);
         setStandardMessage(d.host_message ?? null);
+        setStandardDraft(d.host_message ?? '');
       })
       .catch((e) => setLinkError(e.message));
   }, [token]);
@@ -175,6 +178,19 @@ export default function PartnerSubmit() {
       setBusy(false);
     }
   };
+
+  const saveStandard = async () => {
+    setStandardState('saving');
+    try {
+      const d = await call({ token, action: 'standard_message', host_message: standardDraft });
+      setStandardMessage(d.host_message ?? null);
+      setStandardDraft(d.host_message ?? '');
+      setStandardState('saved');
+    } catch {
+      setStandardState('error');
+    }
+  };
+  const standardChanged = standardDraft.trim() !== (standardMessage ?? '');
 
   const field = (i: number, name: string) => `${name}-${i}`;
 
@@ -227,10 +243,46 @@ export default function PartnerSubmit() {
             <div className="text-center">
               <h1 className="font-display text-[26px] leading-8 font-light sm:text-4xl">Add your events to SYNC</h1>
               <p className="mt-3 text-sm text-muted-foreground">
-                Hi {partner}! Fill in one form per event. Use "Add another event" for more, or "Copy" to repeat
+                Hi {partner}. Fill in one form per event. Use "Add another event" for more, or "Copy" to repeat
                 one on another date. Fields marked <span className="text-destructive">*</span> are required.
               </p>
             </div>
+
+            <section className="bg-card rounded-2xl shadow-card p-5 sm:p-6 space-y-3">
+              <Label htmlFor="standard-message" className="font-medium">Your standard message to attendees</Label>
+              <p className="text-xs text-muted-foreground">
+                Everyone who registers for one of your events on SYNC sees it from you in the event's group chat,
+                unless you write a different message for that event. Changes reach your upcoming events too.
+              </p>
+              <Textarea
+                id="standard-message"
+                rows={3}
+                maxLength={1000}
+                placeholder="For example: Welcome. We meet at the front desk; ask for Ana if you can't find us."
+                value={standardDraft}
+                onChange={(e) => {
+                  setStandardDraft(e.target.value);
+                  setStandardState('idle');
+                }}
+              />
+              <div className="flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={saveStandard}
+                  disabled={!standardChanged || standardState === 'saving'}
+                >
+                  {standardState === 'saving' ? 'Saving…' : 'Save message'}
+                </Button>
+                {standardState === 'saved' && !standardChanged && (
+                  <span className="text-xs text-muted-foreground">Saved</span>
+                )}
+                {standardState === 'error' && (
+                  <span className="text-xs text-destructive">Could not save. Please try again.</span>
+                )}
+              </div>
+            </section>
 
             {forms.map((f, i) => {
               const gaps = showErrors ? missing(f) : [];
@@ -524,7 +576,7 @@ export default function PartnerSubmit() {
                     />
                     <p className="text-xs text-muted-foreground">
                       {standardMessage
-                        ? 'Optional. Leave it empty to send your standard message (shown above). Everyone who registers on SYNC sees it from you in the event\'s group chat.'
+                        ? 'Optional. Leave it empty to send your standard message. Everyone who registers on SYNC sees it from you in the event\'s group chat.'
                         : 'Optional. Everyone who registers on SYNC sees it from you in the event\'s group chat.'}
                     </p>
                   </div>

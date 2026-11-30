@@ -149,6 +149,15 @@ Deno.serve(async (req) => {
   const action = body.action;
   if (action === 'info') return json({ partner: partner.name, host_message: partner.host_message ?? null });
 
+  // The partner's standard message to attendees. A database trigger passes the change on to
+  // their upcoming events that have no message of their own.
+  if (action === 'standard_message') {
+    const host_message = text(body.host_message, 1000);
+    const { error } = await supabase.from('partner_organisers').update({ host_message }).eq('id', partner.id);
+    if (error) return json({ error: 'Could not save your message. Please try again.' }, 500);
+    return json({ host_message });
+  }
+
   if (action === 'submit') {
     const incoming = Array.isArray(body.events) ? body.events.slice(0, MAX_EVENTS_PER_SUBMIT) : [];
     if (!incoming.length) return json({ error: 'No events to send' }, 400);
