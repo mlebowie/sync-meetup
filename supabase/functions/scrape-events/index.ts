@@ -1044,7 +1044,9 @@ const CHILL = ['meditation', 'sound bath', 'breathwork', 'yoga', 'book', 'readin
 
 /** SYNC interest labels — must match the onboarding interests (src/lib/userProfile.ts); src/test/categories.test.ts checks this. */
 const CATEGORY_RULES: [RegExp, string][] = [
-  [/pop-?up/, 'Pop-up events'],
+  // Markets (Christmas, vintage, makers') are pop-ups, never Arts & culture. The
+  // database keeps one-day markets here too (is_one_day_market).
+  [/pop-?up|\bmarkets?\b/, 'Pop-up events'],
   [/chess|trivia|quiz|board game|boardgame|gaming|video game|poker|dungeons/, 'Games'],
   [/volunteer|charity|non-?profit|ngo|fundrais|beach clean|clean-?up/, 'Charity & non-profit'],
   [/language exchange|language meetup|language caf[eé]|languages|tandem|polyglot|conversation (?:club|practice|exchange)|portuguese (?:class|practice|conversation)|english class|speak portuguese|intercambio/, 'Languages'],
@@ -1085,6 +1087,7 @@ function canonicalCategory(raw: RawEvent, source?: SourceId): string {
     const section = ` ${raw.category ?? ''} `.toLowerCase();
     for (const [re, label] of AGENDA_SECTION_RULES) if (re.test(section)) return label;
   }
+  if (/\bmarkets?\b/i.test(raw.title ?? '')) return 'Pop-up events';
   // The title is the strongest signal; only fall back to the blurb when the
   // title says nothing useful, so a stray word in a long description cannot
   // hijack the label.

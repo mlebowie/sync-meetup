@@ -28,6 +28,14 @@ const LEGACY: Record<string, string> = {
 
 const WELLNESS = /yoga|pilates|breathwork|wellness|wellbeing|meditation|mindful|barre|gym|fitness/;
 
+/**
+ * A one-day event with "market" in its title (Christmas market, vintage market)
+ * is a Pop-up event, never Arts & culture. The database enforces the same rule
+ * on every save (is_one_day_market), so forms only show it early.
+ */
+export const isMarketTitle = (title: string | null | undefined) => /\bmarkets?\b/i.test(title ?? '');
+export const MARKET_CATEGORY = 'Pop-up events';
+
 /** Returns the onboarding category for any stored label (falls back to Social networking). */
 export const normalizeCategory = (raw: string | null | undefined, title = ''): string => {
   const value = (raw ?? '').trim();
