@@ -18,6 +18,7 @@ import HomeFilterBar from '@/components/HomeFilterBar';
 import FriendsLoveSection from '@/components/FriendsLoveSection';
 import PopularTrendingSection from '@/components/PopularTrendingSection';
 import FeaturedPartnerSection from '@/components/FeaturedPartnerSection';
+import FeedbackDialog from '@/components/FeedbackDialog';
 import { useEvents } from '@/context/EventsContext';
 import { Event, Participant } from '@/types/event';
 import { useToast } from '@/hooks/use-toast';
@@ -36,6 +37,7 @@ import { getPendingIntent } from '@/lib/pendingIntent';
 
 const Index = () => {
   const { toast } = useToast();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { history, tags } = useActivityHistory();
   const { isAttending: isAttendingFn } = useAttending();
   // Re-read the local profile when it changes, e.g. right after a Google sign-in
@@ -373,11 +375,19 @@ const Index = () => {
           <p className="text-sm text-muted-foreground">
             Less searching. More belonging.
           </p>
-          <p className="text-xs text-muted-foreground mt-4">
+          <button
+            type="button"
+            onClick={() => setFeedbackOpen(true)}
+            className="mx-auto mt-4 inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Send feedback
+          </button>
+          <p className="text-xs text-muted-foreground mt-2">
             © 2026 SYNC. All rights reserved.
           </p>
         </div>
       </footer>
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </div>
   );
 };

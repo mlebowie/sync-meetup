@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
-import { primaryCta } from '@/lib/ctaStyles';
+import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
+import FeedbackDialog from '@/components/FeedbackDialog';
 import Header from '@/components/Header';
 import GroupsSection from '@/components/GroupsSection';
 import ActivityLogCard from '@/components/ActivityLogCard';
@@ -18,6 +19,7 @@ const Profile = () => {
   const [photoFailed, setPhotoFailed] = useState(false);
   const [isDefault, setIsDefault] = useState<boolean>(() => !getUserProfile());
   const [editOpen, setEditOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -168,6 +170,9 @@ const Profile = () => {
           <Button type="button" className={primaryCta} onClick={handleLogout}>
             Log out
           </Button>
+          <button type="button" className={secondaryLink} onClick={() => setFeedbackOpen(true)}>
+            Send feedback
+          </button>
         </div>
       </main>
       <EditProfileDialog
@@ -176,6 +181,7 @@ const Profile = () => {
         profile={profile}
         onSaved={handleSaveProfile}
       />
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </div>
   );
 };
