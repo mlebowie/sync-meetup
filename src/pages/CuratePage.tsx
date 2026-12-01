@@ -1003,7 +1003,19 @@ const CuratePage = () => {
                             size="sm"
                             variant="ghost"
                             disabled={busy === row.id}
-                            onClick={() => setStatus([row.id], 'pending')}
+                            onClick={() => {
+                              // Waiting only holds events 24+ hours away: a sooner one
+                              // would vanish from the queue and be hidden within the hour.
+                              if (new Date(row.starts_at).getTime() < Date.now() + 24 * 3600_000) {
+                                toast({
+                                  title: 'Starts within 24 hours',
+                                  description:
+                                    'Waiting only holds events at least 24 hours away, so it would be hidden. Use Edit to fix it while it stays published, or Hide it.',
+                                });
+                                return;
+                              }
+                              setStatus([row.id], 'pending');
+                            }}
                           >
                             <RotateCcw className="h-4 w-4 mr-1" /> Back to review
                           </Button>
