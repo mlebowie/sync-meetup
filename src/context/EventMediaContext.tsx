@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode, useCallback } from 'react';
-import { buildSeedPastEventPhotos } from '@/lib/pastEventPhotos';
 
 export interface EventPhoto {
   id: string;
@@ -24,7 +23,6 @@ interface EventMediaValue {
 }
 
 const KEY = 'sync.eventPhotos.v1';
-const SEEDED_KEY = 'sync.eventPhotos.seeded.v1';
 
 const EventMediaContext = createContext<EventMediaValue | null>(null);
 
@@ -38,14 +36,8 @@ const loadInitial = (): EventPhoto[] => {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(KEY);
-    const stored = raw && raw !== '[]' ? (JSON.parse(raw) as EventPhoto[]) : [];
-    if (stored.length) return stored;
-    // Seed attendee photos for already-attended events, once per browser.
-    if (!window.localStorage.getItem(SEEDED_KEY)) {
-      window.localStorage.setItem(SEEDED_KEY, '1');
-      return buildSeedPastEventPhotos();
-    }
-    return [];
+    // Only photos members added themselves; no sample attendee photos.
+    return raw && raw !== '[]' ? (JSON.parse(raw) as EventPhoto[]) : [];
   } catch {
     return [];
   }

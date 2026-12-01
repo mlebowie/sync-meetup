@@ -17,7 +17,6 @@ import { useEvents } from '@/context/EventsContext';
 import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
 import { formatDistanceToNow } from 'date-fns';
-import { getUserProfile } from '@/lib/userProfile';
 import { getTestRecaps, subscribeTestRecaps } from '@/lib/testMode';
 
 type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan';
@@ -117,7 +116,6 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
   const notifications = useMemo<Notif[]>(() => {
     const now = Date.now();
     const list: Notif[] = [];
-    const profile = getUserProfile();
     // The most recent event the user actually registered for and that has happened.
     const attendedPast = mockEvents
       .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now)
@@ -126,12 +124,11 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
     // Test-mode recaps always show.
     const tests = [...testRecaps, ...planReminders].filter(n => !dismissed.has(n.id));
 
-    // Newly onboarded users get no notifications until they've registered for
-    // and attended their first event.
-    if (profile?.onboardedAt && !attendedPast) return tests.sort((a, b) => b.when.getTime() - a.when.getTime());
+    // No notifications until the member has registered for and attended an event.
+    if (!attendedPast) return tests.sort((a, b) => b.when.getTime() - a.when.getTime());
 
-    // 2. Post-event reflect (tag) + 3. Rate — only for a real attended past event
-    const pastEvent = attendedPast ?? (profile?.onboardedAt ? undefined : mockEvents[6]);
+    // Post-event tag and rate, for the latest real event the member registered for and attended.
+    const pastEvent = attendedPast;
     if (pastEvent) {
       list.push({
         id: `reflect-${pastEvent.id}`,
@@ -152,18 +149,6 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
         eventId: pastEvent.id,
       });
     }
-
-    // 4. Waitlist spot opened
-    const upcoming = mockEvents[2];
-    if (upcoming) list.push({
-      id: `waitlist-${upcoming.id}`,
-      type: 'waitlist',
-      title: `A spot opened for ${upcoming.title}`,
-      body: 'You have 30 min to claim it before the next person on the list.',
-      when: new Date(now - 8 * 60 * 1000),
-      read: false,
-      eventId: upcoming.id,
-    });
 
     return [...tests, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
