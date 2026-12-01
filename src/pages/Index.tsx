@@ -23,7 +23,7 @@ import { useEvents } from '@/context/EventsContext';
 import { Event, Participant } from '@/types/event';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { MessageCircle } from 'lucide-react';
+import { Instagram, Linkedin, MessageCircle } from 'lucide-react';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { getUserProfile, saveUserProfile } from '@/lib/userProfile';
@@ -375,10 +375,28 @@ const Index = () => {
           <p className="text-sm text-muted-foreground">
             Less searching. More belonging.
           </p>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            {[
+              { href: 'https://www.linkedin.com/company/sync-find-your-people', label: 'SYNC on LinkedIn', Icon: Linkedin },
+              { href: 'https://www.instagram.com/syncfindyourpeople', label: 'SYNC on Instagram', Icon: Instagram },
+            ].map(({ href, label, Icon }) => (
+              <a
+                key={href}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                title={label}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#974B35] hover:bg-[#974B35]/10 hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Icon className="h-5 w-5" strokeWidth={1.75} />
+              </a>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => setFeedbackOpen(true)}
-            className="mx-auto mt-4 inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mx-auto mt-1 inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Send feedback
           </button>
