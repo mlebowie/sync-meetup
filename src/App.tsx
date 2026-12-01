@@ -10,6 +10,7 @@ import Profile from "./pages/Profile";
 import Connections from "./pages/Connections";
 import CalendarPage from "./pages/CalendarPage";
 import Login from "./pages/Login";
+import ResetPassword from "./pages/ResetPassword";
 import Signup from "./pages/Signup";
 import CuratePage from "./pages/CuratePage";
 import PartnerSubmit from "./pages/PartnerSubmit";
@@ -49,6 +50,7 @@ const App = () => (
                   <Route path="/" element={<Index />} />
                   <Route path="/onboarding" element={<Onboarding />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/signup" element={<Signup />} />
                   <Route path="/profile" element={<RequireProfile><Profile /></RequireProfile>} />
                   <Route path="/profile/connections" element={<RequireProfile><Connections /></RequireProfile>} />

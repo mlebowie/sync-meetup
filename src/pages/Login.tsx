@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { getUserProfile, saveUserProfile, getBackedUpProfile, UserProfile } from '@/lib/userProfile';
 import { syncProfileWithAccount } from '@/lib/authProfile';
-import { primaryCta } from '@/lib/ctaStyles';
+import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
+import { RESET_PASSWORD_REDIRECT } from '@/lib/passwordReset';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -51,6 +52,34 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [socialBusy, setSocialBusy] = useState<SocialProvider | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // "Forgot password?": the card swaps to one email field that sends a reset link (/login?reset=1 opens it).
+  const [searchParams] = useSearchParams();
+  const [resetMode, setResetMode] = useState(() => searchParams.get('reset') === '1');
+  const [resetState, setResetState] = useState<'idle' | 'sending' | 'sent'>('idle');
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const address = email.trim();
+    if (!address) {
+      toast({ title: 'Missing email', description: 'Enter the email address you log in with.' });
+      return;
+    }
+    setResetState('sending');
+    const { error } = DEMO_MODE
+      ? { error: null }
+      : await supabase.auth.resetPasswordForEmail(address, { redirectTo: RESET_PASSWORD_REDIRECT });
+    if (error) {
+      setResetState('idle');
+      toast({ title: "Couldn't send the link", description: error.message, variant: 'destructive' });
+      return;
+    }
+    setResetState('sent');
+  };
+
+  const leaveReset = () => {
+    setResetMode(false);
+    setResetState('idle');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,10 +152,56 @@ const Login = () => {
         </header>
 
         <div className="mb-8 text-center">
-          <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">Welcome back</h1>
-          <p className="mt-3 text-sm text-muted-foreground">Log in to pick up with your crew and upcoming events.</p>
+          <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">
+            {resetMode ? 'Reset your password' : 'Welcome back'}
+          </h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {resetMode
+              ? "Enter your email and we'll send you a link to choose a new password."
+              : 'Log in to pick up with your crew and upcoming events.'}
+          </p>
         </div>
 
+        {resetMode ? (
+        <div className="bg-card rounded-2xl shadow-card p-5 sm:p-8 space-y-5">
+          {resetState === 'sent' ? (
+            <div className="space-y-5 text-center" role="status">
+              <p className="text-base text-foreground">
+                If there's an account for <span className="font-medium">{email.trim()}</span>, a reset link is on its way.
+                It can take a few minutes, so check your spam folder too.
+              </p>
+              <Button type="button" className={primaryCta} onClick={leaveReset}>
+                Back to log in
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={handleReset} className="space-y-5">
+              <div>
+                <Label htmlFor="reset-email">
+                  Email address <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="reset-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  maxLength={120}
+                  required
+                  autoFocus
+                  className={fieldShape + ' mt-1.5 px-5'}
+                />
+              </div>
+              <Button type="submit" className={primaryCta} disabled={resetState === 'sending'}>
+                {resetState === 'sending' ? 'Sending…' : 'Send reset link'}
+              </Button>
+              <button type="button" className={secondaryLink} onClick={leaveReset}>
+                Back to log in
+              </button>
+            </form>
+          )}
+        </div>
+        ) : (
         <div className="bg-card rounded-2xl shadow-card p-5 sm:p-8 space-y-5">
           {/* Social sign-in needs Supabase OAuth set up; hidden in demo mode. */}
           {!DEMO_MODE && (
@@ -176,9 +251,18 @@ const Login = () => {
               />
             </div>
             <div>
-              <Label htmlFor="login-password">
-                Password <span className="text-destructive">*</span>
-              </Label>
+              <div className="flex items-baseline justify-between gap-3">
+                <Label htmlFor="login-password">
+                  Password <span className="text-destructive">*</span>
+                </Label>
+                <button
+                  type="button"
+                  onClick={() => setResetMode(true)}
+                  className="rounded text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <Input
                 id="login-password"
                 type="password"
@@ -199,6 +283,7 @@ const Login = () => {
             </p>
           </form>
         </div>
+        )}
       </div>
     </main>
   );
