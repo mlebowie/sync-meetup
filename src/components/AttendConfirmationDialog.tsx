@@ -64,7 +64,7 @@ const AttendConfirmationDialog = ({ event, open, onOpenChange, onEngage }: Props
 
   const { start, end } = parseEventDates(event);
   const shareUrl = `${window.location.origin}/?event=${event.id}`;
-  const shareText = `Join me at ${event.title} on ${format(start, 'EEE d MMM')} at ${startTime24(event.time)}, ${event.location}.`;
+  const shareText = `Join me at ${event.title} on ${format(start, 'EEE d MMM')} at ${startTime24(event.time)}, ${event.location}. I found it on SYNC:`;
 
   const gcalUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${toGCalDate(start)}/${toGCalDate(end)}&details=${encodeURIComponent(event.description || '')}&location=${encodeURIComponent(event.location)}`;
 

@@ -38,6 +38,10 @@ interface EventCardProps {
   onParticipantClick?: (participant: Participant) => void;
   onOpenGroupChat?: (event: Event) => void;
   guest?: boolean;
+  /** Open the details straight away (a shared link to this event). */
+  openDetailsOnMount?: boolean;
+  /** Called when those details are closed. */
+  onDetailsClosed?: () => void;
 }
 
 
@@ -56,7 +60,7 @@ export const sourceLabels: Record<string, string> = {
 };
 
 
-const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: EventCardProps) => {
+const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed }: EventCardProps) => {
   const navigate = useNavigate();
   const { isAttending: isAttendingFn, toggle: toggleAttending } = useAttending();
   const { ensureGroupChat } = useSocial();
@@ -64,7 +68,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // is only an initial hint, so it must not keep the card "Attending" after a cancel.
   const isAttending = isAttendingFn(event.id);
   const [, setIsHovered] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(openDetailsOnMount);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [cancelArmed, setCancelArmed] = useState(false);
@@ -458,7 +462,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       <EventDetailsModal
         event={event}
         open={detailsOpen}
-        onOpenChange={(o) => { setDetailsOpen(o); if (!o) disarmCancel(); }}
+        onOpenChange={(o) => { setDetailsOpen(o); if (!o) { disarmCancel(); onDetailsClosed?.(); } }}
         isAttending={isAttending}
         cancelArmed={cancelArmed}
         onAttend={handleAttend}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
+import { inviteToSync } from '@/lib/inviteToSync';
 import Header from '@/components/Header';
 import GroupsSection from '@/components/GroupsSection';
 import ActivityLogCard from '@/components/ActivityLogCard';
@@ -165,8 +166,16 @@ const Profile = () => {
           <GroupsSection />
         </div>
 
+        {/* Invite friends: the phone's share sheet with a link to SYNC. */}
+        <div className="mt-12 text-center">
+          <p className="text-sm text-muted-foreground">Know someone new to Porto?</p>
+          <button type="button" className={secondaryLink} onClick={() => inviteToSync(toast)}>
+            Invite them to SYNC
+          </button>
+        </div>
+
         {/* Log out: the screen's main button, at the bottom, same size and colour as onboarding. */}
-        <div className="mt-12 pb-6">
+        <div className="mt-8 pb-6">
           <Button type="button" className={primaryCta} onClick={handleLogout}>
             Log out
           </Button>
