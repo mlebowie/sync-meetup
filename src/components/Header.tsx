@@ -14,6 +14,7 @@ import BottomNav from './BottomNav';
 import MobileSearchBar from './MobileSearchBar';
 import { useSearch } from '@/context/SearchContext';
 import HeaderSearch from './HeaderSearch';
+import FeedbackDialog from './FeedbackDialog';
 import { getUserProfile } from '@/lib/userProfile';
 import { useAttending } from '@/context/AttendingContext';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
@@ -65,6 +66,7 @@ const useHeaderPosition = () => {
 const Header = ({ onOpenMessages }: HeaderProps) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [isGuest, setIsGuest] = useState(() => !getUserProfile());
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { attending } = useAttending();
 
   // Tablets and phones: search opened from the bottom bar, pinned under this header.
@@ -136,6 +138,9 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
                 <DropdownMenuItem asChild className="py-2.5 text-[15px] cursor-pointer">
                   <Link to="/onboarding">Register</Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem className="py-2.5 text-[15px] cursor-pointer" onSelect={() => setFeedbackOpen(true)}>
+                  Send feedback
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
@@ -164,6 +169,7 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
         </div>
       </div>
     </header>
+    <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     {!isGuest && mobileSearchOpen && <MobileSearchBar ref={searchInputRef} onClose={closeMobileSearch} />}
     {!isGuest && (
       <BottomNav onOpenMessages={onOpenMessages} searchOpen={mobileSearchOpen} onToggleSearch={toggleMobileSearch} />
