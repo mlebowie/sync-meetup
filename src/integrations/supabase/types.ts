@@ -394,6 +394,7 @@ export type Database = {
           neighborhood: string
           onboarded_at: string | null
           photo: string | null
+          signup_ref: string | null
           social_preferences: Json | null
           social_style: string | null
           updated_at: string
@@ -411,6 +412,7 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           photo?: string | null
+          signup_ref?: string | null
           social_preferences?: Json | null
           social_style?: string | null
           updated_at?: string
@@ -428,6 +430,7 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           photo?: string | null
+          signup_ref?: string | null
           social_preferences?: Json | null
           social_style?: string | null
           updated_at?: string
