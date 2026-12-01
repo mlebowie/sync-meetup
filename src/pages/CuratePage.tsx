@@ -22,13 +22,14 @@ import AddPartnerEventDialog from '@/components/AddPartnerEventDialog';
 import PartnerLinksDialog from '@/components/PartnerLinksDialog';
 import RemoveEventDialog from '@/components/RemoveEventDialog';
 import PartnerSubmissionsPanel from '@/components/PartnerSubmissionsPanel';
+import EventSuggestionsPanel from '@/components/EventSuggestionsPanel';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
 import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
 import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImagePlus, Link2 } from 'lucide-react';
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 /** The tabs: the three review states, plus partner submissions (pending, sent via /submit). */
-type CurateTab = ReviewStatus | 'partners';
+type CurateTab = ReviewStatus | 'partners' | 'suggestions';
 
 interface Row {
   id: string;
@@ -132,6 +133,7 @@ const CuratePage = () => {
   const { toast } = useToast();
   const [tab, setTab] = useState<CurateTab>('pending');
   const [partnerWaiting, setPartnerWaiting] = useState<number | null>(null);
+  const [newSuggestions, setNewSuggestions] = useState<number | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [sourceFilter, setSourceFilter] = useState<string>('all');
@@ -150,7 +152,7 @@ const CuratePage = () => {
 
   const load = useCallback(async () => {
     // Partner submissions load in their own panel.
-    if (tab === 'partners') return;
+    if (tab === 'partners' || tab === 'suggestions') return;
     setLoading(true);
     let query = supabase.from('events').select('*').eq('review_status', tab);
     // Partner submissions are reviewed in the Partner submissions tab, not here.
@@ -185,6 +187,16 @@ const CuratePage = () => {
       .not('submitted_by', 'is', null)
       .gte('starts_at', new Date().toISOString())
       .then(({ count }) => setPartnerWaiting(count ?? 0));
+  }, [isAdmin]);
+
+  // How many new event suggestions there are (before the table exists, the label just shows no number).
+  useEffect(() => {
+    if (!isAdmin) return;
+    supabase
+      .from('event_suggestions')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'new')
+      .then(({ count, error }) => setNewSuggestions(error ? null : count ?? 0));
   }, [isAdmin]);
 
   const sources = useMemo(
@@ -553,10 +565,13 @@ const CuratePage = () => {
               <TabsTrigger value="partners">
                 Partner submissions{partnerWaiting ? ` (${partnerWaiting})` : ''}
               </TabsTrigger>
+              <TabsTrigger value="suggestions">
+                Suggestions{newSuggestions ? ` (${newSuggestions})` : ''}
+              </TabsTrigger>
               <TabsTrigger value="approved">Published</TabsTrigger>
               <TabsTrigger value="rejected">Hidden</TabsTrigger>
             </TabsList>
-            <div className={`flex items-center gap-2 ${tab === 'partners' ? 'hidden' : ''}`}>
+            <div className={`flex items-center gap-2 ${tab === 'partners' || tab === 'suggestions' ? 'hidden' : ''}`}>
               <Select value={sourceFilter} onValueChange={setSourceFilter}>
                 <SelectTrigger className="w-[180px]">
                   <SelectValue placeholder="All sources" />
@@ -588,7 +603,11 @@ const CuratePage = () => {
             {tab === 'partners' && <PartnerSubmissionsPanel onCount={setPartnerWaiting} />}
           </TabsContent>
 
-          <TabsContent value={tab === 'partners' ? '__none' : tab} className="mt-5 space-y-4">
+          <TabsContent value="suggestions" className="mt-5">
+            {tab === 'suggestions' && <EventSuggestionsPanel onCount={setNewSuggestions} />}
+          </TabsContent>
+
+          <TabsContent value={tab === 'partners' || tab === 'suggestions' ? '__none' : tab} className="mt-5 space-y-4">
             {tab === 'pending' && (
               <p className="text-xs text-muted-foreground">
                 Events at least 24 hours away. Waiting events that start sooner are hidden automatically.

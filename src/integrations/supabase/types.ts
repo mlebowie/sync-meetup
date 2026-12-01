@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      event_suggestions: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          status: string
+          url: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          status?: string
+          url: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          status?: string
+          url?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       event_templates: {
         Row: {
           id: string

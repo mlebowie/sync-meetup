@@ -5,6 +5,7 @@ import ParticipantProfileDialog from '@/components/ParticipantProfileDialog';
 import EventGroupChatDialog from '@/components/EventGroupChatDialog';
 import DirectMessagesDialog from '@/components/DirectMessagesDialog';
 import MomentumPanel from '@/components/MomentumPanel';
+import SuggestEventSection from '@/components/SuggestEventSection';
 import ActivityFeed from '@/components/ActivityFeed';
 
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
@@ -324,7 +325,8 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* Bottom: momentum, activity, crews */}
+          {/* Bottom: suggest an event, momentum, activity, crews */}
+          <SuggestEventSection />
           <MomentumPanel />
           <ActivityFeed />
 
