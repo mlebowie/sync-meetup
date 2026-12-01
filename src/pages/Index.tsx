@@ -10,6 +10,7 @@ import ActivityFeed from '@/components/ActivityFeed';
 
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import GuestLanding from '@/components/GuestLanding';
+import SharedEventOpener from '@/components/SharedEventOpener';
 import FeedSetupBanner from '@/components/FeedSetupBanner';
 import HomeTour from '@/components/HomeTour';
 import MemberStartSection from '@/components/MemberStartSection';
@@ -208,6 +209,12 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header onOpenMessages={() => { setDmInitialId(null); setDmMetAt(null); setDmOpen(true); }} />
+      <SharedEventOpener
+        guest={isGuest}
+        onAttend={handleAttend}
+        onParticipantClick={handleParticipantClick}
+        onOpenGroupChat={isGuest ? undefined : handleOpenGroupChat}
+      />
 
       {isGuest ? (
         <>

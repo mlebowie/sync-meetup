@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
 import { Star, MessageSquare, Heart, Quote, Instagram, Linkedin, Mail, Lock, MessageCircle, Forward, ExternalLink, Ticket } from 'lucide-react';
@@ -91,6 +91,9 @@ const EventDetailsModal = ({
         // and a 44px tap area for phones.
         closeClassName="right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full opacity-100 text-white data-[state=open]:bg-transparent data-[state=open]:text-white hover:bg-black/25 focus:ring-white focus:ring-offset-0 [&_svg]:h-6 [&_svg]:w-6 [&_svg]:drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]"
       >
+        {/* Names the window for screen readers; the title is shown on the photo below. */}
+        <DialogTitle className="sr-only">{event.title}</DialogTitle>
+        <DialogDescription className="sr-only">Event details</DialogDescription>
         {/* Hero — attendee photo carousel when photos exist */}
         <EventPhotoCarousel
           eventId={event.id}
