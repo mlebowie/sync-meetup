@@ -10,6 +10,7 @@ import {
   SocialStyle,
   UserProfile,
 } from '@/lib/userProfile';
+import { getSignupRef } from '@/lib/signupRef';
 
 /**
  * Social sign-in (Google, Apple, Microsoft) skips onboarding, so a brand-new
@@ -90,7 +91,11 @@ export const fetchAccountProfile = async (userId: string): Promise<UserProfile |
 };
 
 export const saveAccountProfile = async (userId: string, profile: UserProfile): Promise<boolean> => {
-  const { error } = await supabase.from('profiles').upsert(profileToRow(userId, profile));
+  // signup_ref is stored only when this save creates the profile; the database keeps it unchanged after that.
+  const ref = getSignupRef();
+  const { error } = await supabase
+    .from('profiles')
+    .upsert({ ...profileToRow(userId, profile), ...(ref ? { signup_ref: ref } : {}) });
   if (error) {
     console.warn('[profiles] could not save account profile', error.message);
     return false;
