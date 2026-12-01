@@ -137,6 +137,8 @@ const CuratePage = () => {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [sourceFilter, setSourceFilter] = useState<string>('all');
+  // The event just added with Add event, highlighted once the list loads.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<Row>>({});
   // Date and times are edited in Porto time, then converted on save.
@@ -176,6 +178,14 @@ const CuratePage = () => {
   useEffect(() => {
     if (isAdmin) load();
   }, [isAdmin, load]);
+
+  // Scroll to the event just added once it is in the list, then let it fade.
+  useEffect(() => {
+    if (!justAdded || !rows.some((r) => r.id === justAdded)) return;
+    document.getElementById(`curate-${justAdded}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const t = setTimeout(() => setJustAdded(null), 6000);
+    return () => clearTimeout(t);
+  }, [justAdded, rows]);
 
   // How many partner submissions are waiting, for the tab label.
   useEffect(() => {
@@ -544,7 +554,16 @@ const CuratePage = () => {
           </div>
           <div className="flex items-center gap-2">
             <PartnerLinksDialog />
-            <AddPartnerEventDialog onAdded={load} />
+            <AddPartnerEventDialog
+              onAdded={(id, status) => {
+                // Show the new event where it went: its tab, no source filter,
+                // scrolled into view and highlighted for a few seconds.
+                setSourceFilter('all');
+                setJustAdded(id);
+                if (tab === status) load();
+                else setTab(status);
+              }}
+            />
             <Button variant="outline" size="sm" asChild>
               <Link to="/">Back to the feed</Link>
             </Button>
@@ -629,7 +648,10 @@ const CuratePage = () => {
                 return (
                   <div
                     key={row.id}
-                    className="rounded-xl border border-border bg-card overflow-hidden flex flex-col sm:flex-row"
+                    id={`curate-${row.id}`}
+                    className={`rounded-xl border bg-card overflow-hidden flex flex-col sm:flex-row transition-shadow ${
+                      justAdded === row.id ? 'border-primary ring-2 ring-primary/40' : 'border-border'
+                    }`}
                   >
                     {row.image_url && (
                       <img
