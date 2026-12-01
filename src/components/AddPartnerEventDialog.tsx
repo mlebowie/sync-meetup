@@ -63,7 +63,8 @@ const slug = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 interface Props {
-  onAdded: () => void;
+  /** Called with the new event's id and where it went (Waiting or Published). */
+  onAdded: (id: string | null, status: 'pending' | 'approved') => void;
 }
 
 const AddPartnerEventDialog = ({ onAdded }: Props) => {
@@ -146,12 +147,21 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       return;
     }
 
-    setBusy('saving');
     const startsAt = lisbonToIso(draft.date, draft.start_time);
+    // Waiting only holds events 24+ hours away (sooner ones are hidden every
+    // hour), so an event starting sooner would vanish from the queue.
+    if (status === 'pending' && new Date(startsAt).getTime() < Date.now() + 24 * 3600_000) {
+      toast({
+        title: 'Starts within 24 hours',
+        description: 'Waiting only holds events at least 24 hours away. Check it and use Publish instead.',
+      });
+      return;
+    }
+    setBusy('saving');
     const sourceEventId = `${slug(organizer)}-${draft.date}-${draft.start_time.replace(':', '')}-${slug(draft.title)}`;
     const repeating = repeat.recurrence !== 'one-off';
     const seriesKey = `${chosen.source}:${sourceEventId}`;
-    const { error } = await supabase.from('events').insert({
+    const { data: inserted, error } = await supabase.from('events').insert({
       source: chosen.source,
       source_event_id: sourceEventId,
       ...(repeating
@@ -180,7 +190,7 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       classified: true,
       review_status: status,
       reviewed_at: status === 'approved' ? new Date().toISOString() : null,
-    });
+    }).select('id').maybeSingle();
     setBusy(null);
 
     if (error) {
@@ -202,7 +212,7 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
     });
     reset();
     setOpen(false);
-    onAdded();
+    onAdded(inserted?.id ?? null, status);
   };
 
   const field = <K extends keyof Draft>(key: K, value: Draft[K]) =>
