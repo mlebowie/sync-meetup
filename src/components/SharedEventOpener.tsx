@@ -19,8 +19,8 @@ interface Props {
 const SharedEventOpener = ({ guest, onAttend, onParticipantClick, onOpenGroupChat }: Props) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { events, loading } = useEvents();
-  // Links with a search (?q=...&event=...) are handled by the home search instead.
-  const linkedId = searchParams.get('q') == null ? searchParams.get('event') : null;
+  // Also covers older shared links that carried a search too (?q=...&event=...).
+  const linkedId = searchParams.get('event');
   const [event, setEvent] = useState<Event | null>(null);
 
   useEffect(() => {
@@ -29,6 +29,7 @@ const SharedEventOpener = ({ guest, onAttend, onParticipantClick, onOpenGroupCha
     // Clear the link either way, so a reload or an event that has gone doesn't keep trying.
     const next = new URLSearchParams(searchParams);
     next.delete('event');
+    next.delete('q');
     setSearchParams(next, { replace: true });
   }, [linkedId, loading, events, searchParams, setSearchParams]);
 

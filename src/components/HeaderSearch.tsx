@@ -28,17 +28,10 @@ const HeaderSearch = ({ triggerClassName, side = 'bottom' }: HeaderSearchProps) 
     }
   }, [open]);
 
-const select = (eventId: string) => {
+  // Open the event's details (SharedEventOpener on the home page), wherever it is in the feed.
+  const select = (eventId: string) => {
     setOpen(false);
-    if (location.pathname === '/') {
-      const target =
-        document.getElementById(`event-${eventId}`) ??
-        document.getElementById('upcoming') ??
-        document.getElementById('happening-porto');
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } else {
-      navigate(`/?q=${encodeURIComponent(query)}&event=${eventId}`);
-    }
+    navigate(`/?event=${encodeURIComponent(eventId)}`);
   };
 
   const shown = results.slice(0, 6);
