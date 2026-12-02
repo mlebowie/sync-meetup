@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ONBOARDING_INTERESTS, UserProfile, saveUserProfile, calculateAge } from '@/lib/userProfile';
 import { toast } from '@/hooks/use-toast';
+import { TypeaheadSelect } from '@/components/TypeaheadSelect';
+import { NATIONALITIES } from '@/lib/onboardingData';
 import { cleanInstagram, cleanLinkedIn, cleanWhatsApp } from '@/lib/socialLinks';
 
 // Latest birthdate a user may select — anything after this means they are under 18.
@@ -26,6 +28,7 @@ interface EditProfileDialogProps {
 const EditProfileDialog = ({ open, onOpenChange, profile, onSaved }: EditProfileDialogProps) => {
   const [location, setLocation] = useState(profile.location);
   const [neighborhood, setNeighborhood] = useState(profile.neighborhood);
+  const [nationality, setNationality] = useState(profile.nationality ?? '');
   const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth);
   const [interests, setInterests] = useState<string[]>(profile.interests);
   const [instagram, setInstagram] = useState(profile.social?.instagram ?? '');
@@ -52,6 +55,7 @@ const EditProfileDialog = ({ open, onOpenChange, profile, onSaved }: EditProfile
     if (open) {
       setLocation(profile.location);
       setNeighborhood(profile.neighborhood);
+      setNationality(profile.nationality ?? '');
       setDateOfBirth(profile.dateOfBirth);
       setInterests(profile.interests);
       setInstagram(profile.social?.instagram ?? '');
@@ -83,6 +87,7 @@ if (!dateOfBirth) {
       photo,
       location: location.trim().slice(0, 80),
       neighborhood: neighborhood.trim().slice(0, 80),
+      nationality: nationality.trim().slice(0, 60),
       dateOfBirth,
       interests,
       social: {
@@ -102,7 +107,7 @@ if (!dateOfBirth) {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit profile</DialogTitle>
-          <DialogDescription>Update your photo, location, age, interests and social links.</DialogDescription>
+          <DialogDescription>Update your photo, location, nationality, age, interests and social links.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5 py-2">
@@ -134,6 +139,18 @@ if (!dateOfBirth) {
               <Label htmlFor="edit-neighborhood">Neighbourhood</Label>
               <Input id="edit-neighborhood" value={neighborhood} onChange={e => setNeighborhood(e.target.value)} maxLength={80} />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-nationality">Nationality</Label>
+            <TypeaheadSelect
+              id="edit-nationality"
+              value={nationality}
+              onChange={setNationality}
+              placeholder="Type a nationality"
+              options={NATIONALITIES.map(item => ({ value: item.name, label: item.name, leading: item.flag, sub: item.country, searchText: `${item.country} ${item.code}` }))}
+              emptyText="No matching nationality"
+            />
           </div>
 
           <div className="space-y-2">
