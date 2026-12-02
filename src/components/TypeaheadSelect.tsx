@@ -3,6 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Input } from '@/components/ui/input';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { matchesTypeahead } from '@/lib/typeaheadSearch';
 
 export interface TypeaheadOption {
   value: string;
@@ -49,11 +50,9 @@ allowFreeText = false,
   const display = open ? query : (selected?.label ?? value);
 
   const filtered = useMemo(() => {
-    const q = (open ? query : '').trim().toLowerCase();
-    if (!q) return options;
-    return options.filter(o =>
-      `${o.label} ${o.sub ?? ''} ${o.searchText ?? ''}`.toLowerCase().includes(q)
-    );
+    const q = open ? query : '';
+    if (!q.trim()) return options;
+    return options.filter(o => matchesTypeahead(o, q));
   }, [options, query, open]);
 
   const handleSelect = (opt: TypeaheadOption) => {
