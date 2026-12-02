@@ -111,16 +111,14 @@ const Index = () => {
     setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // Pick up a search handed off from the header on another page (?q=...&event=...).
+  // Pick up a search handed off in the address (?q=...). Links that name an event (?event=...) open
+  // that event's details instead (SharedEventOpener).
   useEffect(() => {
     const q = searchParams.get('q');
-    if (q == null) return;
-    const eventId = searchParams.get('event');
+    if (q == null || searchParams.get('event')) return;
     setQuery(q);
     const t = setTimeout(() => {
-      const target = eventId ? document.getElementById(`event-${eventId}`) : null;
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      else document.getElementById('upcoming')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('upcoming')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 400);
     setSearchParams({}, { replace: true });
     return () => clearTimeout(t);

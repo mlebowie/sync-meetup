@@ -1,5 +1,5 @@
 import { forwardRef, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { CalendarDays, MapPin, Search, X } from 'lucide-react';
 import { useSearch } from '@/context/SearchContext';
 import { startTime24 } from '@/lib/startTime';
@@ -15,7 +15,6 @@ interface Props {
 const MobileSearchBar = forwardRef<HTMLInputElement, Props>(({ onClose }, inputRef) => {
   const { query, setQuery, results } = useSearch();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
 
   // While open, the homepage's filter chips move below the field and are switched off (greyed out in
   // index.css; `inert` stops taps and keyboard focus) until search is closed with the X.
@@ -38,17 +37,11 @@ const MobileSearchBar = forwardRef<HTMLInputElement, Props>(({ onClose }, inputR
     };
   }, [onClose]);
 
+  // Open the event's details (SharedEventOpener on the home page), wherever it is in the feed or even
+  // if it isn't in the feed at all.
   const select = (eventId: string) => {
     onClose();
-    if (pathname === '/') {
-      const target =
-        document.getElementById(`event-${eventId}`) ??
-        document.getElementById('upcoming') ??
-        document.getElementById('happening-porto');
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } else {
-      navigate(`/?q=${encodeURIComponent(query)}&event=${eventId}`);
-    }
+    navigate(`/?event=${encodeURIComponent(eventId)}`);
   };
 
   const shown = results.slice(0, 20);
