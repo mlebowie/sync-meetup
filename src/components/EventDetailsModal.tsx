@@ -86,7 +86,7 @@ const EventDetailsModal = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col bg-event-card text-event-card-foreground rounded-2xl border-0"
+        className="max-w-2xl p-0 overflow-hidden max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] flex flex-col bg-event-card text-event-card-foreground rounded-2xl border-0"
         // Light X over the event photo: white with a soft shadow so it reads on bright and dark images,
         // and a 44px tap area for phones.
         closeClassName="right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-full opacity-100 text-white data-[state=open]:bg-transparent data-[state=open]:text-white hover:bg-black/25 focus:ring-white focus:ring-offset-0 [&_svg]:h-6 [&_svg]:w-6 [&_svg]:drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]"
@@ -317,7 +317,7 @@ const EventDetailsModal = ({
         </div>
 
         {/* Sticky CTAs (Figma): full-width Register, message pill, heart, share */}
-        <div className="shrink-0 border-t border-sage/40 bg-event-card px-5 md:px-6 py-3 flex items-center gap-2.5">
+        <div className="shrink-0 border-t border-sage/40 bg-event-card px-5 md:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2.5">
           {guest ? (
             <Button className="flex-1 h-9 text-sm font-medium shadow-none" onClick={onAttend}>
               {primaryLabel ?? 'Register'}

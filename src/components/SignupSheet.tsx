@@ -71,7 +71,7 @@ const SignupSheet = ({ event, action, priceLabel, open, onOpenChange }: SignupSh
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-md bg-event-card text-event-card-foreground border-0 rounded-2xl p-5 md:p-6 gap-4"
+        className="max-w-md bg-event-card text-event-card-foreground border-0 rounded-2xl p-5 md:p-6 gap-4 max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <DialogTitle className="text-xl font-bold leading-snug text-foreground pr-6">{copy.title}</DialogTitle>
