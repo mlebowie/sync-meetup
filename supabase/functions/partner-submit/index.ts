@@ -5,7 +5,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
  * The partner submission page (/submit/<token>). Partners have no account: the
  * token in their link says who they are. Two actions:
  *   info   → the partner's name, to greet them
- *   submit → the events they filled in go to Waiting as SYNC partner events
+ *   submit → the events they filled in go to Waiting as SYNC partner events. An event
+ *            with the id of one they sent earlier updates it, while it is still waiting.
  * Nothing is ever published from here: Emilie approves every event in /curate.
  */
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -24,6 +25,7 @@ const CATEGORIES = [
 ];
 const ENGLISH = ['yes', 'partly', 'no'];
 const REPEATS = ['one-off', 'weekly', 'biweekly', 'monthly'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -168,38 +170,68 @@ Deno.serve(async (req) => {
       .select('id', { count: 'exact', head: true })
       .eq('submitted_by', partner.id)
       .gte('created_at', since);
-    if ((count ?? 0) + incoming.length > MAX_EVENTS_PER_DAY) {
+    const newCount = (incoming as Record<string, unknown>[]).filter((e) => !e?.id).length;
+    if ((count ?? 0) + newCount > MAX_EVENTS_PER_DAY) {
       return json({ error: 'That is more events than one day allows. Please send the rest tomorrow.' }, 429);
     }
 
     const saved: string[] = [];
     const problems: string[] = [];
+    /** One entry per incoming event, in order, so the form can mark each one. */
+    const results: { id?: string; problem?: string }[] = [];
+    const fail = (problem: string) => {
+      problems.push(problem);
+      results.push({ problem });
+    };
     for (const raw of incoming as Record<string, unknown>[]) {
       const d = cleanDraft(raw);
+      // An event sent earlier and edited after "Back": update it rather than add a copy.
+      const editId = typeof raw.id === 'string' && UUID.test(raw.id) ? raw.id : null;
       if (!d.title || !d.date || !d.start_time || !d.description || !d.venue_name || !d.price_label || !d.english) {
-        problems.push(`${d.title || 'An event'}: needs a title, description, date, start time, venue, price and language`);
+        fail(`${d.title || 'An event'}: needs a title, description, date, start time, venue, price and language`);
         continue;
       }
       const startsAt = lisbonToIso(d.date, d.start_time);
       if (new Date(startsAt).getTime() < Date.now()) {
-        problems.push(`${d.title}: the date has already passed`);
+        fail(`${d.title}: the date has already passed`);
         continue;
       }
       // events.source_url is NOT NULL. Both link fields on the form are optional, and some
       // partners (Founders Running Club) only run a WhatsApp group, so fall back to that.
       const sourceUrl = d.source_url ?? d.registration_url ?? partner.register_url ?? partner.whatsapp_url ?? null;
       if (!sourceUrl) {
-        problems.push(`${d.title}: needs a link to the event page or sign-up page`);
+        fail(`${d.title}: needs a link to the event page or sign-up page`);
         continue;
       }
-      const photo = typeof raw.photo === 'string' ? await savePhoto(supabase, partner.id, raw.photo) : null;
+
+      let existing: { id: string; review_status: string; image_url: string | null } | null = null;
+      if (editId) {
+        const { data } = await supabase
+          .from('events')
+          .select('id, review_status, image_url')
+          .eq('id', editId)
+          .eq('submitted_by', partner.id)
+          .maybeSingle();
+        if (!data) {
+          fail(`${d.title}: could not find the event you sent earlier`);
+          continue;
+        }
+        if (data.review_status !== 'pending') {
+          fail(`${d.title}: already reviewed by SYNC, so it can't be changed here. Message SYNC with the change.`);
+          continue;
+        }
+        existing = data;
+      }
+
+      // On an edit, the photo is only sent again when the partner changed it.
+      const newPhoto = typeof raw.photo === 'string' ? await savePhoto(supabase, partner.id, raw.photo) : null;
+      const photo = newPhoto ?? (existing && raw.keep_photo === true ? existing.image_url : null);
       const notes = ['Sent by the partner; check before publishing'];
+      if (existing) notes.push('Edited by the partner');
       if (d.english !== 'yes') notes.push(d.english === 'no' ? 'Not in English' : 'Check the language');
       if (!photo) notes.push('No photo');
 
-      const { error } = await supabase.from('events').insert({
-        source: 'partner',
-        source_event_id: `submit:${partner.id}:${crypto.randomUUID()}`,
+      const fields = {
         source_url: sourceUrl,
         register_url: d.registration_url ?? partner.register_url ?? null,
         whatsapp_url: partner.whatsapp_url,
@@ -212,7 +244,7 @@ Deno.serve(async (req) => {
           ? lisbonToIso(d.last_day, d.end_time ?? '23:59')
           : d.end_time
             ? (() => {
-                const e = lisbonToIso(d.date, d.end_time);
+                const e = lisbonToIso(d.date!, d.end_time!);
                 return e > startsAt ? e : new Date(new Date(e).getTime() + 86_400_000).toISOString();
               })()
             : null,
@@ -231,21 +263,41 @@ Deno.serve(async (req) => {
         lgbtq_friendly: d.lgbtq_friendly,
         pet_friendly: d.pet_friendly,
         // Only sent when written, so submissions keep working if this deploys before the column exists.
-        ...(d.host_message ? { host_message: d.host_message } : {}),
-        tags: ['sync-partner'],
-        classified: true,
-        review_status: 'pending',
+        // An edit that clears it sends null, so the partner's standard message fills back in.
+        ...(d.host_message ? { host_message: d.host_message } : existing ? { host_message: null } : {}),
         review_note: notes.join(' · ').slice(0, 200),
-        submitted_by: partner.id,
-      });
-      if (error) {
-        console.error(`partner-submit insert failed: ${error.message}`);
-        problems.push(`${d.title}: could not be saved`);
+      };
+
+      const { data: row, error } = existing
+        ? await supabase
+            .from('events')
+            .update({ ...fields, updated_at: new Date().toISOString() })
+            .eq('id', existing.id)
+            .eq('review_status', 'pending')
+            .select('id')
+            .maybeSingle()
+        : await supabase
+            .from('events')
+            .insert({
+              ...fields,
+              source: 'partner',
+              source_event_id: `submit:${partner.id}:${crypto.randomUUID()}`,
+              tags: ['sync-partner'],
+              classified: true,
+              review_status: 'pending',
+              submitted_by: partner.id,
+            })
+            .select('id')
+            .single();
+      if (error || !row) {
+        console.error(`partner-submit ${existing ? 'update' : 'insert'} failed: ${error?.message ?? 'no row'}`);
+        fail(`${d.title}: could not be saved`);
       } else {
         saved.push(d.title);
+        results.push({ id: row.id });
       }
     }
-    return json({ saved, problems });
+    return json({ saved, problems, results });
   }
 
   return json({ error: 'Unknown action' }, 400);
