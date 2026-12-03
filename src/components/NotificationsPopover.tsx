@@ -12,7 +12,7 @@ import { useSocial } from '@/context/SocialContext';
 import { reachOutDaysLeft } from '@/lib/connectionPrompts';
 import { useAttending } from '@/context/AttendingContext';
 import { useToast } from '@/hooks/use-toast';
-import { mockParticipants } from '@/data/mockData';
+import { findPerson, isDbId, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
 import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
@@ -68,14 +68,17 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
   const navigate = useNavigate();
   const { tags, connectionIds } = useActivityHistory();
   const { dms, currentUser } = useSocial();
+  const db = useConnectionsDb();
   const planReminders = useMemo<Notif[]>(() => {
     const out: Notif[] = [];
     connectionIds.forEach(id => {
       if ((dms[id]?.messages ?? []).some(m => m.authorId === currentUser.id)) return;
+      // A real chat that has started (its messages load only when opened).
+      if (db.connections.get(id)?.lastMessageAt) return;
       const tag = tags
         .filter(t => t.participantId === id)
         .sort((a, b) => new Date(b.taggedAt).getTime() - new Date(a.taggedAt).getTime())[0];
-      const person = mockParticipants.find(p => p.id === id);
+      const person = findPerson(id);
       if (!tag || !person) return;
       const daysLeft = reachOutDaysLeft(tag.taggedAt);
       if (daysLeft < 1) return;
@@ -90,7 +93,7 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
       });
     });
     return out;
-  }, [connectionIds, tags, dms, currentUser.id]);
+  }, [connectionIds, tags, dms, currentUser.id, db.people, db.connections]);
 
   // Test mode: "How was it?" notifications that arrive 10 seconds after registering (src/lib/testMode.ts).
   const testRecapList = useSyncExternalStore(subscribeTestRecaps, getTestRecaps);
@@ -117,12 +120,31 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
     const now = Date.now();
     const list: Notif[] = [];
     // The most recent event the user actually registered for and that has happened.
+    // (Live events of signed-in members are handled from the database below.)
     const attendedPast = mockEvents
-      .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now)
+      .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now && !(db.userId && isDbId(e.id)))
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
+    // Signed-in members: each live event you registered for, while its 72 hours of tagging are open.
+    const dbReflect: Notif[] = db.toTag.flatMap(t => {
+      // Already tagged someone from this event: nothing left to ask.
+      if (db.signals.some(x => x.eventId === t.eventId)) return [];
+      const ev = db.events.get(t.eventId) ?? mockEvents.find(e => e.id === t.eventId);
+      if (!ev) return [];
+      const hoursLeft = Math.max(1, Math.round((t.closesAt.getTime() - now) / 3_600_000));
+      return [{
+        id: `reflect-${t.eventId}`,
+        type: 'reflect' as const,
+        title: `Who did you click with at ${ev.title}?`,
+        body: `Tag up to 3 people. ${hoursLeft > 24 ? `${Math.ceil(hoursLeft / 24)} days` : `${hoursLeft} hours`} left.`,
+        when: t.endedAt,
+        read: false,
+        eventId: t.eventId,
+      }];
+    });
+
     // Test-mode recaps always show.
-    const tests = [...testRecaps, ...planReminders].filter(n => !dismissed.has(n.id));
+    const tests = [...testRecaps, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
 
     // No notifications until the member has registered for and attended an event.
     if (!attendedPast) return tests.sort((a, b) => b.when.getTime() - a.when.getTime());
@@ -153,7 +175,7 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
     return [...tests, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
     // mockEvents is a dependency so notifications point at live events once they load.
-  }, [attending, dismissed, mockEvents, testRecaps, planReminders]);
+  }, [attending, dismissed, mockEvents, testRecaps, planReminders, db.toTag, db.events, db.userId, db.signals]);
 
   const unread = notifications.length;
 
@@ -166,7 +188,7 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
       return;
     }
     if (n.type === 'reflect') {
-      const ev = mockEvents.find(e => e.id === n.eventId);
+      const ev = (n.eventId && db.events.get(n.eventId)) || mockEvents.find(e => e.id === n.eventId);
       if (ev) setReflectEvent(ev);
       setDismissed(prev => new Set(prev).add(n.id));
       onOpenChange(false);

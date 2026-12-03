@@ -164,3 +164,11 @@ export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: D
   const updated = rows.reduce<number>((max, r) => Math.max(max, new Date(r.updated_at).getTime()), 0);
   return { events: rows.map(rowToEvent), updatedAt: updated ? new Date(updated) : null };
 }
+
+/** Specific events by id, including ones that have ended (for after-event tagging and "Met at"). */
+export async function fetchEventsByIds(ids: string[]): Promise<Event[]> {
+  if (!ids.length) return [];
+  const { data, error } = await supabase.from('events').select('*').in('id', ids.slice(0, 200));
+  if (error || !data) return [];
+  return (data as unknown as EventRow[]).map(rowToEvent);
+}

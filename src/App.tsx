@@ -27,6 +27,7 @@ import { SearchProvider } from "./context/SearchContext";
 import { EventMediaProvider } from "./context/EventMediaContext";
 import { EventRatingProvider } from "./context/EventRatingContext";
 import { EventsProvider } from "./context/EventsContext";
+import ConnectionsDbSync from "./components/ConnectionsDbSync";
 import { mockEvents } from "./data/mockData";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
+      <ConnectionsDbSync />
       <EventsProvider>
       <SocialProvider>
         <ActivityHistoryProvider>

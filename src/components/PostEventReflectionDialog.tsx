@@ -12,6 +12,7 @@ import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
+import { confirmAttendanceDb, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
   event: Event | null;
@@ -55,6 +56,12 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
   const [tagged, setTagged] = useState<Participant[]>([]);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoCaption, setPhotoCaption] = useState('');
+  // Signed-in members at a live event: attendance is confirmed and tags are saved in the database.
+  const db = useConnectionsDb();
+  const realMode = !!db.userId && isDbId(event?.id) && !testOn;
+  const [realOptions, setRealOptions] = useState<Participant[]>([]);
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -65,18 +72,21 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
       setTagged([]);
       setPhotoUrl(null);
       setPhotoCaption('');
+      setRealOptions([]);
+      setPickProblem(null);
     }
   }, [open, event?.id]);
 
   // Everyone the user could have met at this event: confirmed co-attendees first,
   // then the rest of the attendee pool.
   const options = useMemo<Participant[]>(() => {
+    if (realMode) return realOptions;
     const base = event?.participants ?? [];
     const seen = new Set(base.map(p => p.id));
     // The wider sample pool is for admin test mode only; real members see real co-attendees.
     const extra = testOn ? mockParticipants.filter(p => !seen.has(p.id)) : [];
     return [...base, ...extra];
-  }, [event?.participants, testOn]);
+  }, [event?.participants, testOn, realMode, realOptions]);
 
   if (!event) return null;
 
@@ -86,13 +96,49 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
       : prev.length >= 3 ? prev : [...prev, id]);
   };
 
-  const submitRating = () => {
-    if (!rating) return;
-    rateEvent(event.id, rating, comment.trim() || undefined);
+  // Real members: saying how it was confirms you went, which opens tagging for 72 hours.
+  const goToPick = async () => {
+    if (realMode) {
+      setBusy(true);
+      const problem = await confirmAttendanceDb(event.id);
+      const people = problem ? [] : await loadTaggablePeople(event.id);
+      setBusy(false);
+      setRealOptions(people);
+      setPickProblem(
+        problem
+          ?? (people.length === 0
+            ? "No one else has confirmed yet. Tagging stays open for 72 hours after the event, so check back later."
+            : null),
+      );
+    }
     setStep('pick');
   };
 
-  const submitTags = () => {
+  const submitRating = () => {
+    if (!rating) return;
+    rateEvent(event.id, rating, comment.trim() || undefined);
+    void goToPick();
+  };
+
+  const submitTags = async () => {
+    if (realMode) {
+      setBusy(true);
+      const { mutual, error } = await sendTagsDb(event.id, picked);
+      setBusy(false);
+      if (error) {
+        toast({ title: "Your tags didn't save", description: error, variant: 'destructive' });
+        return;
+      }
+      setTagged(options.filter(p => picked.includes(p.id)));
+      toast({
+        title: `Tagged ${picked.length} ${picked.length === 1 ? 'person' : 'people'}`,
+        description: mutual.length > 0
+          ? `${mutual.length} of them tagged you back. Your chat is open.`
+          : 'Stays private. If they tag you too, your chat opens.',
+      });
+      setStep('photo');
+      return;
+    }
     picked.forEach(id => tagAttendee({
       participantId: id,
       eventId: event.id,
@@ -196,8 +242,8 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
             </div>
 
             <div className="mt-2 flex flex-col items-center">
-              <Button className="h-12 w-full text-base font-normal" disabled={!rating} onClick={submitRating}>Next</Button>
-              <button type="button" onClick={() => onOpenChange(false)} className={secondaryLink}>Skip</button>
+              <Button className="h-12 w-full text-base font-normal" disabled={!rating || busy} onClick={submitRating}>Next</Button>
+              <button type="button" onClick={() => (realMode ? void goToPick() : onOpenChange(false))} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={1} />
           </>
@@ -214,6 +260,8 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
                 <span className="mt-3 block">If they tag you back, your conversation unlocks.</span>
               </DialogDescription>
             </DialogHeader>
+
+            {pickProblem && <p className="py-2 text-center text-sm text-muted-foreground">{pickProblem}</p>}
 
             <div className="grid grid-cols-3 gap-3 py-2 max-h-[320px] overflow-y-auto">
               {options.map(p => {
@@ -241,7 +289,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
 
             {/* One clear action; the way out is a quiet, honest text link rather than a second button. */}
             <div className="mt-2 flex flex-col items-center">
-              <Button className="h-12 w-full text-base font-normal" disabled={picked.length === 0} onClick={submitTags}>
+              <Button className="h-12 w-full text-base font-normal" disabled={picked.length === 0 || busy} onClick={submitTags}>
                 Tag {picked.length || ''} {picked.length === 1 ? 'person' : picked.length ? 'people' : ''}
               </Button>
               <button

@@ -10,7 +10,7 @@ import { useEvents } from '@/context/EventsContext';
 import { activitySteps } from '@/lib/memberStart';
 import { Button } from '@/components/ui/button';
 import { primaryCta } from '@/lib/ctaStyles';
-import { mockParticipants } from '@/data/mockData';
+import { findPerson, useConnectionsDb } from '@/lib/connectionsDb';
 import ParticipantProfileDialog from '@/components/ParticipantProfileDialog';
 import { Participant } from '@/types/event';
 import ConnectionNoteField from '@/components/ConnectionNoteField';
@@ -30,11 +30,14 @@ interface EnrichedParticipant {
 const Connections = () => {
   const { tags, history, isConnected } = useActivityHistory();
   const navigate = useNavigate();
+  const db = useConnectionsDb();
   // New members haven't been to an event yet: "first"; everyone else: "next".
   const { events } = useEvents();
   const { getAttendingEvents } = useAttending();
   const { attended } = activitySteps(getAttendingEvents(events), 0);
-  const ctaLabel = attended.length === 0 ? 'Attend your first event' : 'Attend your next event';
+  // Ended live events leave the feed, so also count attendance confirmed in the database.
+  const confirmedInDb = [...db.attendance.values()].some(a => a.confirmed);
+  const ctaLabel = attended.length === 0 && !confirmedInDb ? 'Attend your first event' : 'Attend your next event';
   const [filter, setFilter] = useState<FilterKey>('connected');
   const [taggedEventId, setTaggedEventId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -43,14 +46,16 @@ const Connections = () => {
     // Everyone you have tagged after an event: connected if they tagged you back, otherwise a private pending tag.
     const ids = new Set<string>(tags.map(t => t.participantId));
     return Array.from(ids)
-      .map(id => mockParticipants.find(p => p.id === id))
+      .map(id => findPerson(id))
       .filter((p): p is Participant => Boolean(p))
       .map(p => ({
         participant: p,
         connected: isConnected(p.id),
         tagged: tags.some(t => t.participantId === p.id),
       }));
-  }, [tags, isConnected]);
+    // db.people: names and photos of real members arrive after the first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tags, isConnected, db.people]);
 
   const counts = useMemo(
     () => ({
@@ -252,7 +257,7 @@ const Connections = () => {
         </div>
 
         <ParticipantProfileDialog
-          participant={profileId ? mockParticipants.find(p => p.id === profileId) ?? null : null}
+          participant={findPerson(profileId)}
           open={!!profileId}
           onOpenChange={open => !open && setProfileId(null)}
         />

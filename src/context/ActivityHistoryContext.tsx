@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, ReactNode, use
 import { PastAttendance, TaggedConnection } from '@/types/event';
 import { useAdmin } from '@/hooks/useAdmin';
 import { getUserProfile } from '@/lib/userProfile';
+import { isDbId, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { useEvents } from '@/context/EventsContext';
 import { DEMO_CONNECTION_TAGS, DEMO_PAST_ATTENDANCE, isTestMode, lastTestMode, rememberTestMode, setSamplePeopleOn } from '@/lib/testMode';
 
 const TEST_TAGS_KEY = 'sync.testTags.v1';
@@ -94,8 +96,28 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
     return [...ownHistory, ...demo];
   }, [testOn, ownHistory]);
 
+  // Signed-in members: tags you sent and your connections come from the database.
+  const db = useConnectionsDb();
+  const { events } = useEvents();
+  const dbTags = useMemo<TaggedConnection[]>(() => {
+    if (!db.userId) return [];
+    return db.signals.map(s => {
+      const ev = db.events.get(s.eventId) ?? events.find(e => e.id === s.eventId);
+      const conn = db.connections.get(s.taggedId);
+      // For a connection, the week to make plans starts when they tagged you back.
+      const at = conn && conn.createdAt > s.createdAt ? conn.createdAt : s.createdAt;
+      return {
+        participantId: s.taggedId,
+        eventId: s.eventId,
+        eventTitle: ev?.title ?? 'an event',
+        eventCategory: ev?.category,
+        taggedAt: at,
+      };
+    });
+  }, [db.userId, db.signals, db.connections, db.events, events]);
+
   const tags = useMemo<TaggedConnection[]>(() => {
-    if (!testOn) return ownTags;
+    if (!testOn) return [...dbTags, ...ownTags];
     const demo = DEMO_CONNECTION_TAGS
       .filter(d => !ownTags.some(t => t.participantId === d.participantId))
       .map(d => ({
@@ -105,8 +127,8 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
         eventCategory: d.eventCategory,
         taggedAt: new Date(Date.now() - d.daysAgo * 24 * 60 * 60 * 1000),
       }));
-    return [...demo, ...ownTags];
-  }, [testOn, ownTags]);
+    return [...demo, ...dbTags, ...ownTags];
+  }, [testOn, ownTags, dbTags]);
 
   const addAttendance = useCallback((a: PastAttendance) => {
     setHistory(prev => [a, ...prev]);
@@ -136,22 +158,30 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
   }, [history]);
 
   const tagAttendee = useCallback((t: TaggedConnection) => {
+    // Real members at a live event: a private signal in the database.
+    if (db.userId && isDbId(t.participantId) && isDbId(t.eventId)) {
+      void sendTagsDb(t.eventId, [t.participantId]);
+      return;
+    }
     setOwnTags(prev => prev.some(x => x.participantId === t.participantId && x.eventId === t.eventId)
       ? prev
       : [...prev, t]);
-  }, []);
+  }, [db.userId]);
 
   // In test mode everyone tags you back, so any tag unlocks a conversation.
-  // Real tag-backs come from the database once tagging is stored there; in test mode everyone tags back.
-  const hasTaggedMe = useCallback((_id: string) => testOn, [testOn]);
+  // Real members: only a connection (a mutual tag) shows; a one-way tag towards you stays private.
+  const hasTaggedMe = useCallback((id: string) => testOn || db.connections.has(id), [testOn, db.connections]);
 
   const isConnected = useCallback((id: string) => {
     return tags.some(t => t.participantId === id) && hasTaggedMe(id);
   }, [tags, hasTaggedMe]);
 
   const connectionIds = useMemo(
-    () => new Set(tags.filter(t => hasTaggedMe(t.participantId)).map(t => t.participantId)),
-    [tags, hasTaggedMe],
+    () => new Set([
+      ...tags.filter(t => hasTaggedMe(t.participantId)).map(t => t.participantId),
+      ...db.connections.keys(),
+    ]),
+    [tags, hasTaggedMe, db.connections],
   );
 
   const value = useMemo<ActivityHistoryValue>(() => ({

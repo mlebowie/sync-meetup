@@ -1,4 +1,6 @@
-import { createContext, useContext, useState, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useState, ReactNode, useCallback, useMemo } from 'react';
+import { getConnectionsDb, sendMessageDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { toast } from '@/hooks/use-toast';
 import { ChatMessage, Participant, Organizer, Group } from '@/types/event';
 import { currentUser } from '@/data/mockData';
 
@@ -54,7 +56,14 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   // A new member follows no one and has no followers yet.
   const [following, setFollowing] = useState<Set<string>>(new Set());
   const [followers] = useState<Set<string>>(new Set());
-  const [dms, setDms] = useState<Record<string, DMThread>>({});
+  const [localDms, setDms] = useState<Record<string, DMThread>>({});
+  // Chats with real connections live in the database; sample chats (admin test mode) stay here.
+  const db = useConnectionsDb();
+  const dms = useMemo<Record<string, DMThread>>(() => {
+    const out = { ...localDms };
+    Object.entries(db.messages).forEach(([withId, messages]) => { out[withId] = { withId, messages }; });
+    return out;
+  }, [localDms, db.messages]);
   const [organizerDms, setOrganizerDms] = useState<Record<string, OrganizerDMThread>>({});
   const [groupChats, setGroupChats] = useState<Record<string, GroupChat>>({});
   const [crewChats, setCrewChats] = useState<Record<string, CrewChat>>({});
@@ -72,6 +81,12 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   const isMutual = useCallback((id: string) => following.has(id) && followers.has(id), [following, followers]);
 
   const sendDM = useCallback((toId: string, content: string) => {
+    if (getConnectionsDb().connections.has(toId)) {
+      void sendMessageDb(toId, content).then(error => {
+        if (error) toast({ title: "Your message didn't send", description: 'Please try again in a moment.', variant: 'destructive' });
+      });
+      return;
+    }
     const msg: ChatMessage = {
       id: crypto.randomUUID(),
       authorId: currentUser.id,
