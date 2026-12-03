@@ -165,7 +165,34 @@ const Index = () => {
   const db = useConnectionsDb();
   const due = db.userId ? dueTagReminder(db) : null;
   const dueEvent = due ? db.events.get(due.eventId) ?? events.find(e => e.id === due.eventId) ?? null : null;
-  const cardEvent: Event | null = db.userId ? dueEvent : reflectionEvent;
+  // "Tag people" from a reminder email (/?tag=<event id>). Kept for this tab until the member is
+  // signed in and their tagging windows have loaded, so it also works after logging in.
+  const [linkTagId, setLinkTagId] = useState<string | null>(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('tag');
+    try {
+      if (fromUrl) window.sessionStorage.setItem('sync.pendingTag', fromUrl);
+      return fromUrl ?? window.sessionStorage.getItem('sync.pendingTag');
+    } catch {
+      return fromUrl;
+    }
+  });
+  const linkWindow = linkTagId && db.ready ? db.toTag.find(t => t.eventId === linkTagId) ?? null : null;
+  const linkEvent = linkWindow ? db.events.get(linkWindow.eventId) ?? null : null;
+  useEffect(() => {
+    if (!linkTagId || !db.userId || !db.ready) return;
+    try { window.sessionStorage.removeItem('sync.pendingTag'); } catch { /* storage blocked */ }
+    if (searchParams.has('tag')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('tag');
+      setSearchParams(next, { replace: true });
+    }
+    if (linkEvent) setReflectionOpen(true);
+    else setLinkTagId(null); // window closed or not their event: just the home page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkTagId, db.userId, db.ready, linkEvent]);
+
+  const cardEvent: Event | null = db.userId ? linkEvent ?? dueEvent : reflectionEvent;
+  const cardWindow = linkEvent ? linkWindow : due;
   const alreadyTagged = db.userId ? false : localAlreadyTagged;
 
   // One-time nudge to reflect on the most recent past event.
@@ -244,7 +271,7 @@ const Index = () => {
                     </h3>
                     <p className="text-sm text-muted-foreground mt-1">
                       Tag up to 3 people you'd like to see again.
-                      {due && <span className="font-medium text-[#974B35]"> {timeLeftLabel(due.closesAt)}.</span>}
+                      {cardWindow && <span className="font-medium text-[#974B35]"> {timeLeftLabel(cardWindow.closesAt)}.</span>}
                     </p>
                   </div>
                   <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflectionOpen(true)}>
@@ -379,9 +406,12 @@ const Index = () => {
       <PostEventReflectionDialog
         event={cardEvent}
         open={reflectionOpen}
-        onOpenChange={setReflectionOpen}
+        onOpenChange={open => {
+          setReflectionOpen(open);
+          if (!open) setLinkTagId(null);
+        }}
         onOpenDM={handleOpenDM}
-        startAt={due ? 'pick' : 'rate'}
+        startAt={linkEvent || due ? 'pick' : 'rate'}
       />
 
       <footer className="bg-secondary/50 py-8 mt-12">

@@ -430,6 +430,8 @@ export type Database = {
           neighborhood: string
           onboarded_at: string | null
           photo: string | null
+          email_reminders: boolean
+          reminder_unsubscribe_token: string
           signup_ref: string | null
           social_preferences: Json | null
           social_style: string | null
@@ -448,6 +450,8 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           photo?: string | null
+          email_reminders?: boolean
+          reminder_unsubscribe_token?: string
           signup_ref?: string | null
           social_preferences?: Json | null
           social_style?: string | null
@@ -466,6 +470,8 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           photo?: string | null
+          email_reminders?: boolean
+          reminder_unsubscribe_token?: string
           signup_ref?: string | null
           social_preferences?: Json | null
           social_style?: string | null
@@ -522,6 +528,10 @@ export type Database = {
           room_id: string
           unread: boolean
         }[]
+      }
+      unsubscribe_tag_reminders: {
+        Args: { p_token: string }
+        Returns: boolean
       }
       my_events_to_tag: {
         Args: never

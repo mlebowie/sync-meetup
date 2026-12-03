@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
+import EmailRemindersSwitch from '@/components/EmailRemindersSwitch';
 import { inviteToSync } from '@/lib/inviteToSync';
 import Header from '@/components/Header';
 import GroupsSection from '@/components/GroupsSection';
@@ -164,6 +165,11 @@ const Profile = () => {
         {/* Your crews - from tagged connections & recurring co-attendance */}
         <div className="mt-10 -mx-4 md:-mx-6">
           <GroupsSection />
+        </div>
+
+        {/* Email reminders after events (on by default; also off from the link in each email). */}
+        <div className="mt-12 max-w-xl">
+          <EmailRemindersSwitch />
         </div>
 
         {/* Invite friends: the phone's share sheet with a link to SYNC. */}

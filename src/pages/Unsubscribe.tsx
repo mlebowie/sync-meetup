@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { primaryCta } from '@/lib/ctaStyles';
+import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import { supabase } from '@/integrations/supabase/client';
+
+type Stage = 'working' | 'done' | 'invalid';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** "Stop reminder emails" from the link in a reminder email. No sign-in needed. */
+const Unsubscribe = () => {
+  const [params] = useSearchParams();
+  const token = params.get('token') ?? '';
+  const [stage, setStage] = useState<Stage>('working');
+
+  useEffect(() => {
+    if (!UUID.test(token)) {
+      setStage('invalid');
+      return;
+    }
+    supabase.rpc('unsubscribe_tag_reminders', { p_token: token }).then(({ data, error }) =>
+      setStage(!error && data ? 'done' : 'invalid'),
+    );
+  }, [token]);
+
+  return (
+    <main className="min-h-screen bg-[#FCFAF3]">
+      <div className="mx-auto w-full max-w-md px-4 py-6 sm:px-6 sm:py-10 text-center">
+        <header className="mb-10 flex justify-center">
+          <Link to="/" aria-label="SYNC, return home" className="rounded-md p-1 hover:opacity-80 transition-opacity">
+            <img src={syncWordmark} alt="" className="h-8 w-auto" />
+          </Link>
+        </header>
+        {stage === 'working' ? (
+          <div className="flex justify-center py-6" role="status" aria-label="Updating your email settings">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+          </div>
+        ) : (
+          <>
+            <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">
+              {stage === 'done' ? 'Reminder emails are off' : 'Link not working'}
+            </h1>
+            <p className="mt-3 text-sm text-muted-foreground">
+              {stage === 'done'
+                ? "We won't email you after events any more. You can turn reminders back on in your profile."
+                : 'You can turn reminder emails off in your profile instead.'}
+            </p>
+            <Link to="/profile" className={primaryCta + ' mt-8 inline-flex items-center justify-center'}>
+              Go to your profile
+            </Link>
+          </>
+        )}
+      </div>
+    </main>
+  );
+};
+
+export default Unsubscribe;
