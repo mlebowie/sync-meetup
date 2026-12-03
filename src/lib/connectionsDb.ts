@@ -335,3 +335,51 @@ export const __resetConnectionsDb = () => {
   state = empty();
   listeners.forEach(l => l());
 };
+
+// ── Reminder to tag ────────────────────────────────────────────────────────
+
+const DISMISSED_KEY = 'sync.tagReminderDismissed.v1';
+
+/** Events where the member answered "No one this time" (on this device): stop reminding. */
+export const dismissedTagReminders = (): string[] => {
+  try {
+    return JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+};
+
+export const dismissTagReminder = (eventId: string) => {
+  try {
+    const list = dismissedTagReminders().filter(id => id !== eventId);
+    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify([eventId, ...list].slice(0, 50)));
+  } catch {
+    // Storage blocked: the card simply shows again next time.
+  }
+  set({ toTag: [...state.toTag] }); // re-render the home card
+};
+
+/** "2 days left", "5 hours left", "Less than an hour left". */
+export const timeLeftLabel = (closesAt: Date, now = Date.now()): string => {
+  const hours = (closesAt.getTime() - now) / 3_600_000;
+  if (hours < 1) return 'Less than an hour left';
+  if (hours < 24) {
+    const h = Math.floor(hours);
+    return `${h} ${h === 1 ? 'hour' : 'hours'} left`;
+  }
+  const d = Math.floor(hours / 24);
+  return `${d} ${d === 1 ? 'day' : 'days'} left`;
+};
+
+/**
+ * The event to remind the member about: tagging still open, nobody tagged from it yet. When there
+ * are several, the one closing soonest.
+ */
+export const dueTagReminder = (
+  s: Pick<ConnectionsDbState, 'toTag' | 'signals'>,
+  now = Date.now(),
+  dismissed: string[] = dismissedTagReminders(),
+): ConnectionsDbState['toTag'][number] | null =>
+  s.toTag
+    .filter(t => t.closesAt.getTime() > now && !s.signals.some(x => x.eventId === t.eventId) && !dismissed.includes(t.eventId))
+    .sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime())[0] ?? null;

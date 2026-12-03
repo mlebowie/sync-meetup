@@ -9,6 +9,7 @@ import SuggestEventSection from '@/components/SuggestEventSection';
 import ActivityFeed from '@/components/ActivityFeed';
 
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
+import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
 import FeedSetupBanner from '@/components/FeedSetupBanner';
@@ -157,12 +158,20 @@ const Index = () => {
       }
     : null;
 
-  const alreadyTagged = latestPast ? tags.some(t => t.eventId === latestPast.eventId) : false;
+  const localAlreadyTagged = latestPast ? tags.some(t => t.eventId === latestPast.eventId) : false;
+
+  // Signed-in members: the live event whose 72 hours of tagging are open and where they haven't
+  // tagged anyone yet (the one closing soonest). It replaces the on-device prompt.
+  const db = useConnectionsDb();
+  const due = db.userId ? dueTagReminder(db) : null;
+  const dueEvent = due ? db.events.get(due.eventId) ?? events.find(e => e.id === due.eventId) ?? null : null;
+  const cardEvent: Event | null = db.userId ? dueEvent : reflectionEvent;
+  const alreadyTagged = db.userId ? false : localAlreadyTagged;
 
   // One-time nudge to reflect on the most recent past event.
   useEffect(() => {
     if (isGuest) return;
-    if (!latestPast) return;
+    if (!latestPast || db.userId) return; // signed-in members get the card below instead
     if (alreadyTagged) return;
     const key = `reflected-${latestPast.eventId}`;
     if (typeof window !== 'undefined' && !window.sessionStorage.getItem(key)) {
@@ -175,7 +184,7 @@ const Index = () => {
       }, 1200);
       return () => clearTimeout(t);
     }
-  }, [latestPast, toast, isGuest, alreadyTagged]);
+  }, [latestPast, toast, isGuest, alreadyTagged, db.userId]);
 
   const handleAttend = (eventId: string) => {
     const event = events.find(e => e.id === eventId);
@@ -224,6 +233,28 @@ const Index = () => {
         </>
       ) : (
         <>
+          {/* Top: tag who you clicked with, while the 72 hours after the event are open */}
+          {cardEvent && !alreadyTagged && (
+            <section className="py-6">
+              <div className="container px-4 md:px-6">
+                <div className="max-w-5xl mx-auto rounded-2xl bg-[#F6E2CF]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg font-light tracking-[0.015em] text-foreground">
+                      Who did you click with at {cardEvent.title}?
+                    </h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Tag up to 3 people you'd like to see again.
+                      {due && <span className="font-medium text-[#974B35]"> {timeLeftLabel(due.closesAt)}.</span>}
+                    </p>
+                  </div>
+                  <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflectionOpen(true)}>
+                    Tag people
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* 0) First-run tutorial banner */}
           <FeedSetupBanner interests={profileInterests} />
           <HomeTour />
@@ -253,28 +284,6 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
-
-          {/* 1) Reflect from last event attended */}
-          {reflectionEvent && !alreadyTagged && (
-            <section className="py-6">
-              <div className="container px-4 md:px-6">
-                <div className="max-w-5xl mx-auto bg-gradient-to-r from-primary/10 to-accent/10 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <div className="text-xs uppercase tracking-wide text-primary font-semibold">
-                      Reflect
-                    </div>
-                    <h3 className="text-lg font-semibold text-foreground mt-1">
-                      Who did you click with at {reflectionEvent.title}?
-                    </h3>
-                    <p className="text-sm text-muted-foreground mt-0.5">
-                      Rate it, tag up to 3 people, and add a photo to the event card.
-                    </p>
-                  </div>
-                  <Button onClick={() => setReflectionOpen(true)}>Start recap</Button>
-                </div>
-              </div>
-            </section>
-          )}
 
           {/* Community partner events (featured first): the same for every member; only
               the Women only, LGBTQ+ and Pet friendly toggles apply */}
@@ -368,10 +377,11 @@ const Index = () => {
         metAtEventTitle={dmMetAt}
       />
       <PostEventReflectionDialog
-        event={reflectionEvent}
+        event={cardEvent}
         open={reflectionOpen}
         onOpenChange={setReflectionOpen}
         onOpenDM={handleOpenDM}
+        startAt={due ? 'pick' : 'rate'}
       />
 
       <footer className="bg-secondary/50 py-8 mt-12">

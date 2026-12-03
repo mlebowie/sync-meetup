@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Event, Participant } from '@/types/event';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -12,13 +12,15 @@ import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
-import { confirmAttendanceDb, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { confirmAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
   event: Event | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenDM?: (participantId: string, metAtEventTitle?: string) => void;
+  /** 'pick' skips the rating and opens on tagging (from the home card "Tag people"). */
+  startAt?: 'rate' | 'pick';
 }
 
 const RATING_OPTIONS: { value: FriendRating; label: string }[] = [
@@ -41,7 +43,7 @@ const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
   </div>
 );
 
-const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Props) => {
+const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startAt = 'rate' }: Props) => {
   const { tagAttendee, hasTaggedMe, testOn } = useActivityHistory();
   const { rateEvent } = useEventRatings();
   const { addPhoto } = useEventMedia();
@@ -63,6 +65,21 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Real members: saying how it was (or skipping) confirms you went, which opens tagging for 72 hours.
+  const loadPick = useCallback(async (eventId: string) => {
+    setBusy(true);
+    const problem = await confirmAttendanceDb(eventId);
+    const people = problem ? [] : await loadTaggablePeople(eventId);
+    setBusy(false);
+    setRealOptions(people);
+    setPickProblem(
+      problem
+        ?? (people.length === 0
+          ? "No one else has confirmed yet. Tagging stays open for 72 hours after the event, so check back later."
+          : null),
+    );
+  }, []);
+
   useEffect(() => {
     if (open) {
       setStep('rate');
@@ -74,7 +91,12 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
       setPhotoCaption('');
       setRealOptions([]);
       setPickProblem(null);
+      if (startAt === 'pick' && realMode && event) {
+        setStep('pick');
+        void loadPick(event.id);
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, event?.id]);
 
   // Everyone the user could have met at this event: confirmed co-attendees first,
@@ -96,21 +118,8 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
       : prev.length >= 3 ? prev : [...prev, id]);
   };
 
-  // Real members: saying how it was confirms you went, which opens tagging for 72 hours.
   const goToPick = async () => {
-    if (realMode) {
-      setBusy(true);
-      const problem = await confirmAttendanceDb(event.id);
-      const people = problem ? [] : await loadTaggablePeople(event.id);
-      setBusy(false);
-      setRealOptions(people);
-      setPickProblem(
-        problem
-          ?? (people.length === 0
-            ? "No one else has confirmed yet. Tagging stays open for 72 hours after the event, so check back later."
-            : null),
-      );
-    }
+    if (realMode) await loadPick(event.id);
     setStep('pick');
   };
 
@@ -294,7 +303,10 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM }: Prop
               </Button>
               <button
                 type="button"
-                onClick={() => setStep('photo')}
+                onClick={() => {
+                  if (realMode) dismissTagReminder(event.id);
+                  setStep('photo');
+                }}
                 className={secondaryLink}
               >
                 No one this time
