@@ -689,7 +689,11 @@ const CuratePage = () => {
                             Missing: {missingInfo(row).join(', ')}
                           </Badge>
                         )}
-                        {(row.tags ?? []).includes('sold-out') && <Badge variant="outline">Waitlist</Badge>}
+                        {(row.tags ?? []).includes('sold-out') && (
+                          <Badge variant="outline">
+                            {(row.tags ?? []).includes('platform-waitlist') ? 'Full · waitlist link' : 'Full'}
+                          </Badge>
+                        )}
                         {(row.tags ?? []).includes('sync-partner') && <Badge variant="outline">Partner</Badge>}
                         {row.auto_published_at && <Badge variant="outline">Published by curator</Badge>}
                         {row.generate_dates && row.recurrence && REPEAT_LABELS[row.recurrence] && (
@@ -937,6 +941,33 @@ const CuratePage = () => {
                             />
                             SYNC partner (shows the SYNC Partner badge)
                           </label>
+                          {/* Capacity, as checked on the event's own page. */}
+                          <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                              checked={(draft.tags ?? []).includes('sold-out')}
+                              onCheckedChange={(v) =>
+                                setDraft((d) => {
+                                  const rest = (d.tags ?? []).filter((t) => t !== 'sold-out' && t !== 'platform-waitlist');
+                                  return { ...d, tags: v === true ? [...rest, 'sold-out'] : rest };
+                                })
+                              }
+                            />
+                            Event full (the button reads Event Full)
+                          </label>
+                          {(draft.tags ?? []).includes('sold-out') && (
+                            <label className="flex items-center gap-2 text-sm pl-6">
+                              <Checkbox
+                                checked={(draft.tags ?? []).includes('platform-waitlist')}
+                                onCheckedChange={(v) =>
+                                  setDraft((d) => {
+                                    const rest = (d.tags ?? []).filter((t) => t !== 'platform-waitlist');
+                                    return { ...d, tags: v === true ? [...rest, 'platform-waitlist'] : rest };
+                                  })
+                                }
+                              />
+                              Its platform keeps a waitlist (adds a link to it on the card)
+                            </label>
+                          )}
                           {row.series_key && row.generate_dates && (
                             <label className="flex items-center gap-2 text-sm">
                               <Checkbox checked={applyAll} onCheckedChange={(v) => setApplyAll(v === true)} />

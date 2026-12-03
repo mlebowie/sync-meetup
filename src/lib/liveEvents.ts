@@ -74,7 +74,7 @@ export function rowToEvent(row: EventRow): Event {
   const date = new Date(row.starts_at);
   const soldOut = (row.tags ?? []).includes('sold-out');
   // Control tags change how the event behaves; they aren't shown as topics.
-  const visibleTags = (row.tags ?? []).filter(t => t !== 'sold-out' && t !== 'sync-partner' && t !== 'featured');
+  const visibleTags = (row.tags ?? []).filter(t => t !== 'sold-out' && t !== 'platform-waitlist' && t !== 'sync-partner' && t !== 'featured');
   // Only numbers taken from the event's own page; 0 means unknown (nothing is made up).
   // Fullness comes from the curator's sold-out tag, never from these numbers.
   const going = row.attendee_count ?? 0;
@@ -119,6 +119,7 @@ export function rowToEvent(row: EventRow): Event {
     goodFirstEvent: row.good_first_event ?? false,
     trending: attendees > 40,
     sourceUrl: row.source_url,
+    platformWaitlist: soldOut && (row.tags ?? []).includes('platform-waitlist'),
     registerUrl: row.register_url || undefined,
     hostMessage: row.host_message?.trim() || undefined,
     whatsappUrl: row.whatsapp_url || undefined,

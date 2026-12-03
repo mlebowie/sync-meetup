@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import type { PlatformWaitlist } from '@/lib/waitlist';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
@@ -38,6 +39,10 @@ interface EventDetailsModalProps {
   onAttend: () => void;
   /** Label for the main button (e.g. "Register", "Get tickets"), from the card. */
   primaryLabel?: string;
+  /** Full: the main button reads Event Full and does nothing. */
+  full?: boolean;
+  /** The platform's own waitlist, when the event is full and it keeps one. */
+  waitlist?: PlatformWaitlist | null;
   /** Price shown on the photo, e.g. "€15" or "Free". */
   priceLabel?: string;
   onOpenGroupChat?: (event: Event) => void;
@@ -62,7 +67,7 @@ const sourceNames: Record<string, string> = {
 const SHOW_FRIEND_SCORE = false;
 
 const EventDetailsModal = ({
-  event, open, onOpenChange, isAttending, cancelArmed = false, onAttend, primaryLabel, priceLabel, onOpenGroupChat, onParticipantClick, guest = false,
+  event, open, onOpenChange, isAttending, cancelArmed = false, onAttend, primaryLabel, full = false, waitlist = null, priceLabel, onOpenGroupChat, onParticipantClick, guest = false,
 }: EventDetailsModalProps) => {
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { friendScore, ratingCount, ratings } = useEventRatings();
@@ -316,10 +321,18 @@ const EventDetailsModal = ({
           )}
         </div>
 
+        {waitlist && (
+          <div className="shrink-0 border-t border-sage/40 bg-event-card px-5 md:px-6 pt-3 text-sm text-sage-deep">
+            This event is full.{' '}
+            <a href={waitlist.url} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2 hover:text-primary-text">
+              Join the waitlist on {waitlist.platform} ↗
+            </a>
+          </div>
+        )}
         {/* Sticky CTAs (Figma): full-width Register, message pill, heart, share */}
         <div className="shrink-0 border-t border-sage/40 bg-event-card px-5 md:px-6 py-3 flex items-center gap-2.5">
           {guest ? (
-            <Button className="flex-1 h-9 text-sm font-medium shadow-none" onClick={onAttend}>
+            <Button className="flex-1 h-9 text-sm font-medium shadow-none" onClick={onAttend} disabled={full}>
               {primaryLabel ?? 'Register'}
             </Button>
           ) : (
@@ -328,6 +341,7 @@ const EventDetailsModal = ({
                 variant={isAttending ? (cancelArmed ? 'destructive' : 'attend') : 'default'}
                 className="flex-1 h-9 text-sm font-medium shadow-none"
                 onClick={onAttend}
+                disabled={full}
               >
                 {primaryLabel ?? (isAttending ? (cancelArmed ? 'Cancel registration?' : 'Attending') : 'Register')}
               </Button>

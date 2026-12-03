@@ -207,3 +207,7 @@ Each collector run ends by shortening up to 8 Waiting descriptions that run over
 ## 23. Markets are pop-up events
 
 A one-day event with "market" or "markets" in its title (Christmas market, vintage market, makers' market) is always filed under **Pop-up events**. A trigger on `events` (`markets_are_pop_up`, using `is_one_day_market`) sets it on every insert or edit, whoever saves it: the collector, the automatic curator, the partner form, Add event or Edit on /curate. An event that ends on a later day (set with the last-day field) keeps its own category; an evening market that closes after midnight still counts as one day. The forms pick Pop-up events as soon as the title says market. The migration also re-files the markets already in SYNC.
+
+## 24. Event Full instead of a SYNC waitlist
+
+SYNC sells no tickets in the MVP, so it keeps no waitlist of its own. An event tagged `sold-out` shows **Event Full** on a button that does nothing. If the event's own platform keeps a waitlist (Meetup, Eventbrite, Lu.ma), add the tag `platform-waitlist` too: the card and the event page then show "Join the waitlist on <platform> ↗", linking to the registration page (or the listing). Both are set in Edit on /curate ("Event full" and "Its platform keeps a waitlist"); the badge in /curate reads "Full" or "Full · waitlist link". The automatic curator drops `platform-waitlist` when spots open again.

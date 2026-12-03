@@ -244,7 +244,8 @@ export function decide(review: Review, page: PageFacts, row: CurrentRow, now = n
   if (['one-off', 'weekly', 'biweekly', 'monthly'].includes(review.recurrence)) patch.recurrence = review.recurrence;
   const full = review.decision === 'waitlist' || (!!page.availability && /SoldOut/i.test(page.availability));
   const tags = (row.tags ?? []).filter((t) => t !== 'sold-out');
-  patch.tags = full ? [...tags, 'sold-out'] : tags;
+  // Spots open again: no Event Full, and no link to the platform's waitlist.
+  patch.tags = full ? [...tags, 'sold-out'] : tags.filter((t) => t !== 'platform-waitlist');
 
   if (flags.length) {
     return { action: 'flag', note: flags.join(' · ').slice(0, 200), patch };
