@@ -111,6 +111,8 @@ export interface Event {
   partner?: boolean;
   /** The organiser's message to attendees, shown first in the group chat. */
   hostMessage?: string;
+  /** Full, and its own platform (Meetup, Eventbrite, Lu.ma) keeps a waitlist to link to. */
+  platformWaitlist?: boolean;
   /** Where to sign up, when it differs from the listing (a partner's own Luma page). */
   registerUrl?: string;
   /** A partner's WhatsApp group, the easiest way to join them. */

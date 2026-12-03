@@ -10,6 +10,7 @@ import EventPhotoCarousel from './EventPhotoCarousel';
 import AttendConfirmationDialog from './AttendConfirmationDialog';
 import CancelRegistrationDialog, { registrationCancelledToast } from './CancelRegistrationDialog';
 import WaitlistDialog from './WaitlistDialog';
+import { platformWaitlist } from '@/lib/waitlist';
 import InviteFriendsDialog from './InviteFriendsDialog';
 import InvitedSummary from './InvitedSummary';
 import { useInvites } from '@/context/InvitesContext';
@@ -96,7 +97,9 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const isFull = event.maxParticipants > 0 && event.currentParticipants >= event.maxParticipants;
   const primaryLabel = isAttending
     ? (cancelArmed ? 'Cancel registration?' : 'Attending')
-    : isFull ? 'Join Waitlist' : paid ? 'Get tickets' : 'Register';
+    : isFull ? 'Event Full' : paid ? 'Get tickets' : 'Register';
+  // SYNC sells no tickets yet: a full event links to its platform's waitlist, if it has one.
+  const waitlist = isFull && !isAttending ? platformWaitlist(event) : null;
 
   const disarmCancel = () => {
     if (armTimer.current) clearTimeout(armTimer.current);
@@ -128,7 +131,6 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         setTicketOpen(true);
       } else if (intent.action === 'waitlist' || (isFull && !isAttending)) {
         toast({ title: name ? `Welcome to SYNC, ${name}` : 'Welcome to SYNC' });
-        setWaitlistOpen(true);
       } else if (!isAttending) {
         toast({ title: name ? `Welcome to SYNC, ${name}` : 'Welcome to SYNC', description: `You're registered for ${event.title}.` });
         registerAttendance();
@@ -143,13 +145,11 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   useEffect(() => { if (!isAttending) disarmCancel(); }, [isAttending]);
 
   const handleAttend = () => {
+    // Full: nothing to register for here; the waitlist link (if any) is beside the button.
+    if (isFull && !isAttending) return;
     if (guest) {
       // Ask for an account first, right here on the event (Figma G1/G2).
       setSignupAction(isFull ? 'waitlist' : paid ? 'tickets' : 'register');
-      return;
-    }
-    if (isFull && !isAttending) {
-      setWaitlistOpen(true);
       return;
     }
     if (isAttending) {
@@ -399,6 +399,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
             className="flex-1 h-9 text-sm font-medium shadow-none"
             onClick={handleAttend}
             onBlur={() => cancelArmed && disarmCancel()}
+            disabled={isFull && !isAttending}
           >
             {primaryLabel}
           </Button>
@@ -415,6 +416,17 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
             </Button>
           )}
         </div>
+        )}
+        {waitlist && (
+          <a
+            href={waitlist.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="self-end text-xs font-medium text-sage-deep underline underline-offset-2 hover:text-primary-text"
+          >
+            Join the waitlist on {waitlist.platform} ↗
+          </a>
         )}
 
         {/* Invite friends, once you're going */}
@@ -467,6 +479,8 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         cancelArmed={cancelArmed}
         onAttend={handleAttend}
         primaryLabel={primaryLabel}
+        full={isFull && !isAttending}
+        waitlist={waitlist}
         priceLabel={price?.label}
         onOpenGroupChat={onOpenGroupChat}
         onParticipantClick={onParticipantClick}
