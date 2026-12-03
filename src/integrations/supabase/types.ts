@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      attendance: {
+        Row: { confirmed_at: string | null; created_at: string; event_id: string; id: string; user_id: string }
+        Insert: { confirmed_at?: string | null; created_at?: string; event_id: string; id?: string; user_id: string }
+        Update: { confirmed_at?: string | null; created_at?: string; event_id?: string; id?: string; user_id?: string }
+        Relationships: []
+      }
+      chat_room_members: {
+        Row: { joined_at: string; last_read_at: string | null; room_id: string; user_id: string }
+        Insert: { joined_at?: string; last_read_at?: string | null; room_id: string; user_id: string }
+        Update: { joined_at?: string; last_read_at?: string | null; room_id?: string; user_id?: string }
+        Relationships: []
+      }
+      chat_rooms: {
+        Row: { connection_id: string; created_at: string; id: string; last_message_at: string | null }
+        Insert: { connection_id: string; created_at?: string; id?: string; last_message_at?: string | null }
+        Update: { connection_id?: string; created_at?: string; id?: string; last_message_at?: string | null }
+        Relationships: []
+      }
+      connections: {
+        Row: { created_at: string; first_event_id: string | null; id: string; user_a: string; user_b: string }
+        Insert: { created_at?: string; first_event_id?: string | null; id?: string; user_a: string; user_b: string }
+        Update: { created_at?: string; first_event_id?: string | null; id?: string; user_a?: string; user_b?: string }
+        Relationships: []
+      }
+      messages: {
+        Row: { body: string; created_at: string; id: string; room_id: string; sender_id: string }
+        Insert: { body: string; created_at?: string; id?: string; room_id: string; sender_id: string }
+        Update: { body?: string; created_at?: string; id?: string; room_id?: string; sender_id?: string }
+        Relationships: []
+      }
+      signals: {
+        Row: { created_at: string; event_id: string; id: string; tagged_id: string; tagger_id: string }
+        Insert: { created_at?: string; event_id: string; id?: string; tagged_id: string; tagger_id: string }
+        Update: { created_at?: string; event_id?: string; id?: string; tagged_id?: string; tagger_id?: string }
+        Relationships: []
+      }
       event_suggestions: {
         Row: {
           created_at: string
@@ -463,6 +499,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_attendance: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      familiar_faces_going: {
+        Args: { p_event_id: string }
+        Returns: number
+      }
+      get_taggable_attendees: {
+        Args: { p_event_id: string }
+        Returns: { already_tagged: boolean; avatar_url: string | null; first_name: string; user_id: string }[]
+      }
+      my_chat_rooms: {
+        Args: never
+        Returns: {
+          first_event_id: string | null
+          first_name: string | null
+          last_message_at: string | null
+          other_user_id: string
+          photo: string | null
+          room_id: string
+          unread: boolean
+        }[]
+      }
+      my_events_to_tag: {
+        Args: never
+        Returns: { closes_at: string; confirmed: boolean; end_time: string; event_id: string }[]
+      }
       add_event_also_on: {
         Args: { _id: string; _url: string }
         Returns: undefined

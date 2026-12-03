@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useSocial } from '@/context/SocialContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 
-import { mockParticipants } from '@/data/mockData';
+import { findPerson, loadMessagesDb, markChatReadDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
 import { Send, MessageCircle, UsersRound, Check, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -48,6 +48,8 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const { events: mockEvents } = useEvents();
   const { dms, sendDM, groupChats, crewChats, currentUser } = useSocial();
   const { history, tags, connectionIds } = useActivityHistory();
+  // Re-render when real connections, names or messages load.
+  const db = useConnectionsDb();
   const [metFilterOn, setMetFilterOn] = useState(true);
 
   useEffect(() => {
@@ -73,8 +75,10 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
     if (initialPartnerId) ids.add(initialPartnerId);
     let list = Array.from(ids);
     if (metFilterOn && metIds) list = list.filter(id => metIds.has(id) || id === initialPartnerId);
-    return list.sort((a, b) => lastTs(dms[b]?.messages || []) - lastTs(dms[a]?.messages || []));
-  }, [connectionIds, dms, initialPartnerId, metFilterOn, metIds]);
+    const latest = (id: string) =>
+      Math.max(lastTs(dms[id]?.messages || []), db.connections.get(id)?.lastMessageAt?.getTime() ?? 0);
+    return list.sort((a, b) => latest(b) - latest(a));
+  }, [connectionIds, dms, initialPartnerId, metFilterOn, metIds, db.connections]);
 
 
 
@@ -128,7 +132,18 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [activeId, dms]);
 
-  const partner = mockParticipants.find(p => p.id === activeId) || null;
+  const partner = findPerson(activeId);
+
+  // A real connection's chat: load it from the database when opened, and mark it read.
+  const activeRoom = activeId ? db.connections.get(activeId)?.roomId : null;
+  useEffect(() => {
+    if (!open || !activeId || !activeRoom) return;
+    void loadMessagesDb(activeId);
+  }, [open, activeId, activeRoom]);
+  const activeUnread = activeId ? !!db.connections.get(activeId)?.unread : false;
+  useEffect(() => {
+    if (open && activeId && activeUnread) void markChatReadDb(activeId);
+  }, [open, activeId, activeUnread]);
 
   const thread = activeId ? dms[activeId]?.messages || [] : [];
 
@@ -139,8 +154,8 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   // Where you met, and what to talk about: ideas follow that event's interest category, and the
   // plan suggests the next event in the same category when there is one.
   const metTag = latestTagFor(tags, activeId);
-  const metCategory = metTag?.eventCategory ?? mockEvents.find(e => e.id === metTag?.eventId)?.category;
-  const metEvent = mockEvents.find(e => e.id === metTag?.eventId);
+  const metEvent = (metTag && db.events.get(metTag.eventId)) || mockEvents.find(e => e.id === metTag?.eventId);
+  const metCategory = metTag?.eventCategory ?? metEvent?.category;
   // Another of the same (the next date of the series, or the same activity: another run after a
   // run club), then another event in the same category.
   const suggestions = useMemo(
@@ -270,11 +285,11 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                 </div>
               ) : (
                 mutualIds.map(id => {
-                  const p = mockParticipants.find(x => x.id === id);
+                  const p = findPerson(id);
                   if (!p) return null;
                   const last = dms[id]?.messages?.[dms[id].messages.length - 1];
                   // New connection you haven't written to yet: nudge to make a plan within the week.
-                  const rowTag = reachedOut(id) ? null : latestTagFor(tags, id);
+                  const rowTag = reachedOut(id) || db.connections.get(id)?.lastMessageAt ? null : latestTagFor(tags, id);
                   const rowDaysLeft = rowTag ? daysLeftLabel(reachOutDaysLeft(rowTag.taggedAt)) : null;
                   return (
                     <button
@@ -284,7 +299,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                     >
                       <img src={p.avatar} alt={p.name} className="w-8 h-8 rounded-full object-cover" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm truncate">{p.name}</p>
+                        <p className={`text-sm truncate ${db.connections.get(id)?.unread ? 'font-semibold' : ''}`}>{p.name}</p>
                         {rowDaysLeft ? (
                           <p className="text-[11px] font-medium text-[#974B35] truncate">Make a plan · {rowDaysLeft}</p>
                         ) : last && (
@@ -522,7 +537,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
         onOpenChange={(o) => { if (!o) setActiveCrew(null); }}
       />
       <ParticipantProfileDialog
-        participant={profileId ? mockParticipants.find(p => p.id === profileId) || null : null}
+        participant={findPerson(profileId)}
         open={!!profileId}
         onOpenChange={(o) => { if (!o) setProfileId(null); }}
       />

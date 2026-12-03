@@ -4,6 +4,7 @@ import { getUserProfile } from '@/lib/userProfile';
 import { scheduleTestRecap } from '@/lib/testMode';
 import { useAdmin } from '@/hooks/useAdmin';
 import { toast } from '@/hooks/use-toast';
+import { registerAttendanceDb, unregisterAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 const KEY = 'sync.attending.v1';
 const PREFS_KEY = 'sync.attending.prefs.v1';
@@ -77,6 +78,25 @@ export const AttendingProvider = ({ children }: { children: ReactNode }) => {
       ),
     );
   }, [attending, isAdmin, sessionEmail]);
+
+  // Signed-in members: registrations for live events are also saved in the database (so other
+  // attendees can tag you afterwards), and registrations made on another device show up here.
+  const db = useConnectionsDb();
+  const savedToDb = useRef<Set<string>>(attending);
+  useEffect(() => {
+    if (!db.userId || !db.ready) return;
+    const missing = [...db.attendance.keys()].filter(id => !attending.has(id));
+    if (missing.length) setAttendingState(prev => new Set([...prev, ...missing]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db.userId, db.ready]);
+  useEffect(() => {
+    const prev = savedToDb.current;
+    savedToDb.current = attending;
+    if (!db.userId || !db.ready) return;
+    attending.forEach(id => { if (!db.attendance.has(id)) void registerAttendanceDb(id); });
+    prev.forEach(id => { if (!attending.has(id)) void unregisterAttendanceDb(id); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attending, db.userId, db.ready]);
 
   useEffect(() => {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
