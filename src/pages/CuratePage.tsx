@@ -1071,11 +1071,13 @@ const CuratePage = () => {
                             <Pencil className="h-4 w-4 mr-1" /> Edit
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" asChild>
-                          <a href={row.source_url} target="_blank" rel="noreferrer">
-                            <ExternalLink className="h-4 w-4 mr-1" /> Original
-                          </a>
-                        </Button>
+                        {row.source_url && (
+                          <Button size="sm" variant="ghost" asChild>
+                            <a href={row.source_url} target="_blank" rel="noreferrer">
+                              <ExternalLink className="h-4 w-4 mr-1" /> Original
+                            </a>
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </div>
