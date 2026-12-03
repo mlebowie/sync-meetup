@@ -1,7 +1,7 @@
 import { isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -210,6 +210,14 @@ export default function PartnerSubmit() {
           <p className="text-center text-sm text-muted-foreground">Loading…</p>
         ) : sent ? (
           <div className="bg-card rounded-2xl shadow-card p-6 space-y-4">
+            <button
+              type="button"
+              onClick={() => setSent(null)}
+              className="-ml-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back
+            </button>
             <h1 className="font-display text-2xl font-light">Thank you, {partner}</h1>
             {sent.saved.length > 0 && (
               <div className="text-sm">
