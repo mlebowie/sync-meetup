@@ -185,6 +185,13 @@ Deno.serve(async (req) => {
         problems.push(`${d.title}: the date has already passed`);
         continue;
       }
+      // events.source_url is NOT NULL. Both link fields on the form are optional, and some
+      // partners (Founders Running Club) only run a WhatsApp group, so fall back to that.
+      const sourceUrl = d.source_url ?? d.registration_url ?? partner.register_url ?? partner.whatsapp_url ?? null;
+      if (!sourceUrl) {
+        problems.push(`${d.title}: needs a link to the event page or sign-up page`);
+        continue;
+      }
       const photo = typeof raw.photo === 'string' ? await savePhoto(supabase, partner.id, raw.photo) : null;
       const notes = ['Sent by the partner; check before publishing'];
       if (d.english !== 'yes') notes.push(d.english === 'no' ? 'Not in English' : 'Check the language');
@@ -193,7 +200,7 @@ Deno.serve(async (req) => {
       const { error } = await supabase.from('events').insert({
         source: 'partner',
         source_event_id: `submit:${partner.id}:${crypto.randomUUID()}`,
-        source_url: d.source_url ?? d.registration_url ?? partner.register_url ?? null,
+        source_url: sourceUrl,
         register_url: d.registration_url ?? partner.register_url ?? null,
         whatsapp_url: partner.whatsapp_url,
         title: d.title,
