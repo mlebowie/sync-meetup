@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import syncLogo from '@/assets/sync-logo.png';
-import { Calendar, MapPin, Clock, Bell, Mail, MessageSquare, X, Check, Eye, Send, CalendarPlus, Share2, Apple, MessageCircle, Link2, Users, UserPlus } from 'lucide-react';
+import { Calendar, MapPin, Clock, Bell, Mail, X, Check, Eye, Send, CalendarPlus, Share2, Apple, MessageCircle, Link2, Users, UserPlus } from 'lucide-react';
 import { Event } from '@/types/event';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -87,6 +87,9 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
     toast({ title: 'Link copied', description: 'Share it anywhere.' });
   };
 
+  // Text (SMS) reminders are hidden: they cost money per message. An older saved "Text" choice shows as Off.
+  const reminder: ReminderMethod = prefs.reminder === 'sms' ? 'none' : prefs.reminder;
+
   const pickReminder = (method: ReminderMethod) => {
     onUpdate({ reminder: method });
     setShowContact(method !== 'none');
@@ -97,7 +100,7 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
     if (!prefs.contact || prefs.contact.trim().length === 0) {
       toast({
         title: 'Contact info needed',
-        description: `Add a ${prefs.reminder === 'sms' ? 'phone number' : 'email address'} to receive your reminder.`,
+        description: 'Add an email address to receive your reminder.',
         variant: 'destructive',
       });
       return;
@@ -105,7 +108,7 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
     setSubmitted(true);
     toast({
       title: '24-hour reminder set',
-      description: `We'll ${prefs.reminder === 'sms' ? 'text' : 'email'} you 24 hours before "${event.title}".`,
+      description: `We'll email you 24 hours before "${event.title}".`,
     });
   };
 
@@ -241,32 +244,31 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
           <div>
             <p className="text-xs font-medium text-muted-foreground mb-1.5">Set a 24 hour reminder</p>
             <div className="flex gap-1.5">
-              {(['none', 'sms', 'email'] as ReminderMethod[]).map(m => (
+              {(['none', 'email'] as ReminderMethod[]).map(m => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => pickReminder(m)}
                   className={cn(
                     'flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
-                    prefs.reminder === m
+                    reminder === m
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'bg-background text-muted-foreground border-border hover:bg-muted'
                   )}
                 >
-                  {m === 'sms' && <MessageSquare className="h-3 w-3" />}
                   {m === 'email' && <Mail className="h-3 w-3" />}
-                  {m === 'none' ? 'Off' : m === 'sms' ? 'Text' : 'Email'}
+                  {m === 'none' ? 'Off' : 'Email'}
                 </button>
               ))}
             </div>
-            {showContact && prefs.reminder !== 'none' && (
+            {showContact && reminder !== 'none' && (
               <div className="mt-2 flex gap-1.5">
                 <Input
                   className="h-8 text-xs"
-                  placeholder={prefs.reminder === 'sms' ? 'Phone number' : 'Email address'}
+                  placeholder="Email address"
                   value={prefs.contact ?? ''}
                   onChange={(e) => { onUpdate({ contact: e.target.value }); setSubmitted(false); }}
-                  type={prefs.reminder === 'sms' ? 'tel' : 'email'}
+                  type="email"
                 />
                 <Button
                   size="sm"

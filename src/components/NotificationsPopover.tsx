@@ -12,7 +12,7 @@ import { useSocial } from '@/context/SocialContext';
 import { reachOutDaysLeft } from '@/lib/connectionPrompts';
 import { useAttending } from '@/context/AttendingContext';
 import { useToast } from '@/hooks/use-toast';
-import { findPerson, isDbId, useConnectionsDb } from '@/lib/connectionsDb';
+import { dismissedTagReminders, findPerson, isDbId, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
 import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
@@ -128,15 +128,14 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
     // Signed-in members: each live event you registered for, while its 72 hours of tagging are open.
     const dbReflect: Notif[] = db.toTag.flatMap(t => {
       // Already tagged someone from this event: nothing left to ask.
-      if (db.signals.some(x => x.eventId === t.eventId)) return [];
+      if (db.signals.some(x => x.eventId === t.eventId) || dismissedTagReminders().includes(t.eventId)) return [];
       const ev = db.events.get(t.eventId) ?? mockEvents.find(e => e.id === t.eventId);
       if (!ev) return [];
-      const hoursLeft = Math.max(1, Math.round((t.closesAt.getTime() - now) / 3_600_000));
       return [{
         id: `reflect-${t.eventId}`,
         type: 'reflect' as const,
         title: `Who did you click with at ${ev.title}?`,
-        body: `Tag up to 3 people. ${hoursLeft > 24 ? `${Math.ceil(hoursLeft / 24)} days` : `${hoursLeft} hours`} left.`,
+        body: `Tag up to 3 people. ${timeLeftLabel(t.closesAt, now)}.`,
         when: t.endedAt,
         read: false,
         eventId: t.eventId,
