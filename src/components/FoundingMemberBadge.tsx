@@ -27,8 +27,11 @@ const FoundingMemberBadge = () => {
   if (number === null) return null;
 
   return (
-    <span className="flex items-center gap-1 text-[#974B35]">
-      <Star className="h-3.5 w-3.5" />
+    <span
+      className="inline-flex items-center gap-1 rounded-full border border-[#C1694F]/40 bg-[#C1694F]/10 px-2.5 py-0.5 text-xs font-medium text-[#974B35]"
+      title="One of the first 100 members helping to test SYNC"
+    >
+      <Star className="h-3 w-3 fill-current" />
       Founding member no. {number}
     </span>
   );
