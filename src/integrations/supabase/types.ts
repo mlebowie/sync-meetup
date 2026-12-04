@@ -430,7 +430,9 @@ export type Database = {
           neighborhood: string
           onboarded_at: string | null
           photo: string | null
+          email_opt_out: boolean | null
           email_reminders: boolean
+          founding_member_no: number | null
           reminder_unsubscribe_token: string
           signup_ref: string | null
           social_preferences: Json | null
@@ -450,7 +452,9 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           photo?: string | null
+          email_opt_out?: boolean | null
           email_reminders?: boolean
+          founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
           social_preferences?: Json | null
@@ -470,7 +474,9 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           photo?: string | null
+          email_opt_out?: boolean | null
           email_reminders?: boolean
+          founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
           social_preferences?: Json | null
