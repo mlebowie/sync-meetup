@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { recordEventView } from '@/lib/interestNudge';
 import type { PlatformWaitlist } from '@/lib/waitlist';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -69,6 +70,18 @@ const SHOW_FRIEND_SCORE = false;
 const EventDetailsModal = ({
   event, open, onOpenChange, isAttending, cancelArmed = false, onAttend, primaryLabel, full = false, waitlist = null, priceLabel, onOpenGroupChat, onParticipantClick, guest = false,
 }: EventDetailsModalProps) => {
+  // Browsing feeds curation: looking at an event in an interest you didn't pick counts
+  // towards "Add it to your interests?" (counted when the details close).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) wasOpen.current = true;
+    else if (wasOpen.current) {
+      wasOpen.current = false;
+      const me = getUserProfile();
+      if (!guest && me) recordEventView(event, me.interests);
+    }
+  }, [open, guest, event]);
+
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { friendScore, ratingCount, ratings } = useEventRatings();
   const wishlisted = isWishlisted(event.id);
