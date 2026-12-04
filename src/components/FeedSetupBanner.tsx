@@ -1,8 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { X } from 'lucide-react';
 import { ONBOARDING_INTERESTS } from '@/lib/userProfile';
-import { getFilterTourState, setFilterTourState, startFilterTour } from '@/lib/filterTour';
+import {
+  START_FILTER_TOUR_EVENT,
+  clearAutoStartTour,
+  getFilterTourState,
+  setFilterTourState,
+  shouldAutoStartTour,
+  startFilterTour,
+} from '@/lib/filterTour';
+
+/** How long the banner is shown on its own before the tour starts after onboarding. */
+export const AUTO_TOUR_DELAY_MS = 2500;
 
 interface Props {
   interests: string[];
@@ -10,6 +20,25 @@ interface Props {
 
 const FeedSetupBanner = ({ interests }: Props) => {
   const [dismissed, setDismissed] = useState(() => getFilterTourState() !== 'unseen');
+
+  // The tour hides the banner whenever it starts.
+  useEffect(() => {
+    const hide = () => setDismissed(true);
+    window.addEventListener(START_FILTER_TOUR_EVENT, hide);
+    return () => window.removeEventListener(START_FILTER_TOUR_EVENT, hide);
+  }, []);
+
+  // Straight after onboarding: open the feed at the top so this banner is seen first,
+  // then start the tour on its own. "Show me" starts it sooner; "Got it" skips it.
+  useEffect(() => {
+    if (dismissed || !shouldAutoStartTour()) return;
+    window.scrollTo({ top: 0 });
+    const t = window.setTimeout(() => {
+      clearAutoStartTour();
+      startFilterTour();
+    }, AUTO_TOUR_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [dismissed]);
 
   if (dismissed) return null;
 
@@ -20,6 +49,7 @@ const FeedSetupBanner = ({ interests }: Props) => {
     .join(', ');
 
   const close = () => {
+    clearAutoStartTour();
     setFilterTourState('skipped');
     setDismissed(true);
   };
@@ -44,7 +74,7 @@ const FeedSetupBanner = ({ interests }: Props) => {
           <div className="flex flex-wrap gap-2 mt-4">
             <Button
               onClick={() => {
-                setDismissed(true);
+                clearAutoStartTour();
                 startFilterTour();
               }}
             >
