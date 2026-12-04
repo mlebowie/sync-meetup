@@ -85,114 +85,114 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
         }`}
       >
         <div className="container px-4 md:px-6">
-          <div
-            role="toolbar"
-            aria-label="Filter your feed"
-            className="flex items-center gap-2 overflow-x-auto py-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]"
-          >
-            <div ref={interestsRef} className="flex items-center gap-2 shrink-0">
+          <div role="toolbar" aria-label="Filter your feed" className="flex items-center gap-2">
+            {/* The chips scroll sideways; "More" stays pinned on the right so it is always in view. */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
+              <div ref={interestsRef} className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  className={chip(value.interests.length === 0)}
+                  aria-pressed={value.interests.length === 0}
+                  onClick={() => set({ interests: [] })}
+                >
+                  {/* No interest picked: the feed uses the member's own interests (feedFilters.ts). */}
+                  My interests
+                </button>
+                {rowInterests.map(id => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={chip(value.interests.includes(id))}
+                    aria-pressed={value.interests.includes(id)}
+                    onClick={() => toggleInterest(id)}
+                  >
+                    {interestLabel(id)}
+                  </button>
+                ))}
+              </div>
+
+              <Divider />
+
               <button
                 type="button"
-                className={chip(value.interests.length === 0)}
-                aria-pressed={value.interests.length === 0}
-                onClick={() => set({ interests: [] })}
+                className={chip(value.time === 'week')}
+                aria-pressed={value.time === 'week'}
+                onClick={() => set({ time: value.time === 'week' ? 'any' : 'week' })}
               >
-                {/* No interest picked: the feed uses the member's own interests (feedFilters.ts). */}
-                My interests
+                This week
               </button>
-              {rowInterests.map(id => (
+              <button
+                type="button"
+                className={chip(value.time === 'month')}
+                aria-pressed={value.time === 'month'}
+                onClick={() => set({ time: value.time === 'month' ? 'any' : 'month' })}
+              >
+                This month
+              </button>
+
+              <Divider />
+
+              {SIZES.map(s => (
                 <button
-                  key={id}
+                  key={s.value}
                   type="button"
-                  className={chip(value.interests.includes(id))}
-                  aria-pressed={value.interests.includes(id)}
-                  onClick={() => toggleInterest(id)}
+                  className={chip(value.size.includes(s.value))}
+                  aria-pressed={value.size.includes(s.value)}
+                  onClick={() => toggleSize(s.value)}
                 >
-                  {interestLabel(id)}
+                  {s.label}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => setMoreOpen(true)}
-                aria-haspopup="dialog"
-                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full text-sm font-semibold text-foreground border border-dashed border-muted-foreground/60 hover:bg-muted/60 transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                More
-              </button>
+
+              <Divider />
+
+              <div ref={inclusivityRef} className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  className={chip(value.womenOnly)}
+                  aria-pressed={value.womenOnly}
+                  onClick={() => set({ womenOnly: !value.womenOnly })}
+                >
+                  Women only
+                </button>
+                <button
+                  type="button"
+                  className={chip(value.lgbtqFriendly)}
+                  aria-pressed={value.lgbtqFriendly}
+                  onClick={() => set({ lgbtqFriendly: !value.lgbtqFriendly })}
+                >
+                  LGBTQ+ friendly
+                </button>
+                <button
+                  type="button"
+                  className={chip(value.petFriendly)}
+                  aria-pressed={value.petFriendly}
+                  onClick={() => set({ petFriendly: !value.petFriendly })}
+                >
+                  Pet friendly
+                </button>
+              </div>
+
+              {activeFilterCount(value) >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => onChange(DEFAULT_FEED_FILTERS)}
+                  className="shrink-0 whitespace-nowrap min-h-9 px-2 ml-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
-
-            <Divider />
-
             <button
               type="button"
-              className={chip(value.time === 'week')}
-              aria-pressed={value.time === 'week'}
-              onClick={() => set({ time: value.time === 'week' ? 'any' : 'week' })}
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              aria-label="More interests"
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-h-9 px-3.5 rounded-full text-sm font-semibold text-[#974B35] border border-[#974B35]/50 bg-background hover:bg-[#974B35]/10 transition-colors"
             >
-              This week
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              More
             </button>
-            <button
-              type="button"
-              className={chip(value.time === 'month')}
-              aria-pressed={value.time === 'month'}
-              onClick={() => set({ time: value.time === 'month' ? 'any' : 'month' })}
-            >
-              This month
-            </button>
-
-            <Divider />
-
-            {SIZES.map(s => (
-              <button
-                key={s.value}
-                type="button"
-                className={chip(value.size.includes(s.value))}
-                aria-pressed={value.size.includes(s.value)}
-                onClick={() => toggleSize(s.value)}
-              >
-                {s.label}
-              </button>
-            ))}
-
-            <Divider />
-
-            <div ref={inclusivityRef} className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                className={chip(value.womenOnly)}
-                aria-pressed={value.womenOnly}
-                onClick={() => set({ womenOnly: !value.womenOnly })}
-              >
-                Women only
-              </button>
-              <button
-                type="button"
-                className={chip(value.lgbtqFriendly)}
-                aria-pressed={value.lgbtqFriendly}
-                onClick={() => set({ lgbtqFriendly: !value.lgbtqFriendly })}
-              >
-                LGBTQ+ friendly
-              </button>
-              <button
-                type="button"
-                className={chip(value.petFriendly)}
-                aria-pressed={value.petFriendly}
-                onClick={() => set({ petFriendly: !value.petFriendly })}
-              >
-                Pet friendly
-              </button>
-            </div>
-
-            {activeFilterCount(value) >= 2 && (
-              <button
-                type="button"
-                onClick={() => onChange(DEFAULT_FEED_FILTERS)}
-                className="shrink-0 whitespace-nowrap min-h-9 px-2 ml-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
-              >
-                Clear filters
-              </button>
-            )}
           </div>
         </div>
       </div>
