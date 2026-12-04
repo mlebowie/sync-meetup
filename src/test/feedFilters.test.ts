@@ -5,6 +5,8 @@ import {
   activeFilterCount,
   applyFeedFilters,
   scopeName,
+  thinFeedSuggestions,
+  RELATED_INTERESTS,
 } from '@/lib/feedFilters';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -60,5 +62,57 @@ describe('feed filters', () => {
   it('counts active chips for "Clear filters"', () => {
     expect(activeFilterCount(DEFAULT_FEED_FILTERS)).toBe(0);
     expect(activeFilterCount({ ...DEFAULT_FEED_FILTERS, interests: ['sports'], time: 'week' })).toBe(2);
+  });
+});
+
+describe('thin feed suggestions', () => {
+  const soon = (id: string, category: string, days = 2) => ev(id, category, { date: new Date(Date.now() + days * DAY) });
+  const pool = [
+    soon('salsa', 'Dance'),
+    soon('gig1', 'Music & live events'),
+    soon('gig2', 'Music & live events'),
+    soon('yoga', 'Health & wellness'),
+    soon('later-gig', 'Music & live events', 20),
+    soon('run1', 'Sports'),
+    soon('run2', 'Sports'),
+    soon('run3', 'Sports'),
+  ];
+
+  it('suggests the nearest interests with events this week, closest first', () => {
+    const thin = thinFeedSuggestions(pool, { ...DEFAULT_FEED_FILTERS, interests: ['dance'] }, []);
+    expect(thin?.count).toBe(1);
+    expect(thin?.related).toEqual([
+      { id: 'music-live', count: 2 },
+      { id: 'health-wellness', count: 1 },
+      { id: 'sports', count: 3 },
+    ]);
+    // Only this week's events, none from the member's own feed.
+    expect(ids(thin!.events)).not.toContain('later-gig');
+    expect(ids(thin!.events)).not.toContain('salsa');
+  });
+
+  it('stays out of the way when the feed has enough events', () => {
+    expect(thinFeedSuggestions(pool, { ...DEFAULT_FEED_FILTERS, interests: ['sports'] }, [])).toBeNull();
+  });
+
+  it('uses the profile interests when "My interests" is on', () => {
+    const thin = thinFeedSuggestions(pool, DEFAULT_FEED_FILTERS, ['dance']);
+    expect(thin?.related[0].id).toBe('music-live');
+  });
+
+  it('keeps the other filters, and shows nothing when nothing nearby has events', () => {
+    const womenOnly = { ...DEFAULT_FEED_FILTERS, interests: ['dance'], womenOnly: true };
+    expect(thinFeedSuggestions(pool, womenOnly, [])).toBeNull();
+  });
+
+  it('every interest has three related ones that exist', () => {
+    const all = Object.keys(RELATED_INTERESTS);
+    for (const [id, rel] of Object.entries(RELATED_INTERESTS)) {
+      expect(rel).toHaveLength(3);
+      rel.forEach(r => {
+        expect(all).toContain(r);
+        expect(r).not.toBe(id);
+      });
+    }
   });
 });
