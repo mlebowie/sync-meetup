@@ -73,3 +73,82 @@ export const applyFeedFilters = (
     return true;
   });
 };
+
+/**
+ * The nearest interests to each one, closest first: what someone who likes the first
+ * would most likely enjoy next. Used to fill a thin feed.
+ */
+export const RELATED_INTERESTS: Record<string, string[]> = {
+  sports: ['outdoors', 'health-wellness', 'dance'],
+  dance: ['music-live', 'health-wellness', 'sports'],
+  'social-networking': ['dining-cooking', 'cultural-exchange', 'games'],
+  'dining-cooking': ['social-networking', 'popup-events', 'cultural-exchange'],
+  'popup-events': ['arts-theatre', 'dining-cooking', 'music-live'],
+  outdoors: ['sports', 'health-wellness', 'social-networking'],
+  'tech-ai': ['professional', 'education', 'social-networking'],
+  'arts-theatre': ['music-live', 'cultural-exchange', 'popup-events'],
+  games: ['social-networking', 'arts-theatre', 'dining-cooking'],
+  'health-wellness': ['spirituality', 'sports', 'outdoors'],
+  religion: ['spirituality', 'charity', 'cultural-exchange'],
+  spirituality: ['health-wellness', 'religion', 'charity'],
+  'music-live': ['dance', 'arts-theatre', 'popup-events'],
+  professional: ['tech-ai', 'education', 'social-networking'],
+  education: ['languages', 'professional', 'tech-ai'],
+  languages: ['cultural-exchange', 'education', 'social-networking'],
+  'cultural-exchange': ['languages', 'arts-theatre', 'social-networking'],
+  charity: ['cultural-exchange', 'spirituality', 'social-networking'],
+};
+
+/** A feed with fewer events than this in the next 7 days counts as thin. */
+export const THIN_FEED_THRESHOLD = 3;
+const MAX_RELATED = 3;
+
+export interface ThinFeed {
+  /** How many events the current interests have in the next 7 days. */
+  count: number;
+  /** The nearest interests that do have events this week, closest first. */
+  related: { id: string; count: number }[];
+  /** This week's events from those interests, soonest first. */
+  events: Event[];
+}
+
+/**
+ * When the interests in use have only a few events in the next 7 days, the nearest
+ * interests that do have events, and those events. Null when the feed is not thin, or
+ * when nothing nearby has events either. The other chips (size, women only and so on)
+ * still apply.
+ */
+export const thinFeedSuggestions = (events: Event[], f: FeedFilters, profileInterests: string[]): ThinFeed | null => {
+  const scope = interestScope(f, profileInterests);
+  if (scope.length === 0) return null;
+  const week = (fl: FeedFilters, own: string[]) => applyFeedFilters(events, { ...fl, time: 'week' }, own);
+  const count = week(f, profileInterests).length;
+  if (count >= THIN_FEED_THRESHOLD) return null;
+
+  // Nearest first: each interest's closest relation, then the next ones, skipping repeats.
+  const candidates: string[] = [];
+  for (let rank = 0; rank < 3; rank++) {
+    for (const id of scope) {
+      const r = RELATED_INTERESTS[id]?.[rank];
+      if (r && !scope.includes(r) && !candidates.includes(r)) candidates.push(r);
+    }
+  }
+
+  const related: { id: string; count: number }[] = [];
+  const picked = new Map<string, Event>();
+  for (const id of candidates) {
+    if (related.length >= MAX_RELATED) break;
+    const found = week({ ...f, interests: [id] }, profileInterests);
+    if (found.length === 0) continue;
+    related.push({ id, count: found.length });
+    found.forEach(e => picked.set(e.id, e));
+  }
+  if (related.length === 0) return null;
+
+  // Events already in the member's own feed aren't repeated here.
+  const own = new Set(week(f, profileInterests).map(e => e.id));
+  const suggested = [...picked.values()]
+    .filter(e => !own.has(e.id))
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  return { count, related, events: suggested };
+};

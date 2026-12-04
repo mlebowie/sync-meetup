@@ -18,6 +18,7 @@ import MemberStartSection from '@/components/MemberStartSection';
 import HappeningSoonSection from '@/components/HappeningSoonSection';
 import RecommendedSection from '@/components/RecommendedSection';
 import HomeFilterBar from '@/components/HomeFilterBar';
+import RelatedCategoriesSection from '@/components/RelatedCategoriesSection';
 import FriendsLoveSection from '@/components/FriendsLoveSection';
 import PopularTrendingSection from '@/components/PopularTrendingSection';
 import FeaturedPartnerSection from '@/components/FeaturedPartnerSection';
@@ -329,6 +330,16 @@ const Index = () => {
             onSaveInterests={saveInterests}
             interestsRef={barInterestsRef}
             inclusivityRef={barInclusivityRef}
+          />
+
+          {/* Thin week for these interests: the nearest interests that have events */}
+          <RelatedCategoriesSection
+            filters={feedFilters}
+            profileInterests={profileInterests}
+            onChange={setFeedFilters}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
           />
 
           {/* 3) Starting in the next 6 hours: interests apply, time chips don't */}
