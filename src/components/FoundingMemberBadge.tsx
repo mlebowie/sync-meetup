@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'react';
+import { Star } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+
+/** "Founding member no. 12": shown on the profile for the first 100 members, who help test SYNC. */
+const FoundingMemberBadge = () => {
+  const [number, setNumber] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const { data } = await supabase.auth.getSession();
+      const id = data.session?.user.id;
+      if (!id) return;
+      const { data: row } = await supabase.from('profiles').select('founding_member_no').eq('id', id).maybeSingle();
+      if (!cancelled) setNumber(row?.founding_member_no ?? null);
+    };
+    load();
+    // A profile saved to the account just now gets its number then.
+    window.addEventListener('sync:profile-changed', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('sync:profile-changed', load);
+    };
+  }, []);
+
+  if (number === null) return null;
+
+  return (
+    <span className="flex items-center gap-1 text-[#974B35]">
+      <Star className="h-3.5 w-3.5" />
+      Founding member no. {number}
+    </span>
+  );
+};
+
+export default FoundingMemberBadge;

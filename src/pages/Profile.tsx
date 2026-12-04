@@ -4,6 +4,7 @@ import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
 import EmailRemindersSwitch from '@/components/EmailRemindersSwitch';
+import FoundingMemberBadge from '@/components/FoundingMemberBadge';
 import { inviteToSync } from '@/lib/inviteToSync';
 import Header from '@/components/Header';
 import GroupsSection from '@/components/GroupsSection';
@@ -110,6 +111,7 @@ const Profile = () => {
                   {profile.nationality}
                 </span>
               )}
+              <FoundingMemberBadge />
             </div>
             <div className="mt-3 flex items-center gap-3">
               <Link
