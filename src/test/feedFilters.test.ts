@@ -38,7 +38,7 @@ const mine = ['sports', 'health-wellness', 'arts-theatre'];
 const ids = (list: Event[]) => list.map(e => e.id);
 
 describe('feed filters', () => {
-  it('"All" means every interest on the profile', () => {
+  it('"My interests" means every interest on the profile', () => {
     expect(ids(applyFeedFilters(events, DEFAULT_FEED_FILTERS, mine))).toEqual(['run', 'yoga', 'comedy']);
     expect(scopeName(DEFAULT_FEED_FILTERS)).toBe('your interests');
   });

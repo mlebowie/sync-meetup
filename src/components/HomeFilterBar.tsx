@@ -97,7 +97,8 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                 aria-pressed={value.interests.length === 0}
                 onClick={() => set({ interests: [] })}
               >
-                All
+                {/* No interest picked: the feed uses the member's own interests (feedFilters.ts). */}
+                My interests
               </button>
               {rowInterests.map(id => (
                 <button
