@@ -382,6 +382,7 @@ const Onboarding = () => {
               <div className="mb-7 text-center">
                 <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">Choose 3–5 interests</h1>
                 <p className="mt-3 text-sm text-muted-foreground">Personalise your homefeed with events you actually want to go to.</p>
+                <p className="mt-1 text-sm text-muted-foreground">You can change them any time in your profile.</p>
               </div>
               <div className="space-y-6">
                 {INTEREST_GROUPS.map(group => (
