@@ -29,6 +29,7 @@ import { EventMediaProvider } from "./context/EventMediaContext";
 import { EventRatingProvider } from "./context/EventRatingContext";
 import { EventsProvider } from "./context/EventsContext";
 import ConnectionsDbSync from "./components/ConnectionsDbSync";
+import InterestNudge from "./components/InterestNudge";
 import { mockEvents } from "./data/mockData";
 
 const queryClient = new QueryClient();
@@ -49,6 +50,7 @@ const App = () => (
                 <Toaster />
                 <Sonner />
                 <AuthProfileSync />
+                <InterestNudge />
               <BrowserRouter>
                 <Routes>
                   <Route path="/" element={<Index />} />

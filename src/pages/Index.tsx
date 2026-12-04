@@ -19,6 +19,7 @@ import HappeningSoonSection from '@/components/HappeningSoonSection';
 import RecommendedSection from '@/components/RecommendedSection';
 import HomeFilterBar from '@/components/HomeFilterBar';
 import RelatedCategoriesSection from '@/components/RelatedCategoriesSection';
+import { recordFilterView } from '@/lib/interestNudge';
 import FriendsLoveSection from '@/components/FriendsLoveSection';
 import PopularTrendingSection from '@/components/PopularTrendingSection';
 import FeaturedPartnerSection from '@/components/FeaturedPartnerSection';
@@ -67,6 +68,10 @@ const Index = () => {
   // One set of filters for the whole feed, edited from the pinned bar.
   const [feedFilters, setFeedFilters] = useState<FeedFilters>(DEFAULT_FEED_FILTERS);
   const [profileInterests, setProfileInterests] = useState<string[]>(profile?.interests ?? []);
+  // Filtering by an interest you didn't pick counts towards offering to add it.
+  useEffect(() => {
+    if (feedFilters.interests.length) recordFilterView(feedFilters.interests, profileInterests);
+  }, [feedFilters.interests, profileInterests]);
 
   useEffect(() => {
     const onProfileChanged = () => {
