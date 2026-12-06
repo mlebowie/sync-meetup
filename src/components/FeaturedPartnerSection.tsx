@@ -16,6 +16,17 @@ interface Props {
 
 const MAX_SHOWN = 15;
 
+/** Keeps the first event of each series it meets (events without a series always pass). */
+export const nextOfEachSeries = () => {
+  const seen = new Set<string>();
+  return (e: Event) => {
+    if (!e.seriesId) return true;
+    if (seen.has(e.seriesId)) return false;
+    seen.add(e.seriesId);
+    return true;
+  };
+};
+
 /**
  * Upcoming events from SYNC's community partners (the `sync-partner` tag), the
  * ones the curator featured first, then by date. Shown to every member whatever
@@ -35,6 +46,9 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
       .filter(e => !filters?.womenOnly || e.womenOnly)
       .filter(e => !filters?.lgbtqFriendly || e.lgbtqFriendly)
       .filter(e => !filters?.petFriendly || e.petFriendly)
+      // A recurring event shows once: its next date (the card says how often it repeats).
+      .sort((a, b) => a.date.getTime() - b.date.getTime())
+      .filter(nextOfEachSeries())
       .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.date.getTime() - b.date.getTime())
       .slice(0, MAX_SHOWN);
   }, [events, isLive, filters?.womenOnly, filters?.lgbtqFriendly, filters?.petFriendly]);
