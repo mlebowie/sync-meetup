@@ -1,17 +1,35 @@
+import { format } from 'date-fns';
 import { Event } from '@/types/event';
+import { startTime24 } from '@/lib/startTime';
 
 type Toast = (opts: { title: string; description?: string }) => unknown;
 
-/** Opens the native share sheet, or copies a deep link to the event and confirms with a toast. */
-export async function shareEvent(event: Pick<Event, 'id' | 'title'>, toast: Toast) {
+type ShareableEvent = Pick<Event, 'id' | 'title' | 'date' | 'time' | 'location'>;
+
+/**
+ * The caption sent with a shared event, so chat apps such as WhatsApp show what the
+ * event is and not just the SYNC link: "Found this on SYNC: Sunset Run · Sat 13 Dec · 18:00 · Foz".
+ */
+export function shareEventText(event: ShareableEvent): string {
+  const parts = [event.title];
+  if (event.date) parts.push(format(event.date, 'EEE d MMM'));
+  const time = startTime24(event.time);
+  if (time) parts.push(time);
+  if (event.location) parts.push(event.location);
+  return `Found this on SYNC: ${parts.join(' · ')}`;
+}
+
+/** Opens the native share sheet, or copies the caption and a deep link to the event and confirms with a toast. */
+export async function shareEvent(event: ShareableEvent, toast: Toast) {
   // Opens the event's details for whoever follows it (SharedEventOpener).
   const url = `${window.location.origin}/?event=${encodeURIComponent(event.id)}`;
+  const text = shareEventText(event);
   try {
     if (navigator.share) {
-      await navigator.share({ title: event.title, url });
+      await navigator.share({ title: event.title, text, url });
       return;
     }
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(`${text} ${url}`);
     toast({ title: 'Link copied', description: 'Share it with a friend.' });
   } catch {
     /* share sheet dismissed */
