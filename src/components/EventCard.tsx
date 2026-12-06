@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
-import { MessageSquare, Heart, TrendingUp, UserPlus, Forward, Ticket } from 'lucide-react';
+import { MessageSquare, Heart, TrendingUp, UserPlus, Forward, Ticket, Repeat } from 'lucide-react';
 import ParticipantAvatars from './ParticipantAvatars';
 import OrganizerPopover from './OrganizerPopover';
 import EventDetailsModal from './EventDetailsModal';
@@ -31,6 +31,9 @@ import TicketSheet from './TicketSheet';
 import SignupSheet from './SignupSheet';
 import { takePendingIntent, IntentAction } from '@/lib/pendingIntent';
 import { startTime24 } from '@/lib/startTime';
+
+/** The pill above the title on recurring events. */
+const RECURRENCE_LABELS: Partial<Record<string, string>> = { weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly' };
 import { eventDayLabel } from '@/lib/eventDay';
 
 interface EventCardProps {
@@ -259,6 +262,13 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         <div className="flex flex-col gap-3 md:gap-4">
           {/* Title row + organiser */}
           <div>
+            {/* Recurring events: how often, above the title */}
+            {event.recurrence && RECURRENCE_LABELS[event.recurrence] && (
+              <span className="mb-2 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-semibold bg-primary/10 text-[#974B35]">
+                <Repeat className="h-3 w-3" aria-hidden="true" />
+                {RECURRENCE_LABELS[event.recurrence]}
+              </span>
+            )}
             <div className="flex items-start justify-between gap-3">
               <h3
                 role="button"
