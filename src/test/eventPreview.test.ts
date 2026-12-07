@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { applyPreview, previewSummary, previewTags, previewWhen } from '@/lib/eventPreview';
+import { applyPreview, previewSummary, previewTags, previewWhen } from '../../api/event-preview';
 
 const event = {
   id: '31018f22-b065-42a4-9129-b5e2ed7e7dd7',
