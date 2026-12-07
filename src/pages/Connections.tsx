@@ -32,7 +32,7 @@ const Connections = () => {
   const navigate = useNavigate();
   const db = useConnectionsDb();
   // New members haven't been to an event yet: "first"; everyone else: "next".
-  const { events } = useEvents();
+  const { allEvents: events } = useEvents();
   const { getAttendingEvents } = useAttending();
   const { attended } = activitySteps(getAttendingEvents(events), 0);
   // Ended live events leave the feed, so also count attendance confirmed in the database.

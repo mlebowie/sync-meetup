@@ -45,7 +45,7 @@ const latestTagFor = (tags: TaggedConnection[], id: string | null) =>
     : null;
 
 const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEventTitle }: Props) => {
-  const { events: mockEvents } = useEvents();
+  const { events: mockEvents, allEvents } = useEvents();
   const { dms, sendDM, groupChats, crewChats, currentUser } = useSocial();
   const { history, tags, connectionIds } = useActivityHistory();
   // Re-render when real connections, names or messages load.
@@ -86,12 +86,13 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const groupEntries = useMemo(() => {
     return Object.values(groupChats)
       .map(gc => {
-        const event = mockEvents.find(e => e.id === gc.eventId);
+        // Group chats of private events the person is attending count too.
+        const event = allEvents.find(e => e.id === gc.eventId);
         return event ? { event, lastTs: lastTs(gc.messages), count: gc.messages.length } : null;
       })
       .filter((x): x is { event: typeof mockEvents[number]; lastTs: number; count: number } => !!x)
       .sort((a, b) => b.lastTs - a.lastTs);
-  }, [groupChats]);
+  }, [groupChats, allEvents]);
 
   const crewEntries = useMemo(() => {
     return Object.values(crewChats)
@@ -154,7 +155,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   // Where you met, and what to talk about: ideas follow that event's interest category, and the
   // plan suggests the next event in the same category when there is one.
   const metTag = latestTagFor(tags, activeId);
-  const metEvent = (metTag && db.events.get(metTag.eventId)) || mockEvents.find(e => e.id === metTag?.eventId);
+  const metEvent = (metTag && db.events.get(metTag.eventId)) || allEvents.find(e => e.id === metTag?.eventId);
   const metCategory = metTag?.eventCategory ?? metEvent?.category;
   // Another of the same (the next date of the series, or the same activity: another run after a
   // run club), then another event in the same category.

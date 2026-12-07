@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { endsAtIso, lisbonToIso } from '@/lib/lisbonTime';
+import { privateEventLink } from '@/lib/privateEvents';
 import EventFlagToggles from '@/components/EventFlagToggles';
 import RepeatFields, { type RepeatValue } from '@/components/RepeatFields';
 import { EVENT_CATEGORIES, isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
@@ -30,6 +31,7 @@ import { AlertTriangle, Loader2, Plus, Sparkles } from 'lucide-react';
 const PARTNERS: { value: string; label: string; source: 'expat-girls-porto' | 'partner'; partner: boolean }[] = [
   { value: 'expat-girls-porto', label: 'Expat Girls Porto', source: 'expat-girls-porto', partner: true },
   { value: 'workin-matosinhos', label: 'SYNC × Workin Matosinhos', source: 'partner', partner: true },
+  { value: 'founders-running-club', label: 'Founders Running Club', source: 'partner', partner: true },
   { value: 'other', label: 'Another organiser…', source: 'partner', partner: false },
 ];
 
@@ -74,6 +76,11 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
   const [partnerName, setPartnerName] = useState('');
   const [pasted, setPasted] = useState('');
   const [link, setLink] = useState('');
+  // Promoted only in the organiser's own channels (WhatsApp, Instagram): people
+  // register on SYNC alone and the card shows no outside link.
+  const [noLink, setNoLink] = useState(false);
+  // Published, but only people with the SYNC link (shared by the organiser) can find it.
+  const [unlisted, setUnlisted] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [repeat, setRepeat] = useState<RepeatValue>({ recurrence: 'one-off', until: '' });
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null);
@@ -90,6 +97,8 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
   const reset = () => {
     setPasted('');
     setLink('');
+    setNoLink(false);
+    setUnlisted(false);
     setDraft(null);
     setBusy(null);
     setFeatured(false);
@@ -133,7 +142,7 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       toast({ title: 'Title, date and start time are needed' });
       return;
     }
-    if (!/^https?:\/\//.test(url)) {
+    if (!noLink && !/^https?:\/\//.test(url)) {
       toast({ title: 'Add the registration link', description: 'It becomes the button people tap to sign up.' });
       return;
     }
@@ -167,7 +176,8 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       ...(repeating
         ? { recurrence: repeat.recurrence, repeat_until: repeat.until || null, series_key: seriesKey, generate_dates: true }
         : {}),
-      source_url: url,
+      // source_url is required by the table; an empty one means "no outside link".
+      source_url: noLink ? '' : url,
       title: draft.title.trim(),
       description: draft.description,
       starts_at: startsAt,
@@ -186,7 +196,12 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       lgbtq_friendly: !!draft.lgbtq_friendly,
       pet_friendly: !!draft.pet_friendly,
       ...(draft.good_first_event ? { good_first_event: true } : {}),
-      tags: [...(isPartner ? ['sync-partner'] : []), ...(featured ? ['featured'] : [])],
+      tags: [
+        ...(isPartner ? ['sync-partner'] : []),
+        ...(featured && !unlisted ? ['featured'] : []),
+        ...(noLink ? ['no-link'] : []),
+        ...(unlisted ? ['unlisted'] : []),
+      ],
       classified: true,
       review_status: status,
       reviewed_at: status === 'approved' ? new Date().toISOString() : null,
@@ -206,10 +221,26 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       const { data } = await supabase.rpc('extend_event_series', { _series_key: seriesKey });
       added = data ?? 0;
     }
-    toast({
-      title: status === 'approved' ? 'Event published' : 'Added to Waiting',
-      description: added ? `${added} upcoming date${added === 1 ? '' : 's'} added as well.` : undefined,
-    });
+    const moreDates = added ? `${added} upcoming date${added === 1 ? '' : 's'} added as well.` : '';
+    if (unlisted && inserted?.id) {
+      const url = privateEventLink(inserted.id);
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch {
+        // shown in the toast instead
+      }
+      toast({
+        title: status === 'approved' ? 'Private event published' : 'Added to Waiting (private)',
+        description: `${copied ? 'Link copied: ' : 'Share this link: '}${url}${moreDates ? ` ${moreDates}` : ''}`,
+      });
+    } else {
+      toast({
+        title: status === 'approved' ? 'Event published' : 'Added to Waiting',
+        description: moreDates || undefined,
+      });
+    }
     reset();
     setOpen(false);
     onAdded(inserted?.id ?? null, status);
@@ -274,16 +305,19 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
                 </div>
               )}
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="reg-link">Registration link</Label>
-              <Input
-                id="reg-link"
-                type="url"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                placeholder="https://…"
-              />
-            </div>
+            <NoLinkSwitch id="no-link-start" checked={noLink} onChange={setNoLink} />
+            {!noLink && (
+              <div className="space-y-1.5">
+                <Label htmlFor="reg-link">Registration link</Label>
+                <Input
+                  id="reg-link"
+                  type="url"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  placeholder="https://…"
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="pasted">Event details</Label>
               <Textarea
@@ -392,14 +426,17 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
                 </Select>
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label>Registration link</Label>
-              <Input
-                type="url"
-                value={draft.registration_url ?? ''}
-                onChange={(e) => field('registration_url', e.target.value || null)}
-              />
-            </div>
+            <NoLinkSwitch id="no-link" checked={noLink} onChange={setNoLink} />
+            {!noLink && (
+              <div className="space-y-1.5">
+                <Label>Registration link</Label>
+                <Input
+                  type="url"
+                  value={draft.registration_url ?? ''}
+                  onChange={(e) => field('registration_url', e.target.value || null)}
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="image-url">Cover image</Label>
               {/^https?:\/\//.test(imageUrl.trim()) && (
@@ -430,11 +467,23 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
               <div>
-                <Label htmlFor="featured">Feature on SYNC</Label>
-                <p className="text-xs text-muted-foreground">Pins it to the Featured spotlight at the top of the feed.</p>
+                <Label htmlFor="unlisted">Private (link only)</Label>
+                <p className="text-xs text-muted-foreground">
+                  Published, but kept out of the feed, search and community partners. Share its link with the
+                  organiser's group; the link is copied when you publish.
+                </p>
               </div>
-              <Switch id="featured" checked={featured} onCheckedChange={setFeatured} />
+              <Switch id="unlisted" checked={unlisted} onCheckedChange={setUnlisted} />
             </div>
+            {!unlisted && (
+              <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+                <div>
+                  <Label htmlFor="featured">Feature on SYNC</Label>
+                  <p className="text-xs text-muted-foreground">Pins it to the Featured spotlight at the top of the feed.</p>
+                </div>
+                <Switch id="featured" checked={featured} onCheckedChange={setFeatured} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Filters</Label>
               <EventFlagToggles
@@ -484,5 +533,18 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
     </Dialog>
   );
 };
+
+const NoLinkSwitch = ({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) => (
+  <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
+    <div>
+      <Label htmlFor={id}>No registration link</Label>
+      <p className="text-xs text-muted-foreground">
+        For events the organiser only shares on WhatsApp or Instagram. People register on SYNC and the card shows no
+        outside link.
+      </p>
+    </div>
+    <Switch id={id} checked={checked} onCheckedChange={onChange} />
+  </div>
+);
 
 export default AddPartnerEventDialog;

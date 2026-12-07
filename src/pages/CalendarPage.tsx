@@ -44,7 +44,7 @@ const photoForAttendance = (h: PastAttendance, mockEvents: Event[]): string | un
 const CalendarPage = () => {
   const isDefault = !getUserProfile();
   const { getWishlistedEvents } = useWishlist();
-  const { events: mockEvents } = useEvents();
+  const { allEvents: mockEvents } = useEvents();
   const rotatingEvents = mockEvents;
   const wishlist = getWishlistedEvents(rotatingEvents);
 

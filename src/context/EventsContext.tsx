@@ -6,8 +6,13 @@ import { getSamplePeopleOn, subscribeSamplePeople } from '@/lib/testMode';
 import { getDailyRotatingEvents } from '@/lib/dailyEvents';
 
 interface EventsContextValue {
-  /** Real events from the collector; sample events only while loading or if none were collected. */
+  /**
+   * Events people can discover: real events from the collector; sample events only while loading or if none
+   * were collected. Private (unlisted) events are left out.
+   */
   events: Event[];
+  /** Every event, private ones included: for opening a shared link or finding an event someone is attending. */
+  allEvents: Event[];
   loading: boolean;
   /** True when the list is real collected data rather than the sample set. */
   isLive: boolean;
@@ -19,6 +24,7 @@ const fallback = () => getDailyRotatingEvents(mockEvents);
 
 const EventsContext = createContext<EventsContextValue>({
   events: [],
+  allEvents: [],
   loading: true,
   isLive: false,
   updatedAt: null,
@@ -59,7 +65,7 @@ export const EventsProvider = ({ children }: { children: ReactNode }) => {
 
   // Attendee faces: sample people in admin test mode only. Everyone else sees none until real
   // registrations are stored and shared.
-  const events = useMemo(() => {
+  const allEvents = useMemo(() => {
     const list = live ?? sample;
     return list.map(e => ({
       ...e,
@@ -68,16 +74,18 @@ export const EventsProvider = ({ children }: { children: ReactNode }) => {
         : [],
     }));
   }, [live, sample, samplePeopleOn]);
+  const events = useMemo(() => allEvents.filter(e => !e.unlisted), [allEvents]);
 
   const value = useMemo<EventsContextValue>(
     () => ({
       events,
+      allEvents,
       loading,
       isLive: !!live,
       updatedAt,
       error,
     }),
-    [events, live, loading, updatedAt, error],
+    [events, allEvents, live, loading, updatedAt, error],
   );
 
   // Render immediately with the sample set so every route (landing, login,

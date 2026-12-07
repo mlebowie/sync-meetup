@@ -56,7 +56,7 @@ interface Props {
 }
 
 const NotificationsPopover = ({ open, onOpenChange }: Props) => {
-  const { events: mockEvents } = useEvents();
+  const { allEvents: mockEvents } = useEvents();
   const { attending, setAttending } = useAttending();
   const { toast } = useToast();
   const [reflectEvent, setReflectEvent] = useState<Event | null>(null);

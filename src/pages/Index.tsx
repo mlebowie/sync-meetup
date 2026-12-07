@@ -50,7 +50,7 @@ const Index = () => {
   const [, setProfileVersion] = useState(0);
   const profile = getUserProfile();
   const isGuest = !profile;
-  const { events } = useEvents();
+  const { allEvents: events } = useEvents();
   // Just signed up from an event? Pin it at the top so its card can finish the
   // action (register, tickets, waitlist), even if it isn't in the new feed.
   const [resumeEventId] = useState(() => getPendingIntent()?.eventId ?? null);

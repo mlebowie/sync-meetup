@@ -98,7 +98,7 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
 
   // Signed-in members: tags you sent and your connections come from the database.
   const db = useConnectionsDb();
-  const { events } = useEvents();
+  const { allEvents: events } = useEvents();
   const dbTags = useMemo<TaggedConnection[]>(() => {
     if (!db.userId) return [];
     return db.signals.map(s => {

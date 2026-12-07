@@ -248,6 +248,8 @@ Deno.serve(async (req) => {
     .eq('review_status', 'pending')
     // Partner submissions are always reviewed by hand in /curate → Partner submissions.
     .is('submitted_by', null)
+    // Events with no outside page (shared only on WhatsApp/Instagram) have nothing to check.
+    .neq('source_url', '')
     .gte('starts_at', new Date(Date.now() + 24 * 3600_000).toISOString())
     .order('starts_at', { ascending: true })
     .limit(limit);
