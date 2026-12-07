@@ -1,3 +1,10 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "event", "value": "(?<id>[0-9a-fA-F-]{36})" }],
+      "destination": "/api/event-preview?id=:id"
+    },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }
