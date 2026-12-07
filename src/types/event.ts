@@ -121,6 +121,8 @@ export interface Event {
   alsoOn?: string[];
   /** Pinned to the Featured spotlight at the top of the feed. */
   featured?: boolean;
+  /** Private: kept out of the feed, search and partner sections; opened only from its share link. */
+  unlisted?: boolean;
   /** Price as shown on the source page, e.g. "Free" or "€12". */
   priceLabel?: string;
 }

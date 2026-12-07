@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import { EVENT_CATEGORIES, normalizeCategory, isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
 import AddPartnerEventDialog from '@/components/AddPartnerEventDialog';
+import { privateEventLink } from '@/lib/privateEvents';
 import PartnerLinksDialog from '@/components/PartnerLinksDialog';
 import RemoveEventDialog from '@/components/RemoveEventDialog';
 import PartnerSubmissionsPanel from '@/components/PartnerSubmissionsPanel';
@@ -248,6 +249,16 @@ const CuratePage = () => {
             ? `${ids.length} event${ids.length > 1 ? 's' : ''} hidden`
             : 'Moved back to review',
     });
+  };
+
+  const copyPrivateLink = async (id: string) => {
+    const url = privateEventLink(id);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: 'Private link copied', description: url });
+    } catch {
+      toast({ title: 'Private link', description: url });
+    }
   };
 
   const toggleFeatured = async (row: Row) => {
@@ -695,6 +706,7 @@ const CuratePage = () => {
                           </Badge>
                         )}
                         {(row.tags ?? []).includes('sync-partner') && <Badge variant="outline">Partner</Badge>}
+                        {(row.tags ?? []).includes('unlisted') && <Badge variant="outline">Private · link only</Badge>}
                         {row.auto_published_at && <Badge variant="outline">Published by curator</Badge>}
                         {row.generate_dates && row.recurrence && REPEAT_LABELS[row.recurrence] && (
                           <Badge variant="outline">↻ {REPEAT_LABELS[row.recurrence]}</Badge>
@@ -941,6 +953,18 @@ const CuratePage = () => {
                             />
                             SYNC partner (shows the SYNC Partner badge)
                           </label>
+                          <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                              checked={(draft.tags ?? []).includes('unlisted')}
+                              onCheckedChange={(v) =>
+                                setDraft((d) => {
+                                  const rest = (d.tags ?? []).filter((t) => t !== 'unlisted' && (v !== true || t !== 'featured'));
+                                  return { ...d, tags: v === true ? [...rest, 'unlisted'] : rest };
+                                })
+                              }
+                            />
+                            Private: only people with the link can find it (not in the feed, search or partners)
+                          </label>
                           {/* Capacity, as checked on the event's own page. */}
                           <label className="flex items-center gap-2 text-sm">
                             <Checkbox
@@ -1051,7 +1075,12 @@ const CuratePage = () => {
                             <RotateCcw className="h-4 w-4 mr-1" /> Back to review
                           </Button>
                         )}
-                        {tab !== 'rejected' && (
+                        {tab !== 'rejected' && row.tags?.includes('unlisted') && (
+                          <Button size="sm" variant="ghost" onClick={() => copyPrivateLink(row.id)}>
+                            <Link2 className="h-4 w-4 mr-1" /> Copy private link
+                          </Button>
+                        )}
+                        {tab !== 'rejected' && !row.tags?.includes('unlisted') && (
                           <Button
                             size="sm"
                             variant={row.tags?.includes('featured') ? 'secondary' : 'ghost'}

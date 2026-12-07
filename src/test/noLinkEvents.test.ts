@@ -32,3 +32,16 @@ describe('events with no registration link', () => {
     expect(event.registerUrl).toBe('https://lu.ma/frc');
   });
 });
+
+describe('private (unlisted) events', () => {
+  it('are marked unlisted and keep the tag out of the topics', () => {
+    const event = rowToEvent({ ...baseRow, tags: ['sync-partner', 'unlisted', 'no-link'] } as never);
+    expect(event.unlisted).toBe(true);
+    expect(event.tags).not.toContain('unlisted');
+  });
+
+  it('share link opens the event', async () => {
+    const { privateEventLink } = await import('@/lib/privateEvents');
+    expect(privateEventLink('abc', 'https://sync-meetup.vercel.app')).toBe('https://sync-meetup.vercel.app/?event=abc');
+  });
+});

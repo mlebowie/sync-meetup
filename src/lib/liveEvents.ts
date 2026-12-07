@@ -75,7 +75,7 @@ export function rowToEvent(row: EventRow): Event {
   const soldOut = (row.tags ?? []).includes('sold-out');
   // Control tags change how the event behaves; they aren't shown as topics.
   const visibleTags = (row.tags ?? []).filter(
-    t => t !== 'sold-out' && t !== 'platform-waitlist' && t !== 'sync-partner' && t !== 'featured' && t !== 'no-link',
+    t => t !== 'sold-out' && t !== 'platform-waitlist' && t !== 'sync-partner' && t !== 'featured' && t !== 'no-link' && t !== 'unlisted',
   );
   // Shared only in the organiser's own channels: no outside link, even if the
   // partner's usual sign-up page has been applied to it.
@@ -115,6 +115,7 @@ export function rowToEvent(row: EventRow): Event {
     tags: visibleTags.length ? visibleTags : [row.category || 'social'],
     partner: (row.tags ?? []).includes('sync-partner'),
     featured: (row.tags ?? []).includes('featured'),
+    unlisted: (row.tags ?? []).includes('unlisted'),
     live: true,
     seriesId: row.series_key ?? undefined,
     recurrence: (row.recurrence as Recurrence) ?? 'one-off',

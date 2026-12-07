@@ -18,7 +18,8 @@ interface Props {
  */
 const SharedEventOpener = ({ guest, onAttend, onParticipantClick, onOpenGroupChat }: Props) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { events, loading } = useEvents();
+  // Private events open here too: the shared link is the only way in.
+  const { allEvents: events, loading } = useEvents();
   // Also covers older shared links that carried a search too (?q=...&event=...).
   const linkedId = searchParams.get('event');
   const [event, setEvent] = useState<Event | null>(null);

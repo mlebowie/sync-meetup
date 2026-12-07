@@ -11,7 +11,7 @@ const Eyebrow = ({ children }: { children: React.ReactNode }) => (
 
 /** The member's three steps (join, go, meet again) and recent events. Shown on the profile page. */
 const ActivityLogCard = () => {
-  const { events } = useEvents();
+  const { allEvents: events } = useEvents();
   const { getAttendingEvents } = useAttending();
   const { tags, isConnected } = useActivityHistory();
 
