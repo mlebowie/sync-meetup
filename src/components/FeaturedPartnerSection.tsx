@@ -27,6 +27,25 @@ export const nextOfEachSeries = () => {
   };
 };
 
+/** The partners with events coming up, most events first, then by name. */
+export const partnerNames = (events: Event[]) => {
+  const counts = new Map<string, number>();
+  for (const e of events) {
+    const name = e.organizer?.name?.trim();
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name]) => name);
+};
+
+const chip = (active: boolean) =>
+  `shrink-0 whitespace-nowrap inline-flex items-center min-h-9 px-3.5 rounded-full text-sm transition-colors ${
+    active
+      ? 'bg-primary text-primary-foreground font-semibold'
+      : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80'
+  }`;
+
 /**
  * Upcoming events from SYNC's community partners (the `sync-partner` tag), the
  * ones the curator featured first, then by date. Shown to every member whatever
@@ -37,8 +56,9 @@ export const nextOfEachSeries = () => {
 const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: Props) => {
   const { events, isLive } = useEvents();
   const [showAll, setShowAll] = useState(false);
+  const [partner, setPartner] = useState<string | null>(null);
 
-  const partnerEvents = useMemo(() => {
+  const allPartnerEvents = useMemo(() => {
     if (!isLive) return [];
     const now = Date.now();
     return events
@@ -49,11 +69,20 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
       // A recurring event shows once: its next date (the card says how often it repeats).
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .filter(nextOfEachSeries())
-      .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.date.getTime() - b.date.getTime())
-      .slice(0, MAX_SHOWN);
+      .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.date.getTime() - b.date.getTime());
   }, [events, isLive, filters?.womenOnly, filters?.lgbtqFriendly, filters?.petFriendly]);
 
-  if (partnerEvents.length === 0) return null;
+  const partners = useMemo(() => partnerNames(allPartnerEvents), [allPartnerEvents]);
+  // A partner whose events have all gone (or been filtered out) falls back to every partner.
+  const selected = partner && partners.includes(partner) ? partner : null;
+
+  const partnerEvents = useMemo(
+    () =>
+      (selected ? allPartnerEvents.filter(e => e.organizer?.name?.trim() === selected) : allPartnerEvents).slice(0, MAX_SHOWN),
+    [allPartnerEvents, selected],
+  );
+
+  if (allPartnerEvents.length === 0) return null;
 
   return (
     <section className="py-8 md:py-10">
@@ -75,8 +104,31 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             </button>
           )}
         </div>
+        {partners.length > 1 && (
+          <div
+            role="group"
+            aria-label="Filter by partner"
+            className="-mx-4 px-4 mb-5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0 md:flex-wrap"
+          >
+            <button type="button" aria-pressed={!selected} onClick={() => setPartner(null)} className={chip(!selected)}>
+              All partners
+            </button>
+            {partners.map(name => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={selected === name}
+                onClick={() => setPartner(selected === name ? null : name)}
+                className={chip(selected === name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         {showAll ? (
           <ExpandableEventGrid
+            key={selected ?? 'all'}
             events={partnerEvents}
             onAttend={onAttend}
             onParticipantClick={onParticipantClick}
@@ -85,6 +137,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
           />
         ) : (
           <EventCarousel
+            key={selected ?? 'all'}
             events={partnerEvents}
             onAttend={onAttend}
             onParticipantClick={onParticipantClick}
