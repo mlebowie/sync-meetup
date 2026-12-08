@@ -152,3 +152,7 @@ export const thinFeedSuggestions = (events: Event[], f: FeedFilters, profileInte
     .sort((a, b) => a.date.getTime() - b.date.getTime());
   return { count, related, events: suggested };
 };
+
+/** Every feed section lists its events soonest first. */
+export const soonestFirst = <T extends { date: Date }>(events: T[]): T[] =>
+  [...events].sort((a, b) => a.date.getTime() - b.date.getTime());

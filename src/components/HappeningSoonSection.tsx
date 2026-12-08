@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { withSampleDate } from '@/lib/sampleDates';
 import { useEvents } from '@/context/EventsContext';
 import { getInterestKeywords } from '@/lib/userProfile';
-import { FeedFilters, applyFeedFilters, scopeName } from '@/lib/feedFilters';
+import { FeedFilters, applyFeedFilters, scopeName, soonestFirst } from '@/lib/feedFilters';
 import { Event, Participant } from '@/types/event';
 import EventCard from './EventCard';
 import { Button } from '@/components/ui/button';
@@ -60,7 +60,7 @@ const HappeningSoonSection = ({ filters, profileInterests, onAttend, onParticipa
   const noMatch = mode === 'soon' && matched.length === 0;
   const source = mode === 'random' ? random : noMatch ? soonPool.slice(0, 5) : matched;
   const now = Date.now();
-  const events = source.map((e, i) => withSampleDate(e, now + SOON_OFFSETS[i % SOON_OFFSETS.length]));
+  const events = soonestFirst(source.map((e, i) => withSampleDate(e, now + SOON_OFFSETS[i % SOON_OFFSETS.length])));
 
   if (events.length === 0) return null;
 

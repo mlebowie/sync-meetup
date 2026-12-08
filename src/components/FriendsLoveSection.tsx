@@ -1,3 +1,4 @@
+import { soonestFirst } from '@/lib/feedFilters';
 import { useMemo, useState } from 'react';
 import { withSampleDate } from '@/lib/sampleDates';
 import { useEvents } from '@/context/EventsContext';
@@ -51,7 +52,8 @@ const FriendsLoveSection = ({ onAttend, onParticipantClick, onOpenGroupChat, int
         .slice(0, 13)
         .map(e => ({ event: e, score: 1, friendsAttending: [] }));
     }
-    return pool.slice(0, 13).map((s, i) => withSampleDate(s.event, Date.now() + WEEK_OFFSETS[i % WEEK_OFFSETS.length]));
+    // The 13 strongest, shown soonest first.
+    return soonestFirst(pool.slice(0, 13).map((s, i) => withSampleDate(s.event, Date.now() + WEEK_OFFSETS[i % WEEK_OFFSETS.length])));
   }, [mockEvents, following, interests]);
 
   // Driven by people, not topics, so the feed's filter bar doesn't apply here.

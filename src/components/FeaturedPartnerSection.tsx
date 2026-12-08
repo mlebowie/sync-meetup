@@ -47,8 +47,8 @@ const chip = (active: boolean) =>
   }`;
 
 /**
- * Upcoming events from SYNC's community partners (the `sync-partner` tag), the
- * ones the curator featured first, then by date. Shown to every member whatever
+ * Upcoming events from SYNC's community partners (the `sync-partner` tag),
+ * soonest first. Shown to every member whatever
  * their interests; a member's Women only, LGBTQ+ and Pet friendly toggles still
  * apply. Hidden while the sample set is showing or when no partner event is
  * coming up.
@@ -68,8 +68,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
       .filter(e => !filters?.petFriendly || e.petFriendly)
       // A recurring event shows once: its next date (the card says how often it repeats).
       .sort((a, b) => a.date.getTime() - b.date.getTime())
-      .filter(nextOfEachSeries())
-      .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.date.getTime() - b.date.getTime());
+      .filter(nextOfEachSeries());
   }, [events, isLive, filters?.womenOnly, filters?.lgbtqFriendly, filters?.petFriendly]);
 
   const partners = useMemo(() => partnerNames(allPartnerEvents), [allPartnerEvents]);
