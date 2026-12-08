@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useRef, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, SlidersHorizontal } from 'lucide-react';
 import { GroupSize } from '@/types/event';
 import { ONBOARDING_INTERESTS } from '@/lib/userProfile';
 import {
@@ -37,6 +37,14 @@ const chip = (active: boolean) =>
       : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80'
   }`;
 
+// The second row's chips are a size down, so the interests stay the main choice.
+const smallChip = (active: boolean) =>
+  `shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-8 px-3 rounded-full text-[13px] transition-colors ${
+    active
+      ? 'bg-primary text-primary-foreground font-semibold'
+      : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80'
+  }`;
+
 const Divider = () => <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border mx-1" />;
 
 const SIZES: { value: GroupSize; label: string }[] = [
@@ -62,6 +70,10 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
 
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // Time, size and inclusivity sit in a second row that drops down from the filter icon.
+  const secondaryCount = activeFilterCount(value) - value.interests.length;
+  const [secondaryOpen, setSecondaryOpen] = useState(secondaryCount > 0);
+
   // A zero-height marker above the bar: once it scrolls under the header, the bar is pinned.
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
@@ -85,37 +97,75 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
         }`}
       >
         <div className="container px-4 md:px-6">
-          <div role="toolbar" aria-label="Filter your feed" className="flex items-center gap-2">
-            {/* The chips scroll sideways; "More" stays pinned on the right so it is always in view. */}
-            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
-              <div ref={interestsRef} className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  className={chip(value.interests.length === 0)}
-                  aria-pressed={value.interests.length === 0}
-                  onClick={() => set({ interests: [] })}
-                >
-                  {/* No interest picked: the feed uses the member's own interests (feedFilters.ts). */}
-                  My interests
-                </button>
-                {rowInterests.map(id => (
+          <div role="toolbar" aria-label="Filter your feed">
+            {/* Row 1: interests. The chips scroll sideways; "More" stays pinned on the right so it is always in view. */}
+            <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
+                <div ref={interestsRef} className="flex items-center gap-2 shrink-0">
                   <button
-                    key={id}
                     type="button"
-                    className={chip(value.interests.includes(id))}
-                    aria-pressed={value.interests.includes(id)}
-                    onClick={() => toggleInterest(id)}
+                    className={chip(value.interests.length === 0)}
+                    aria-pressed={value.interests.length === 0}
+                    onClick={() => set({ interests: [] })}
                   >
-                    {interestLabel(id)}
+                    {/* No interest picked: the feed uses the member's own interests (feedFilters.ts). */}
+                    My interests
                   </button>
-                ))}
+                  {rowInterests.map(id => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={chip(value.interests.includes(id))}
+                      aria-pressed={value.interests.includes(id)}
+                      onClick={() => toggleInterest(id)}
+                    >
+                      {interestLabel(id)}
+                    </button>
+                  ))}
+                </div>
+
               </div>
-
-              <Divider />
-
               <button
                 type="button"
-                className={chip(value.time === 'week')}
+                onClick={() => setMoreOpen(true)}
+                aria-haspopup="dialog"
+                aria-label="More interests"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-h-9 px-3.5 rounded-full text-sm font-semibold text-[#974B35] border border-[#974B35]/50 bg-background hover:bg-[#974B35]/10 transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                More
+              </button>
+              <button
+                type="button"
+                onClick={() => setSecondaryOpen(v => !v)}
+                aria-expanded={secondaryOpen}
+                aria-controls="feed-secondary-filters"
+                aria-label={secondaryCount > 0 ? `Filters, ${secondaryCount} on` : 'Filters'}
+                className={`relative shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-full border transition-colors ${
+                  secondaryOpen
+                    ? 'bg-[#974B35] border-[#974B35] text-white'
+                    : 'bg-background border-[#974B35]/50 text-[#974B35] hover:bg-[#974B35]/10'
+                }`}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                {secondaryCount > 0 && !secondaryOpen && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold leading-4 text-center"
+                  >
+                    {secondaryCount}
+                  </span>
+                )}
+              </button>
+            </div>
+            {/* Row 2: when, group size and inclusivity, dropped down from the filter icon. Pinned with row 1. */}
+            <div
+              id="feed-secondary-filters"
+              className={`${secondaryOpen ? 'flex' : 'hidden'} min-w-0 items-center gap-2 overflow-x-auto -mt-1.5 pb-3 pr-8 animate-in fade-in slide-in-from-top-1 duration-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]`}
+            >
+              <button
+                type="button"
+                className={smallChip(value.time === 'week')}
                 aria-pressed={value.time === 'week'}
                 onClick={() => set({ time: value.time === 'week' ? 'any' : 'week' })}
               >
@@ -123,7 +173,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
               </button>
               <button
                 type="button"
-                className={chip(value.time === 'month')}
+                className={smallChip(value.time === 'month')}
                 aria-pressed={value.time === 'month'}
                 onClick={() => set({ time: value.time === 'month' ? 'any' : 'month' })}
               >
@@ -136,7 +186,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                 <button
                   key={s.value}
                   type="button"
-                  className={chip(value.size.includes(s.value))}
+                  className={smallChip(value.size.includes(s.value))}
                   aria-pressed={value.size.includes(s.value)}
                   onClick={() => toggleSize(s.value)}
                 >
@@ -149,7 +199,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
               <div ref={inclusivityRef} className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  className={chip(value.womenOnly)}
+                  className={smallChip(value.womenOnly)}
                   aria-pressed={value.womenOnly}
                   onClick={() => set({ womenOnly: !value.womenOnly })}
                 >
@@ -157,7 +207,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                 </button>
                 <button
                   type="button"
-                  className={chip(value.lgbtqFriendly)}
+                  className={smallChip(value.lgbtqFriendly)}
                   aria-pressed={value.lgbtqFriendly}
                   onClick={() => set({ lgbtqFriendly: !value.lgbtqFriendly })}
                 >
@@ -165,7 +215,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                 </button>
                 <button
                   type="button"
-                  className={chip(value.petFriendly)}
+                  className={smallChip(value.petFriendly)}
                   aria-pressed={value.petFriendly}
                   onClick={() => set({ petFriendly: !value.petFriendly })}
                 >
@@ -183,16 +233,6 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setMoreOpen(true)}
-              aria-haspopup="dialog"
-              aria-label="More interests"
-              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-h-9 px-3.5 rounded-full text-sm font-semibold text-[#974B35] border border-[#974B35]/50 bg-background hover:bg-[#974B35]/10 transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              More
-            </button>
           </div>
         </div>
       </div>

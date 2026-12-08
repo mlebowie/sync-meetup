@@ -27,7 +27,7 @@ const ALL_STEPS: TourStep[] = [
   {
     selector: '[role="toolbar"][aria-label="Filter your feed"]',
     title: 'Filter your feed',
-    body: 'Tap an interest, time or group size to narrow every section. It stays pinned as you scroll.',
+    body: 'Tap an interest to narrow every section, or the filter icon for time, group size and more. It stays pinned as you scroll.',
   },
 ];
 
