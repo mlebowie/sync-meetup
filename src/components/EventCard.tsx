@@ -545,6 +545,8 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       {/* Content: matches the Figma "event card template" (Default variant) */}
       <div className="p-5 md:p-6">
         <div className="flex flex-col gap-3 md:gap-4">
+          {titleBlock}
+
           {/* Attendees + familiar faces (no counts: organiser-only, V2) */}
           {(event.participants.length > 0 || familiarCount > 0 || isFull) && (
             <div className="flex items-center gap-3 flex-wrap">
