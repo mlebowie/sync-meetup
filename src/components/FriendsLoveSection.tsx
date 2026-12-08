@@ -61,24 +61,15 @@ const FriendsLoveSection = ({ onAttend, onParticipantClick, onOpenGroupChat, int
   // Only for members with connections: it's about where those people show up.
   if (following.size === 0 || events.length === 0) return null;
 
-  const hasFriends = following.size > 0;
-
   return (
     <section className="py-8 md:py-12">
       <div className="container px-4 md:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
           <div>
-            <div className="text-xs uppercase tracking-wide text-accent-strong font-semibold mb-1">
-              Events your connections love
-            </div>
             <h2 className="text-xl md:text-2xl font-light tracking-[0.015em] text-foreground">
-              {hasFriends ? 'Where your people keep showing up' : 'Recurring events the community loves'}
+              Build a new habit and find your people
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {hasFriends
-                ? 'Events your connections go to regularly'
-                : 'Tag people after events to see where they regularly show up'}
-            </p>
+            <p className="text-sm text-muted-foreground mt-1">Events to go to regularly</p>
           </div>
           <button
             type="button"
