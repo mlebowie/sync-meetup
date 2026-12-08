@@ -8,6 +8,7 @@ vi.mock('@/context/AttendingContext', () => ({ useAttending: () => ({ isAttendin
 vi.mock('@/context/SocialContext', () => ({ useSocial: () => ({ ensureGroupChat: vi.fn() }) }));
 vi.mock('@/context/InvitesContext', () => ({ useInvites: () => ({ getInvited: () => [] }) }));
 vi.mock('@/context/ActivityHistoryContext', () => ({ useActivityHistory: () => ({ crossedPathsWith: () => [] }) }));
+vi.mock('@/context/EventsContext', () => ({ useEvents: () => ({ events: [] }) }));
 vi.mock('@/context/WishlistContext', () => ({ useWishlist: () => ({ isWishlisted: () => false, toggle: vi.fn() }) }));
 // Dialogs and sheets stay closed in these tests.
 vi.mock('@/components/EventDetailsModal', () => ({ default: () => null }));

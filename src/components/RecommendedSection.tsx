@@ -1,3 +1,4 @@
+import { nextDatesOnly } from '@/lib/series';
 import { useMemo, useState } from 'react';
 import { useEvents } from '@/context/EventsContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
@@ -22,7 +23,8 @@ const RecommendedSection = ({ filters, profileInterests, onAttend, onParticipant
 
   const ranked = useMemo(() => {
     const familiar = (e: Event) => e.participants.filter(p => crossedPathsWith(p.id) > 0).length;
-    return applyFeedFilters(events, filters, profileInterests)
+    // One card per repeating event: its next date.
+    return nextDatesOnly(applyFeedFilters(events, filters, profileInterests))
       .map(e => ({ e, score: familiar(e) }))
       // Ranked by relevance, not time, so a featured event may lead among equals.
       .sort(

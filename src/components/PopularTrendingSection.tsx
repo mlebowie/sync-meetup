@@ -1,3 +1,4 @@
+import { nextDatesOnly } from '@/lib/series';
 import { useMemo, useState } from 'react';
 import { Event, Participant } from '@/types/event';
 import { withSampleDate } from '@/lib/sampleDates';
@@ -29,7 +30,8 @@ const PopularTrendingSection = ({ onAttend, onParticipantClick, onOpenGroupChat,
     const oneOffs = mockEvents.filter(e => e.recurrence === 'one-off');
     // With the shared feed bar, interests come from the bar ("All" = the user's own).
     const pool = feedFilters ? oneOffs : oneOffs.filter(e => matchesInterests(e, interests));
-    return pool.slice(0, 13).map((e, i) => withSampleDate(e, now + TRENDING_OFFSETS[i % TRENDING_OFFSETS.length]));
+    // One card per repeating event: its next date.
+    return nextDatesOnly(pool).slice(0, 13).map((e, i) => withSampleDate(e, now + TRENDING_OFFSETS[i % TRENDING_OFFSETS.length]));
   }, [mockEvents, interests, feedFilters]);
 
   const [filters, setFilters] = useState<SectionFilters>(defaultSectionFilters);
