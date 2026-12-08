@@ -210,7 +210,10 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     toast(registrationCancelledToast(event));
   };
 
-  // Pieces shared by both layouts.
+  // Pieces shared by both layouts. The feature layout keeps only the essentials:
+  // no wishlist, share, group chat or invite buttons.
+  const feature = layout === 'feature';
+
   // Vibe, inclusivity, trending and price. On the photo the price sits on the right;
   // off the photo (feature layout) it gets an outline so it shows on the card colour.
   const pillItems = (onPhoto: boolean) => (
@@ -288,27 +291,29 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         >
           {event.title}
         </h3>
-        <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-0.5">
-          {!guest && (
+        {!feature && (
+          <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-0.5">
+            {!guest && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); toggleWishlist(event.id); }}
+                aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+                aria-pressed={wishlisted}
+                className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
+              >
+                <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-current')} />
+              </button>
+            )}
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); toggleWishlist(event.id); }}
-              aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-              aria-pressed={wishlisted}
+              onClick={handleShare}
+              aria-label={`Share ${event.title}`}
               className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
             >
-              <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-current')} />
+              <Forward className="h-[18px] w-[18px]" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label={`Share ${event.title}`}
-            className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
-          >
-            <Forward className="h-[18px] w-[18px]" />
-          </button>
-        </div>
+          </div>
+        )}
       </div>
       {/* The organiser line is always there, so cards keep the same height. */}
       <div className="mt-0.5 min-h-[1.375em] text-sm md:text-base leading-snug">
@@ -394,7 +399,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
           {primaryLabel}
         </Button>
 
-        {isAttending && onOpenGroupChat && (
+        {isAttending && onOpenGroupChat && !feature && (
           <Button
             variant="outline"
             className="h-9 px-3"
@@ -420,7 +425,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       )}
 
       {/* Invite friends, once you're going */}
-      {isAttending && !guest && (
+      {isAttending && !guest && !feature && (
         <div className="mt-3 flex flex-col gap-2">
           <InvitedSummary event={event} />
           <Button
