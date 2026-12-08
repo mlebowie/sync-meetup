@@ -6,7 +6,7 @@ import ExpandableEventGrid from './ExpandableEventGrid';
 import EventCarousel from './EventCarousel';
 import SectionFilterBar, { SectionFilters, defaultSectionFilters, applySectionFilters } from './SectionFilterBar';
 import { matchesInterests } from '@/lib/userProfile';
-import { FeedFilters, applyFeedFilters } from '@/lib/feedFilters';
+import { FeedFilters, applyFeedFilters, soonestFirst } from '@/lib/feedFilters';
 
 
 interface Props {
@@ -35,11 +35,9 @@ const PopularTrendingSection = ({ onAttend, onParticipantClick, onOpenGroupChat,
   const [filters, setFilters] = useState<SectionFilters>(defaultSectionFilters);
   const [showAll, setShowAll] = useState(false);
   const visible = useMemo(() => {
-    if (!feedFilters) return applySectionFilters(trendingEvents, filters);
-    // Most popular first, within whatever the feed is filtered to.
-    return [...applyFeedFilters(trendingEvents, feedFilters, interests)].sort(
-      (a, b) => b.currentParticipants - a.currentParticipants,
-    );
+    if (!feedFilters) return soonestFirst(applySectionFilters(trendingEvents, filters));
+    // Soonest first, within whatever the feed is filtered to.
+    return soonestFirst(applyFeedFilters(trendingEvents, feedFilters, interests));
   }, [trendingEvents, filters, feedFilters, interests]);
 
   if (trendingEvents.length === 0) return null;

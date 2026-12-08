@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useEvents } from '@/context/EventsContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
-import { FeedFilters, applyFeedFilters, scopeName } from '@/lib/feedFilters';
+import { FeedFilters, applyFeedFilters, scopeName, soonestFirst } from '@/lib/feedFilters';
 import { Event, Participant } from '@/types/event';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
@@ -32,7 +32,8 @@ const RecommendedSection = ({ filters, profileInterests, onAttend, onParticipant
       .map(x => x.e);
   }, [events, filters, profileInterests, crossedPathsWith]);
 
-  const shown = ranked.slice(0, 9);
+  // The 9 best matches, shown soonest first.
+  const shown = soonestFirst(ranked.slice(0, 9));
 
   return (
     <section data-tour="recommended" className="py-8 md:py-10">
