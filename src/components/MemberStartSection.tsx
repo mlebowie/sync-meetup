@@ -48,10 +48,10 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
   return (
     <section className="py-8" aria-label="Your start in Porto">
       <div className="container px-4 md:px-6">
-        <div id="first-event" className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start scroll-mt-32">
+        <div id="first-event" className="max-w-6xl mx-auto scroll-mt-32">
 
           {/* 1) Try your first event */}
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 max-w-3xl">
             <div className="flex flex-col gap-1.5">
               <Eyebrow>{isNew ? (goingToFirst ? 'Your first event' : 'Try your first event') : 'Try something this week'}</Eyebrow>
               <div className="flex items-center gap-2 flex-wrap">
@@ -67,6 +67,7 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
             </div>
             {firstEvent ? (
               <EventCard
+                layout="feature"
                 event={firstEvent}
                 onAttend={onAttend}
                 onParticipantClick={onParticipantClick}

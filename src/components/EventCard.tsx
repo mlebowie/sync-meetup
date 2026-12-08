@@ -46,6 +46,11 @@ interface EventCardProps {
   openDetailsOnMount?: boolean;
   /** Called when those details are closed. */
   onDetailsClosed?: () => void;
+  /**
+   * "feature": a wider card with a square image on the left and the details beside
+   * it, no description. Used for the member's first event so it stands out.
+   */
+  layout?: 'default' | 'feature';
 }
 
 
@@ -64,7 +69,7 @@ export const sourceLabels: Record<string, string> = {
 };
 
 
-const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed }: EventCardProps) => {
+const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed, layout = 'default' }: EventCardProps) => {
   const navigate = useNavigate();
   const { isAttending: isAttendingFn, toggle: toggleAttending } = useAttending();
   const { ensureGroupChat } = useSocial();
@@ -205,256 +210,234 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     toast(registrationCancelledToast(event));
   };
 
-  return (
-    <div
-      ref={cardRef}
-      className="group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      {/* Image / attendee photo carousel */}
-      <EventPhotoCarousel eventId={event.id} fallbackUrl={event.imageUrl} alt={event.title}>
-        {/* No top pills: listing source, partner status and category are not shown on the card.
-            Partners surface through the Featured section and carousel order; category is implied
-            by the interest filter (onboarding or the sticky bar). */}
+  // Pieces shared by both layouts.
+  // Vibe, inclusivity, trending and price. On the photo the price sits on the right;
+  // off the photo (feature layout) it gets an outline so it shows on the card colour.
+  const pillItems = (onPhoto: boolean) => (
+    <>
+      <span
+        data-tour="vibe"
+        title={vibeMeta(event.vibe).description}
+        className="flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-semibold bg-sage-deep text-event-card"
+      >
+        <span aria-hidden>{vibeMeta(event.vibe).emoji}</span>
+        {vibeMeta(event.vibe).label}
+      </span>
+      {event.womenOnly && (
+        <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-pink-700 text-pink-50">Women only</span>
+      )}
+      {event.lgbtqFriendly && (
+        <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-purple-700 text-purple-50">LGBTQ+ friendly</span>
+      )}
+      {event.petFriendly && (
+        <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-emerald-800 text-emerald-50">Pet friendly</span>
+      )}
+      {event.trending && (
+        <span
+          role="img"
+          aria-label="Trending"
+          title="Trending"
+          className="h-7 w-7 rounded-full bg-sage-deep text-event-card flex items-center justify-center"
+        >
+          <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+      )}
+      {/* Price (Figma option B): cream tag on the photo, right-aligned */}
+      {price && (
+        <span className={cn('flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold text-primary-text', onPhoto ? 'ml-auto bg-event-card' : 'border border-primary-text/30 bg-background')}>
+          <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+          {price.label}
+        </span>
+      )}
+    </>
+  );
 
-        {/* Image pills (Figma "pill: vibe"): sage fill, cream label, full pill */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 flex-nowrap overflow-hidden [&>span]:shrink-0 [&>span]:whitespace-nowrap">
-          <span
-            data-tour="vibe"
-            title={vibeMeta(event.vibe).description}
-            className="flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-semibold bg-sage-deep text-event-card"
-          >
-            <span aria-hidden>{vibeMeta(event.vibe).emoji}</span>
-            {vibeMeta(event.vibe).label}
-          </span>
-          {event.womenOnly && (
-            <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-pink-700 text-pink-50">Women only</span>
-          )}
-          {event.lgbtqFriendly && (
-            <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-purple-700 text-purple-50">LGBTQ+ friendly</span>
-          )}
-          {event.petFriendly && (
-            <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-emerald-800 text-emerald-50">Pet friendly</span>
-          )}
-          {event.trending && (
-            <span
-              role="img"
-              aria-label="Trending"
-              title="Trending"
-              className="h-7 w-7 rounded-full bg-sage-deep text-event-card flex items-center justify-center"
-            >
-              <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          )}
-          {/* Price (Figma option B): cream tag on the photo, right-aligned */}
-          {price && (
-            <span className="ml-auto flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold bg-event-card text-primary-text">
-              <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-              {price.label}
-            </span>
-          )}
-        </div>
-      </EventPhotoCarousel>
+  const imagePills = (
+    // Image pills (Figma "pill: vibe"): sage fill, cream label, full pill
+    <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 flex-nowrap overflow-hidden [&>span]:shrink-0 [&>span]:whitespace-nowrap">
+      {pillItems(true)}
+    </div>
+  );
 
-      {/* Content: matches the Figma "event card template" (Default variant) */}
-      <div className="p-5 md:p-6">
-        <div className="flex flex-col gap-3 md:gap-4">
-          {/* Title row + organiser */}
-          <div>
-            {/* Recurring events: how often, above the title */}
-            {event.recurrence && RECURRENCE_LABELS[event.recurrence] && (
-              <span className="mb-2 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-semibold bg-primary/10 text-[#974B35]">
-                <Repeat className="h-3 w-3" aria-hidden="true" />
-                {RECURRENCE_LABELS[event.recurrence]}
-              </span>
-            )}
-            <div className="flex items-start justify-between gap-3">
-              <h3
-                role="button"
-                tabIndex={0}
-                aria-label={`View details for ${event.title}`}
-                onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setDetailsOpen(true);
-                  }
-                }}
-                // Always two lines tall, so every card lines up; a smaller size fits
-                // titles of up to about 10 words without "…".
-                className="text-base md:text-[17px] font-semibold leading-snug tracking-[-0.01em] text-primary-text line-clamp-2 min-h-[2.75em] [text-wrap:pretty] cursor-pointer hover:underline"
-              >
-                {event.title}
-              </h3>
-              <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-0.5">
-                {!guest && (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); toggleWishlist(event.id); }}
-                    aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-                    aria-pressed={wishlisted}
-                    className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
-                  >
-                    <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-current')} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  aria-label={`Share ${event.title}`}
-                  className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
-                >
-                  <Forward className="h-[18px] w-[18px]" />
-                </button>
-              </div>
-            </div>
-            {/* The organiser line is always there, so cards keep the same height. */}
-            <div className="mt-0.5 min-h-[1.375em] text-sm md:text-base leading-snug">
-              {event.organizer && (
-                <OrganizerPopover
-                  organizer={event.organizer}
-                  className="font-semibold leading-snug text-sage-deep text-left hover:underline underline-offset-2"
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Attendees + familiar faces (no counts: organiser-only, V2) */}
-          {(event.participants.length > 0 || familiarCount > 0 || isFull) && (
-            <div className="flex items-center gap-3 flex-wrap">
-              <ParticipantAvatars
-                participants={event.participants}
-                maxVisible={4}
-                avatarClassName="w-6 h-6 border border-sage"
-                onParticipantClick={onParticipantClick}
-              />
-              {familiarCount > 0 && (
-                <span className="inline-flex items-center h-6 px-2.5 rounded-full border border-sage-deep bg-sage/20 text-xs font-semibold text-sage-deep">
-                  {familiarCount} familiar {familiarCount === 1 ? 'face' : 'faces'}
-                </span>
-              )}
-              {isFull && (
-                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-destructive/10 text-destructive">Full</span>
-              )}
-            </div>
-          )}
-
-          <p className="text-sm md:text-[15px] leading-relaxed text-foreground line-clamp-2">
-            {event.description}
-          </p>
-
-          {/* Date + time on one line, venue below */}
-          <div className="flex flex-col gap-1 text-sm font-semibold leading-snug text-sage-deep">
-            <div className="flex items-center justify-between gap-3 whitespace-nowrap">
-              <span className="flex items-center gap-2">
-                <Calendar06 className="h-4 w-4 shrink-0 text-primary-text" />
-                {eventDayLabel(event)}
-              </span>
-              <span className="flex items-center gap-2">
-                <Clock01 className="h-4 w-4 shrink-0 text-primary-text" />
-                {startTime24(event.time)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <Marker02 className="h-4 w-4 shrink-0 text-primary-text" />
-              <span className="truncate">{event.location}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Back from the ticket site (Figma "2 · Back on SYNC"): ask once, in place of the buttons */}
-        {paid && ticketPending && !isAttending && !guest ? (
-          <div className="mt-4 md:mt-5 rounded-xl border border-sage bg-sage/20 px-4 py-3.5 flex flex-col gap-2.5">
-            <p className="font-display text-[15px] font-semibold text-foreground">Got your ticket?</p>
-            <p className="text-[13px] leading-relaxed text-muted-foreground">
-              Mark yourself as going to join the group chat and see who else will be there.
-            </p>
-            <div className="flex gap-2.5">
-              <Button
-                variant="outline"
-                className="flex-1 h-9 text-sm font-medium bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text"
-                onClick={(e) => { e.stopPropagation(); markTicketPending(false); }}
-              >
-                Not yet
-              </Button>
-              <Button
-                className="flex-1 h-9 text-sm font-medium shadow-none"
-                onClick={(e) => { e.stopPropagation(); markTicketPending(false); registerAttendance(); }}
-              >
-                I'm going
-              </Button>
-            </div>
+  // Title row + organiser
+  const titleBlock = (
+    <div>
+      {/* Recurring events: how often, above the title */}
+      {event.recurrence && RECURRENCE_LABELS[event.recurrence] && (
+        <span className="mb-2 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-semibold bg-primary/10 text-[#974B35]">
+          <Repeat className="h-3 w-3" aria-hidden="true" />
+          {RECURRENCE_LABELS[event.recurrence]}
+        </span>
+      )}
+      <div className="flex items-start justify-between gap-3">
+        <h3
+          role="button"
+          tabIndex={0}
+          aria-label={`View details for ${event.title}`}
+          onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              setDetailsOpen(true);
+            }
+          }}
+          // Always two lines tall, so every card lines up; a smaller size fits
+          // titles of up to about 10 words without "…".
+          className="text-base md:text-[17px] font-semibold leading-snug tracking-[-0.01em] text-primary-text line-clamp-2 min-h-[2.75em] [text-wrap:pretty] cursor-pointer hover:underline"
+        >
+          {event.title}
+        </h3>
+        <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-0.5">
+          {!guest && (
             <button
               type="button"
-              className="self-center text-sm font-semibold text-primary-text hover:underline underline-offset-2"
-              onClick={(e) => { e.stopPropagation(); setTicketOpen(true); }}
+              onClick={(e) => { e.stopPropagation(); toggleWishlist(event.id); }}
+              aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+              aria-pressed={wishlisted}
+              className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
             >
-              Open the ticket site again
+              <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-current')} />
             </button>
-          </div>
-        ) : (
-        /* Actions (Figma "Primary Action - Register"): secondary left, primary right, no icons */
-        <div className="mt-4 md:mt-5 flex gap-2.5" onMouseLeave={disarmCancel}>
-          <Button
-            variant="outline"
-            className="flex-1 h-9 text-sm font-medium bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text"
-            onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
-          >
-            View more
-          </Button>
-          <Button
-            variant={isAttending ? (cancelArmed ? 'destructive' : 'attend') : 'default'}
-            className="flex-1 h-9 text-sm font-medium shadow-none"
-            onClick={handleAttend}
-            onBlur={() => cancelArmed && disarmCancel()}
-            disabled={isFull && !isAttending}
-          >
-            {primaryLabel}
-          </Button>
-
-          {isAttending && onOpenGroupChat && (
-            <Button
-              variant="outline"
-              className="h-9 px-3"
-              onClick={() => onOpenGroupChat(event)}
-              title="Open group chat"
-              aria-label="Open group chat"
-            >
-              <MessageSquare className="h-4 w-4" />
-            </Button>
           )}
-        </div>
-        )}
-        {waitlist && (
-          <a
-            href={waitlist.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="self-end text-xs font-medium text-sage-deep underline underline-offset-2 hover:text-primary-text"
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label={`Share ${event.title}`}
+            className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
           >
-            Join the waitlist on {waitlist.platform} ↗
-          </a>
-        )}
-
-        {/* Invite friends, once you're going */}
-        {isAttending && !guest && (
-          <div className="mt-3 flex flex-col gap-2">
-            <InvitedSummary event={event} />
-            <Button
-              variant="outline"
-              className="w-full border-2 border-primary text-primary-text bg-primary/5 hover:bg-primary/10 hover:text-primary-text"
-              onClick={(e) => { e.stopPropagation(); setInviteOpen(true); }}
-            >
-              <UserPlus className="h-4 w-4 mr-2" />
-              {getInvited(event.id).length ? 'Invite more' : 'Invite friends'}
-            </Button>
-          </div>
+            <Forward className="h-[18px] w-[18px]" />
+          </button>
+        </div>
+      </div>
+      {/* The organiser line is always there, so cards keep the same height. */}
+      <div className="mt-0.5 min-h-[1.375em] text-sm md:text-base leading-snug">
+        {event.organizer && (
+          <OrganizerPopover
+            organizer={event.organizer}
+            className="font-semibold leading-snug text-sage-deep text-left hover:underline underline-offset-2"
+          />
         )}
       </div>
+    </div>
+  );
 
+  // Date + time on one line, venue below
+  const whenWhere = (
+    <div className="flex flex-col gap-1 text-sm font-semibold leading-snug text-sage-deep">
+      <div className="flex items-center justify-between gap-3 whitespace-nowrap">
+        <span className="flex items-center gap-2">
+          <Calendar06 className="h-4 w-4 shrink-0 text-primary-text" />
+          {eventDayLabel(event)}
+        </span>
+        <span className="flex items-center gap-2">
+          <Clock01 className="h-4 w-4 shrink-0 text-primary-text" />
+          {startTime24(event.time)}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 min-w-0">
+        <Marker02 className="h-4 w-4 shrink-0 text-primary-text" />
+        <span className="truncate">{event.location}</span>
+      </div>
+    </div>
+  );
+
+  const actionsBlock = (
+    <>
+      {/* Back from the ticket site (Figma "2 · Back on SYNC"): ask once, in place of the buttons */}
+      {paid && ticketPending && !isAttending && !guest ? (
+        <div className="mt-4 md:mt-5 rounded-xl border border-sage bg-sage/20 px-4 py-3.5 flex flex-col gap-2.5">
+          <p className="font-display text-[15px] font-semibold text-foreground">Got your ticket?</p>
+          <p className="text-[13px] leading-relaxed text-muted-foreground">
+            Mark yourself as going to join the group chat and see who else will be there.
+          </p>
+          <div className="flex gap-2.5">
+            <Button
+              variant="outline"
+              className="flex-1 h-9 text-sm font-medium bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text"
+              onClick={(e) => { e.stopPropagation(); markTicketPending(false); }}
+            >
+              Not yet
+            </Button>
+            <Button
+              className="flex-1 h-9 text-sm font-medium shadow-none"
+              onClick={(e) => { e.stopPropagation(); markTicketPending(false); registerAttendance(); }}
+            >
+              I'm going
+            </Button>
+          </div>
+          <button
+            type="button"
+            className="self-center text-sm font-semibold text-primary-text hover:underline underline-offset-2"
+            onClick={(e) => { e.stopPropagation(); setTicketOpen(true); }}
+          >
+            Open the ticket site again
+          </button>
+        </div>
+      ) : (
+      /* Actions (Figma "Primary Action - Register"): secondary left, primary right, no icons */
+      <div className="mt-4 md:mt-5 flex gap-2.5" onMouseLeave={disarmCancel}>
+        <Button
+          variant="outline"
+          className="flex-1 h-9 text-sm font-medium bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text"
+          onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
+        >
+          View more
+        </Button>
+        <Button
+          variant={isAttending ? (cancelArmed ? 'destructive' : 'attend') : 'default'}
+          className="flex-1 h-9 text-sm font-medium shadow-none"
+          onClick={handleAttend}
+          onBlur={() => cancelArmed && disarmCancel()}
+          disabled={isFull && !isAttending}
+        >
+          {primaryLabel}
+        </Button>
+
+        {isAttending && onOpenGroupChat && (
+          <Button
+            variant="outline"
+            className="h-9 px-3"
+            onClick={() => onOpenGroupChat(event)}
+            title="Open group chat"
+            aria-label="Open group chat"
+          >
+            <MessageSquare className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+      )}
+      {waitlist && (
+        <a
+          href={waitlist.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="self-end text-xs font-medium text-sage-deep underline underline-offset-2 hover:text-primary-text"
+        >
+          Join the waitlist on {waitlist.platform} ↗
+        </a>
+      )}
+
+      {/* Invite friends, once you're going */}
+      {isAttending && !guest && (
+        <div className="mt-3 flex flex-col gap-2">
+          <InvitedSummary event={event} />
+          <Button
+            variant="outline"
+            className="w-full border-2 border-primary text-primary-text bg-primary/5 hover:bg-primary/10 hover:text-primary-text"
+            onClick={(e) => { e.stopPropagation(); setInviteOpen(true); }}
+          >
+            <UserPlus className="h-4 w-4 mr-2" />
+            {getInvited(event.id).length ? 'Invite more' : 'Invite friends'}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+
+  const dialogs = (
+    <>
       <AttendConfirmationDialog event={event} open={confirmOpen} onOpenChange={setConfirmOpen} onEngage={cancelAutoChat} />
       <InviteFriendsDialog event={event} open={inviteOpen} onOpenChange={setInviteOpen} />
       <WaitlistDialog event={event} open={waitlistOpen} onOpenChange={setWaitlistOpen} />
@@ -496,6 +479,98 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         onParticipantClick={onParticipantClick}
         guest={guest}
       />
+    </>
+  );
+
+  if (layout === 'feature') {
+    return (
+      <div
+        ref={cardRef}
+        className="group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden p-4 md:p-5"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
+        <div className="flex gap-4 md:gap-6">
+          {/* Square image on the left, like a release card */}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
+            aria-label={`View details for ${event.title}`}
+            className="relative shrink-0 w-[38%] max-w-[240px] aspect-square self-start overflow-hidden rounded-xl bg-muted"
+          >
+            {event.imageUrl && (
+              <img src={event.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+            )}
+          </button>
+
+          <div className="min-w-0 flex-1 flex flex-col gap-3 [&_h3]:line-clamp-3 [&_h3]:min-h-0">
+            {titleBlock}
+            {/* Vibe, inclusivity and price, off the photo */}
+            <div className="flex flex-wrap items-center gap-2 [&>span]:shrink-0 [&>span]:whitespace-nowrap">
+              {pillItems(false)}
+            </div>
+            {whenWhere}
+            {/* On wider screens the buttons sit with the details */}
+            <div className="hidden md:block">{actionsBlock}</div>
+          </div>
+        </div>
+        {/* On phones they go full width under the card */}
+        <div className="md:hidden">{actionsBlock}</div>
+        {dialogs}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={cardRef}
+      className="group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      {/* Image / attendee photo carousel */}
+      <EventPhotoCarousel eventId={event.id} fallbackUrl={event.imageUrl} alt={event.title}>
+        {/* No top pills: listing source, partner status and category are not shown on the card.
+            Partners surface through the Featured section and carousel order; category is implied
+            by the interest filter (onboarding or the sticky bar). */}
+
+        {imagePills}
+      </EventPhotoCarousel>
+
+      {/* Content: matches the Figma "event card template" (Default variant) */}
+      <div className="p-5 md:p-6">
+        <div className="flex flex-col gap-3 md:gap-4">
+          {/* Attendees + familiar faces (no counts: organiser-only, V2) */}
+          {(event.participants.length > 0 || familiarCount > 0 || isFull) && (
+            <div className="flex items-center gap-3 flex-wrap">
+              <ParticipantAvatars
+                participants={event.participants}
+                maxVisible={4}
+                avatarClassName="w-6 h-6 border border-sage"
+                onParticipantClick={onParticipantClick}
+              />
+              {familiarCount > 0 && (
+                <span className="inline-flex items-center h-6 px-2.5 rounded-full border border-sage-deep bg-sage/20 text-xs font-semibold text-sage-deep">
+                  {familiarCount} familiar {familiarCount === 1 ? 'face' : 'faces'}
+                </span>
+              )}
+              {isFull && (
+                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-destructive/10 text-destructive">Full</span>
+              )}
+            </div>
+          )}
+
+          <p className="text-sm md:text-[15px] leading-relaxed text-foreground line-clamp-2">
+            {event.description}
+          </p>
+
+          {whenWhere}
+        </div>
+
+        {actionsBlock}
+      </div>
+
+      {dialogs}
     </div>
   );
 };
