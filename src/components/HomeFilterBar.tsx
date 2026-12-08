@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useRef, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, SlidersHorizontal } from 'lucide-react';
 import { GroupSize } from '@/types/event';
 import { ONBOARDING_INTERESTS } from '@/lib/userProfile';
 import {
@@ -70,6 +70,10 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
 
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // Time, size and inclusivity sit in a second row that drops down from the filter icon.
+  const secondaryCount = activeFilterCount(value) - value.interests.length;
+  const [secondaryOpen, setSecondaryOpen] = useState(secondaryCount > 0);
+
   // A zero-height marker above the bar: once it scrolls under the header, the bar is pinned.
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
@@ -96,7 +100,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
           <div role="toolbar" aria-label="Filter your feed">
             {/* Row 1: interests. The chips scroll sideways; "More" stays pinned on the right so it is always in view. */}
             <div className="flex items-center gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pt-3 pb-1.5 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
+              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
                 <div ref={interestsRef} className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
@@ -131,9 +135,34 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 More
               </button>
+              <button
+                type="button"
+                onClick={() => setSecondaryOpen(v => !v)}
+                aria-expanded={secondaryOpen}
+                aria-controls="feed-secondary-filters"
+                aria-label={secondaryCount > 0 ? `Filters, ${secondaryCount} on` : 'Filters'}
+                className={`relative shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-full border transition-colors ${
+                  secondaryOpen
+                    ? 'bg-[#974B35] border-[#974B35] text-white'
+                    : 'bg-background border-[#974B35]/50 text-[#974B35] hover:bg-[#974B35]/10'
+                }`}
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                {secondaryCount > 0 && !secondaryOpen && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold leading-4 text-center"
+                  >
+                    {secondaryCount}
+                  </span>
+                )}
+              </button>
             </div>
-            {/* Row 2: when, group size and inclusivity. Pinned with row 1. */}
-            <div className="flex min-w-0 items-center gap-2 overflow-x-auto pt-1.5 pb-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
+            {/* Row 2: when, group size and inclusivity, dropped down from the filter icon. Pinned with row 1. */}
+            <div
+              id="feed-secondary-filters"
+              className={`${secondaryOpen ? 'flex' : 'hidden'} min-w-0 items-center gap-2 overflow-x-auto -mt-1.5 pb-3 pr-8 animate-in fade-in slide-in-from-top-1 duration-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]`}
+            >
               <button
                 type="button"
                 className={smallChip(value.time === 'week')}
