@@ -1,4 +1,5 @@
 import { nextDatesOnly } from '@/lib/series';
+import { isPopular } from '@/lib/popular';
 import { useMemo, useState } from 'react';
 import { Event, Participant } from '@/types/event';
 import { withSampleDate } from '@/lib/sampleDates';
@@ -20,16 +21,17 @@ interface Props {
   feedFilters?: FeedFilters;
 }
 
-// Spread trending one-off events across the next 7–14 days.
+// Sample events only: spread them across the next few weeks.
 const TRENDING_OFFSETS = [3, 5, 7, 10, 12, 14, 16, 18, 20, 22].map(d => d * 24 * 60 * 60 * 1000);
 
 const PopularTrendingSection = ({ onAttend, onParticipantClick, onOpenGroupChat, guest = false, interests = [], feedFilters }: Props) => {
   const { events: mockEvents } = useEvents();
   const trendingEvents: Event[] = useMemo(() => {
     const now = Date.now();
-    const oneOffs = mockEvents.filter(e => e.recurrence === 'one-off');
+    // Only events where registrations are really happening (popular.ts).
+    const popular = mockEvents.filter(isPopular);
     // With the shared feed bar, interests come from the bar ("All" = the user's own).
-    const pool = feedFilters ? oneOffs : oneOffs.filter(e => matchesInterests(e, interests));
+    const pool = feedFilters ? popular : popular.filter(e => matchesInterests(e, interests));
     // One card per repeating event: its next date.
     return nextDatesOnly(pool).slice(0, 13).map((e, i) => withSampleDate(e, now + TRENDING_OFFSETS[i % TRENDING_OFFSETS.length]));
   }, [mockEvents, interests, feedFilters]);
@@ -55,7 +57,7 @@ const PopularTrendingSection = ({ onAttend, onParticipantClick, onOpenGroupChat,
                   Popular & Trending
                 </h2>
                 <p className="text-muted-foreground mt-1">
-                  One-time events coming up. Grab a spot before they fill up.
+                  Filling up fast. Grab a spot before they're gone.
                 </p>
               </div>
             </div>
@@ -72,7 +74,7 @@ const PopularTrendingSection = ({ onAttend, onParticipantClick, onOpenGroupChat,
 
           {visible.length === 0 ? (
             <p className="text-sm text-muted-foreground py-8 text-center">
-              No trending events match those filters yet.
+              No popular events match those filters yet.
             </p>
           ) : showAll ? (
             <ExpandableEventGrid
