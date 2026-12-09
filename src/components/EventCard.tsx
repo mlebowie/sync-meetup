@@ -5,7 +5,7 @@ import SeriesDatesDialog from './SeriesDatesDialog';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
-import { MessageSquare, Heart, TrendingUp, UserPlus, Forward, Ticket, Repeat } from 'lucide-react';
+import { MessageSquare, Heart, UserPlus, Forward, Ticket, Repeat } from 'lucide-react';
 import ParticipantAvatars from './ParticipantAvatars';
 import OrganizerPopover from './OrganizerPopover';
 import EventDetailsModal from './EventDetailsModal';
@@ -245,7 +245,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         secondary: 'bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text',
       };
 
-  // Vibe, inclusivity, trending and price. On the photo the price sits on the right;
+  // Vibe, inclusivity and price. On the photo the price sits on the right;
   // off the photo (feature layout) it gets an outline so it shows on the card colour.
   const pillItems = (onPhoto: boolean) => (
     <>
@@ -265,16 +265,6 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       )}
       {event.petFriendly && (
         <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-emerald-800 text-emerald-50">Pet friendly</span>
-      )}
-      {event.trending && (
-        <span
-          role="img"
-          aria-label="Trending"
-          title="Trending"
-          className={cn('h-7 w-7 rounded-full flex items-center justify-center', onPhoto ? 'bg-sage-deep text-event-card' : tone.pill)}
-        >
-          <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
       )}
       {/* Price (Figma option B): cream tag on the photo, right-aligned */}
       {price && (
