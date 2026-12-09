@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Event, Participant } from '@/types/event';
 import { useEvents } from '@/context/EventsContext';
 import { FeedFilters } from '@/lib/feedFilters';
+import { nextOfEachSeries } from '@/lib/series';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
 
@@ -16,16 +17,7 @@ interface Props {
 
 const MAX_SHOWN = 15;
 
-/** Keeps the first event of each series it meets (events without a series always pass). */
-export const nextOfEachSeries = () => {
-  const seen = new Set<string>();
-  return (e: Event) => {
-    if (!e.seriesId) return true;
-    if (seen.has(e.seriesId)) return false;
-    seen.add(e.seriesId);
-    return true;
-  };
-};
+export { nextOfEachSeries } from '@/lib/series';
 
 /** The partners with events coming up, most events first, then by name. */
 export const partnerNames = (events: Event[]) => {

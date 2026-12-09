@@ -1,4 +1,7 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { useEvents } from '@/context/EventsContext';
+import { upcomingDatesOf } from '@/lib/series';
+import SeriesDatesDialog from './SeriesDatesDialog';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
@@ -210,6 +213,12 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     toast(registrationCancelledToast(event));
   };
 
+  // Repeating events: every upcoming date, for the pop-up behind the frequency pill.
+  const { events: allEvents } = useEvents();
+  const seriesDates = useMemo(() => upcomingDatesOf(event, allEvents), [event, allEvents]);
+  const recurrenceLabel = (event.recurrence && RECURRENCE_LABELS[event.recurrence]) || null;
+  const [datesOpen, setDatesOpen] = useState(false);
+
   // Pieces shared by both layouts. The feature layout keeps only the essentials:
   // no wishlist, share, group chat or invite buttons.
   const feature = layout === 'feature';
@@ -265,12 +274,18 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // Title row + organiser
   const titleBlock = (
     <div>
-      {/* Recurring events: how often, above the title */}
-      {event.recurrence && RECURRENCE_LABELS[event.recurrence] && (
-        <span className="mb-2 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-semibold bg-primary/10 text-[#974B35]">
+      {/* Repeating events: how often, above the title. Tap it for every upcoming date. */}
+      {(recurrenceLabel || seriesDates.length > 1) && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setDatesOpen(true); }}
+          aria-haspopup="dialog"
+          aria-label={`${recurrenceLabel ?? 'More dates'}: see all upcoming dates`}
+          className="mb-2 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-semibold bg-primary/10 text-[#974B35] hover:bg-primary/20 transition-colors"
+        >
           <Repeat className="h-3 w-3" aria-hidden="true" />
-          {RECURRENCE_LABELS[event.recurrence]}
-        </span>
+          {recurrenceLabel ?? 'More dates'}
+        </button>
       )}
       <div className="flex items-start justify-between gap-3">
         <h3
@@ -443,6 +458,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
 
   const dialogs = (
     <>
+      <SeriesDatesDialog event={event} dates={seriesDates} pattern={recurrenceLabel} open={datesOpen} onOpenChange={setDatesOpen} />
       <AttendConfirmationDialog event={event} open={confirmOpen} onOpenChange={setConfirmOpen} onEngage={cancelAutoChat} />
       <InviteFriendsDialog event={event} open={inviteOpen} onOpenChange={setInviteOpen} />
       <WaitlistDialog event={event} open={waitlistOpen} onOpenChange={setWaitlistOpen} />

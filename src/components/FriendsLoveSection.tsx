@@ -1,4 +1,5 @@
 import { soonestFirst } from '@/lib/feedFilters';
+import { nextDatesOnly } from '@/lib/series';
 import { useMemo, useState } from 'react';
 import { withSampleDate } from '@/lib/sampleDates';
 import { useEvents } from '@/context/EventsContext';
@@ -27,7 +28,8 @@ const FriendsLoveSection = ({ onAttend, onParticipantClick, onOpenGroupChat, int
 
   const events: Event[] = useMemo(() => {
     // Find events your connections attend regularly (in participants OR recurring series match)
-    const pool0 = mockEvents.filter(e => matchesInterests(e, interests));
+    // One card per repeating event: its next date.
+    const pool0 = nextDatesOnly(mockEvents.filter(e => matchesInterests(e, interests)));
     const scored = pool0.map(e => {
       let score = 0;
       const friendsAttending: Participant[] = [];

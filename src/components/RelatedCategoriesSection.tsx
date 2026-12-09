@@ -1,3 +1,4 @@
+import { nextDatesOnly } from '@/lib/series';
 import { useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { useEvents } from '@/context/EventsContext';
@@ -56,7 +57,7 @@ const RelatedCategoriesSection = ({ filters, profileInterests, onChange, onAtten
         </div>
         {thin.events.length > 0 && (
           <EventCarousel
-            events={thin.events.slice(0, 9)}
+            events={nextDatesOnly(thin.events).slice(0, 9)}
             onAttend={onAttend}
             onParticipantClick={onParticipantClick}
             onOpenGroupChat={onOpenGroupChat}
