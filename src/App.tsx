@@ -16,6 +16,9 @@ import Unsubscribe from "./pages/Unsubscribe";
 import Signup from "./pages/Signup";
 import CuratePage from "./pages/CuratePage";
 import PartnerSubmit from "./pages/PartnerSubmit";
+import CheckIn from "./pages/CheckIn";
+import HostCheckIn from "./pages/HostCheckIn";
+import ReturnToRedirect from "./components/ReturnToRedirect";
 import AuthProfileSync from "./components/AuthProfileSync";
 import RequireProfile from "./components/RequireProfile";
 
@@ -52,6 +55,7 @@ const App = () => (
                 <AuthProfileSync />
                 <InterestNudge />
               <BrowserRouter>
+                <ReturnToRedirect />
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/onboarding" element={<Onboarding />} />
@@ -64,6 +68,8 @@ const App = () => (
                   <Route path="/calendar" element={<CalendarPage />} />
                   <Route path="/curate" element={<CuratePage />} />
                   <Route path="/submit/:token" element={<PartnerSubmit />} />
+                  <Route path="/checkin/:code" element={<CheckIn />} />
+                  <Route path="/host/checkin/:eventId" element={<HostCheckIn />} />
 
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />

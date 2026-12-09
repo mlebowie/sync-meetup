@@ -10,6 +10,7 @@ import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { RESET_PASSWORD_REDIRECT } from '@/lib/passwordReset';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 import { supabase } from '@/integrations/supabase/client';
+import { takeReturnTo } from '@/lib/returnTo';
 
 type SocialProvider = 'google' | 'apple' | 'microsoft';
 
@@ -116,7 +117,7 @@ const Login = () => {
     }
     setSubmitting(false);
     toast({ title: `Welcome back, ${profile.firstName}!`, description: 'Your feed is ready.' });
-    navigate('/', { replace: true });
+    navigate(takeReturnTo() ?? '/', { replace: true });
   };
 
   const handleSocial = async (provider: SocialProvider) => {
