@@ -48,6 +48,18 @@ interface EventForm {
   register_url: string;
   english: string;
   host_message: string;
+  /** Set once SYNC saved it: sending again after "Back" updates that event. */
+  id?: string;
+  /** The photo already reached SYNC with this event, so an edit needn't send it again. */
+  photoSent?: boolean;
+  /** Why SYNC could not save it last time. */
+  problem?: string;
+}
+
+interface SendResult {
+  saved: string[];
+  problems: string[];
+  results?: { id?: string; problem?: string }[];
 }
 
 const blank = (): EventForm => ({
@@ -130,7 +142,7 @@ export default function PartnerSubmit() {
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ saved: string[]; problems: string[] } | null>(null);
+  const [sent, setSent] = useState<SendResult | null>(null);
 
   useEffect(() => {
     call({ token, action: 'info' })
@@ -146,7 +158,8 @@ export default function PartnerSubmit() {
     setForms((list) =>
       list.map((f, j) => {
         if (j !== i) return f;
-        const next = { ...f, ...patch };
+        const next = { ...f, ...patch, problem: undefined };
+        if ('photo' in patch) next.photoSent = false;
         // Markets are always Pop-up events.
         return isMarketTitle(next.title) ? { ...next, category: MARKET_CATEGORY } : next;
       }),
@@ -156,7 +169,7 @@ export default function PartnerSubmit() {
   const duplicate = (i: number) =>
     setForms((list) => [
       ...list.slice(0, i + 1),
-      { ...list[i], date: '', last_day: '', start_time: '', end_time: '' },
+      { ...list[i], date: '', last_day: '', start_time: '', end_time: '', id: undefined, photoSent: false, problem: undefined },
       ...list.slice(i + 1),
     ]);
 
@@ -169,9 +182,22 @@ export default function PartnerSubmit() {
     setError(null);
     setBusy(true);
     try {
-      setSent(await call({ token, action: 'submit', events: forms }));
-      setForms([blank()]);
+      const events = forms.map(({ problem: _p, photoSent, ...f }) =>
+        f.id && photoSent ? { ...f, photo: null, keep_photo: true } : f,
+      );
+      const result: SendResult = await call({ token, action: 'submit', events });
+      // Remember what happened to each event, so "Back" shows the forms as they were sent.
+      if (result.results?.length === forms.length) {
+        setForms((list) =>
+          list.map((f, k) => {
+            const r = result.results![k];
+            return r.id ? { ...f, id: r.id, photoSent: Boolean(f.photo), problem: undefined } : { ...f, problem: r.problem };
+          }),
+        );
+      }
+      setSent(result);
       setShowErrors(false);
+      window.scrollTo({ top: 0 });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -193,6 +219,17 @@ export default function PartnerSubmit() {
   const standardChanged = standardDraft.trim() !== (standardMessage ?? '');
 
   const field = (i: number, name: string) => `${name}-${i}`;
+  const editing = forms.some((f) => f.id);
+
+  const backToEdit = () => {
+    setSent(null);
+    window.scrollTo({ top: 0 });
+  };
+  const startOver = () => {
+    setForms([blank()]);
+    setSent(null);
+    window.scrollTo({ top: 0 });
+  };
 
   return (
     <main className="min-h-screen bg-[#FCFAF3]">
@@ -242,9 +279,20 @@ export default function PartnerSubmit() {
                 </ul>
               </div>
             )}
-            <Button variant="outline" onClick={() => setSent(null)}>
-              Add more events
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" onClick={backToEdit}>
+                <ArrowLeft className="h-4 w-4 mr-1" />
+                {sent.problems.length > 0 ? 'Back to fix' : 'Back to edit'}
+              </Button>
+              <Button variant="outline" onClick={startOver}>
+                Add more events
+              </Button>
+            </div>
+            {sent.saved.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Changes you make after going back update the events you already sent, until SYNC reviews them.
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-6">
@@ -298,7 +346,10 @@ export default function PartnerSubmit() {
               return (
                 <section key={i} className="bg-card rounded-2xl shadow-card p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="font-medium">Event {i + 1}</h2>
+                    <h2 className="font-medium">
+                      Event {i + 1}
+                      {f.id && <span className="ml-2 text-xs font-normal text-muted-foreground">Sent · changes update it</span>}
+                    </h2>
                     <div className="flex gap-1">
                       <Button
                         type="button"
@@ -309,7 +360,7 @@ export default function PartnerSubmit() {
                       >
                         <Copy className="h-4 w-4 mr-1" /> Copy
                       </Button>
-                      {forms.length > 1 && (
+                      {forms.length > 1 && !f.id && (
                         <Button
                           type="button"
                           variant="ghost"
@@ -321,6 +372,8 @@ export default function PartnerSubmit() {
                       )}
                     </div>
                   </div>
+
+                  {f.problem && <p className="text-sm text-destructive">Not sent: {f.problem}</p>}
 
                   <div className="space-y-2">
                     <Label htmlFor={field(i, 'source_url')}>Event page link</Label>
@@ -606,7 +659,11 @@ export default function PartnerSubmit() {
 
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button className={primaryCta} disabled={busy} onClick={send}>
-              {busy ? 'Sending…' : `Send ${forms.length === 1 ? 'event' : `${forms.length} events`} to SYNC`}
+              {busy
+                ? 'Sending…'
+                : editing
+                  ? `Send ${forms.length === 1 ? 'changes' : `${forms.length} events`} to SYNC`
+                  : `Send ${forms.length === 1 ? 'event' : `${forms.length} events`} to SYNC`}
             </Button>
           </div>
         )}
