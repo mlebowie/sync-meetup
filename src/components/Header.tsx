@@ -28,8 +28,8 @@ export const HEADER_HEIGHT = 64;
 /**
  * Where the header sits relative to the page:
  * - `overHero`: on top of a dark full-screen hero (marked with [data-header-overlay]), so logo and icons go light;
- * - `scrolled`: content is sliding under the header (past the top of the page, or the hero is scrolling away),
- *   so a soft frosted backing keeps it readable; it stays fully see-through while the hero is pinned.
+ * - `scrolled`: the hero is scrolling away, so a soft frosted backing keeps it readable; it stays fully
+ *   see-through while the hero is pinned. Away from the hero the header is a solid dark sage bar.
  */
 const useHeaderPosition = () => {
   const [state, setState] = useState({ overHero: false, scrolled: false });
@@ -98,15 +98,16 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
 
   // Notifications only start once a registered user has signed up for their first event
   const showNotifications = !isGuest && attending.size > 0;
+  // Light icons over the hero photo; cream on the dark sage bar everywhere else.
   const iconTone = overHero
     ? 'text-hero-foreground hover:bg-[hsl(0_0%_100%/0.12)] hover:text-hero-foreground'
-    : 'text-foreground';
+    : 'text-[#FFF5E8] hover:bg-[#FFF5E8]/10 hover:text-[#FFF5E8]';
 
   return (
     <>
     <header
       className={`sticky top-0 z-50 w-full transition-[background-color,backdrop-filter] duration-300 ${
-        !scrolled ? 'bg-transparent' : overHero ? 'bg-[hsl(14_38%_13%/0.55)] backdrop-blur-lg' : 'bg-background/70 backdrop-blur-lg'
+        overHero ? (scrolled ? 'bg-[hsl(14_38%_13%/0.55)] backdrop-blur-lg' : 'bg-transparent') : 'bg-[#586964]'
       }`}
     >
       <div className="container grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 md:px-6">
@@ -115,11 +116,24 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
 
         {/* Centre: the wordmark, light over the hero photo */}
         <Link to="/" className="flex items-center justify-center" aria-label="SYNC home">
-          <img
-            src={syncWordmark}
-            alt="SYNC"
-            className={`h-7 w-auto transition-[filter] duration-300 ${overHero ? 'brightness-0 invert' : ''}`}
-          />
+          {overHero ? (
+            <img src={syncWordmark} alt="SYNC" className="h-7 w-auto brightness-0 invert" />
+          ) : (
+            // The wordmark's shape filled with cream, so it matches the icons on the sage bar.
+            <span
+              role="img"
+              aria-label="SYNC"
+              className="block h-7 aspect-[1617/518] bg-[#FFF5E8]"
+              style={{
+                WebkitMaskImage: `url(${syncWordmark})`,
+                maskImage: `url(${syncWordmark})`,
+                WebkitMaskSize: 'contain',
+                maskSize: 'contain',
+                WebkitMaskRepeat: 'no-repeat',
+                maskRepeat: 'no-repeat',
+              }}
+            />
+          )}
         </Link>
 
         <div className="flex items-center justify-end gap-1">
@@ -152,7 +166,12 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
                 <MessageCircle className="h-5 w-5" />
               </Button>
               {showNotifications && (
-                <NotificationsPopover open={notifOpen} onOpenChange={setNotifOpen} />
+                <NotificationsPopover
+                  open={notifOpen}
+                  onOpenChange={setNotifOpen}
+                  triggerClassName={iconTone}
+                  badgeClassName="bg-[#FFF5E8] text-[#586964]"
+                />
               )}
               <Button variant="ghost" size="icon" className={iconTone} asChild title="Calendar">
                 <Link to="/calendar" aria-label="Calendar">
