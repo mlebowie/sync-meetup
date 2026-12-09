@@ -11,9 +11,11 @@ interface Props {
   onToggleSearch?: () => void;
 }
 
+// Dark sage bar with cream icons. The page you're on is full cream with a small dot under it.
 const item =
-  'flex h-12 w-12 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground';
-const active = 'text-primary hover:text-primary';
+  'relative flex h-12 w-12 items-center justify-center rounded-full text-[#FFF5E8]/65 transition-colors hover:text-[#FFF5E8]';
+const active =
+  "text-[#FFF5E8] after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-[#FFF5E8] after:content-['']";
 
 /**
  * Members' bottom bar: home on the left, messages in the middle,
@@ -40,7 +42,7 @@ const BottomNav = ({ onOpenMessages, searchOpen = false, onToggleSearch }: Props
   return createPortal(
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-50 lg:hidden [transform:translateZ(0)] border-t border-border/50 bg-background/85 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-50 lg:hidden [transform:translateZ(0)] bg-[#586964] pb-[env(safe-area-inset-bottom)]"
     >
       {/* justify-evenly spaces the 48px tap areas; px-3 adds back the 12px each icon's tap area hides inside it,
           so the visible gaps between icons and the margins at both ends all come out the same width. */}
