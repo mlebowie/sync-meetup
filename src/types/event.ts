@@ -103,6 +103,8 @@ export interface Event {
   lgbtqFriendly?: boolean;
   petFriendly?: boolean;
   trending?: boolean;
+  /** The curator tagged it sold out. */
+  soldOut?: boolean;
   /** Link back to the original listing (Eventbrite / Meetup / Lu.ma). */
   sourceUrl?: string;
   /** A real collected event; its date must never be replaced with a sample date. */

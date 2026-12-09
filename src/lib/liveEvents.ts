@@ -124,6 +124,7 @@ export function rowToEvent(row: EventRow): Event {
     petFriendly: row.pet_friendly ?? false,
     goodFirstEvent: row.good_first_event ?? false,
     trending: attendees > 40,
+    soldOut,
     sourceUrl: noLink ? undefined : row.source_url,
     platformWaitlist: soldOut && (row.tags ?? []).includes('platform-waitlist'),
     registerUrl: noLink ? undefined : row.register_url || undefined,
