@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import Header from '@/components/Header';
 import EventCard from '@/components/EventCard';
 import ComingUpSection from '@/components/ComingUpSection';
+import CheckedInSection from '@/components/CheckedInSection';
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { Button } from '@/components/ui/button';
 import { getUserProfile } from '@/lib/userProfile';
@@ -61,6 +62,9 @@ const CalendarPage = () => {
         </Link>
 
         <h1 className="text-2xl font-light tracking-[0.015em] mb-8">My calendar</h1>
+
+        {/* Checked in live at an event: back to Who's here while connecting is open */}
+        <CheckedInSection />
 
         {/* Coming Up */}
         <ComingUpSection allEvents={rotatingEvents} />
