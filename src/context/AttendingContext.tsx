@@ -5,6 +5,7 @@ import { scheduleTestRecap } from '@/lib/testMode';
 import { useAdmin } from '@/hooks/useAdmin';
 import { toast } from '@/hooks/use-toast';
 import { registerAttendanceDb, unregisterAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { supabase } from '@/integrations/supabase/client';
 
 const KEY = 'sync.attending.v1';
 const PREFS_KEY = 'sync.attending.prefs.v1';
@@ -39,14 +40,25 @@ export const useAttending = () => {
   return ctx;
 };
 
-const loadSet = (): Set<string> => {
-  if (typeof window === 'undefined') return new Set();
+/**
+ * Registrations kept on this device, with the account they belong to (null = not signed in, or
+ * saved before accounts were recorded). Several people can use the same browser, so a list that
+ * belongs to another account is never shown or saved to this one.
+ */
+interface StoredAttending { owner: string | null; ids: string[] }
+
+const loadStored = (): StoredAttending => {
+  if (typeof window === 'undefined') return { owner: null, ids: [] };
   try {
-    // Only events the member registered for themselves; no sample calendar.
     const raw = window.localStorage.getItem(KEY);
-    return raw ? new Set(JSON.parse(raw) as string[]) : new Set();
-  } catch { return new Set(); }
+    if (!raw) return { owner: null, ids: [] };
+    const parsed = JSON.parse(raw) as StoredAttending | string[];
+    if (Array.isArray(parsed)) return { owner: null, ids: parsed };
+    return { owner: parsed.owner ?? null, ids: Array.isArray(parsed.ids) ? parsed.ids : [] };
+  } catch { return { owner: null, ids: [] }; }
 };
+
+const loadSet = (): Set<string> => new Set(loadStored().ids);
 
 const loadPrefs = (): Record<string, AttendingPrefs> => {
   if (typeof window === 'undefined') return {};
@@ -59,10 +71,23 @@ const loadPrefs = (): Record<string, AttendingPrefs> => {
 export const AttendingProvider = ({ children }: { children: ReactNode }) => {
   const [attending, setAttendingState] = useState<Set<string>>(loadSet);
   const [prefs, setPrefs] = useState<Record<string, AttendingPrefs>>(loadPrefs);
+  const owner = useRef<string | null>(loadStored().owner);
 
   useEffect(() => {
-    window.localStorage.setItem(KEY, JSON.stringify(Array.from(attending)));
+    const stored: StoredAttending = { owner: owner.current, ids: Array.from(attending) };
+    window.localStorage.setItem(KEY, JSON.stringify(stored));
   }, [attending]);
+
+  // Signing out empties this device's list, so the next person to sign in starts from their own.
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_OUT') return;
+      owner.current = null;
+      savedToDb.current = new Set();
+      setAttendingState(new Set());
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
 
   // Test mode only (admins on their own profile): 10 seconds after registering, a "How was it?"
   // notification arrives (src/lib/testMode.ts).
@@ -85,14 +110,24 @@ export const AttendingProvider = ({ children }: { children: ReactNode }) => {
   const savedToDb = useRef<Set<string>>(attending);
   useEffect(() => {
     if (!db.userId || !db.ready) return;
-    const missing = [...db.attendance.keys()].filter(id => !attending.has(id));
+    const fromDb = [...db.attendance.keys()];
+    if (owner.current !== db.userId) {
+      // This device's list was someone else's (or from before accounts were recorded): show only this
+      // account's registrations from the database, and don't save the old list to this account.
+      owner.current = db.userId;
+      const own = new Set(fromDb);
+      savedToDb.current = own;
+      setAttendingState(own);
+      return;
+    }
+    const missing = fromDb.filter(id => !attending.has(id));
     if (missing.length) setAttendingState(prev => new Set([...prev, ...missing]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db.userId, db.ready]);
   useEffect(() => {
     const prev = savedToDb.current;
     savedToDb.current = attending;
-    if (!db.userId || !db.ready) return;
+    if (!db.userId || !db.ready || owner.current !== db.userId) return;
     attending.forEach(id => { if (!db.attendance.has(id)) void registerAttendanceDb(id); });
     prev.forEach(id => { if (!attending.has(id)) void unregisterAttendanceDb(id); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,7 +139,11 @@ export const AttendingProvider = ({ children }: { children: ReactNode }) => {
 
   // Re-seed when a profile is created mid-session (login while providers mounted).
   useEffect(() => {
-    const onProfileChanged = () => setAttendingState(loadSet());
+    const onProfileChanged = () => {
+      const stored = loadStored();
+      owner.current = stored.owner;
+      setAttendingState(new Set(stored.ids));
+    };
     window.addEventListener('sync:profile-changed', onProfileChanged);
     return () => window.removeEventListener('sync:profile-changed', onProfileChanged);
   }, []);
