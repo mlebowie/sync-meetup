@@ -93,3 +93,46 @@ export const refFromOrganizer = (name: string | null | undefined): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60) || 'checkin';
+
+export interface MyCheckin {
+  eventId: string;
+  title: string;
+  venueName: string | null;
+  startsAt: Date;
+  code: string;
+  /** Connecting stays open until 72 hours after the event ends. */
+  connectUntil: Date;
+}
+
+/** Effective end, as in the database: no end time = 3 hours after the start. */
+const effectiveEnd = (startsAt: Date, endsAt: Date | null) => endsAt ?? new Date(startsAt.getTime() + 3 * 3600_000);
+
+/**
+ * Events the member checked in at (confirmed attendance) that have a check-in code and whose
+ * 72-hour connect window is still open, newest first. Shown on the calendar so they can go back to
+ * "Who's here".
+ */
+export async function fetchMyCheckins(confirmedEventIds: string[], now = new Date()): Promise<MyCheckin[]> {
+  if (!confirmedEventIds.length) return [];
+  const { data, error } = await supabase
+    .from('events')
+    .select('id, title, venue_name, starts_at, ends_at, checkin_code')
+    .in('id', confirmedEventIds.slice(0, 200))
+    .not('checkin_code', 'is', null);
+  if (error || !data) return [];
+  return data
+    .map((r) => {
+      const startsAt = new Date(r.starts_at);
+      const end = effectiveEnd(startsAt, r.ends_at ? new Date(r.ends_at) : null);
+      return {
+        eventId: r.id,
+        title: r.title,
+        venueName: r.venue_name,
+        startsAt,
+        code: r.checkin_code as string,
+        connectUntil: new Date(end.getTime() + 72 * 3600_000),
+      };
+    })
+    .filter((c) => c.startsAt.getTime() - 3600_000 <= now.getTime() && now < c.connectUntil)
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+}
