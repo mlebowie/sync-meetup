@@ -23,7 +23,7 @@ interface Props {
  * (The activity log is on the profile page.)
  */
 const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, onOpenGroupChat }: Props) => {
-  const { events } = useEvents();
+  const { events, loading } = useEvents();
   const { isAttending, getAttendingEvents } = useAttending();
   const { tags, isConnected } = useActivityHistory();
 
@@ -40,6 +40,31 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
     [isNew, next, events, profileInterests, isAttending],
   );
   const goingToFirst = !!firstEvent && firstEvent === next;
+
+  // Until SYNC's events arrive the list holds sample events, so show a quiet
+  // placeholder of the same shape instead of a made-up pick.
+  if (loading) {
+    return (
+      <section className="py-8" aria-label="Your start in Porto" aria-busy="true">
+        <div className="container px-4 md:px-6">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex flex-col gap-3 max-w-3xl">
+              <div className="h-7 w-48 rounded-md bg-muted animate-pulse" />
+              <div className="rounded-2xl bg-sage-deep/15 p-4 md:p-5 flex gap-4 md:gap-6 animate-pulse">
+                <div className="w-[38%] max-w-[240px] aspect-square rounded-xl bg-sage-deep/20" />
+                <div className="flex-1 flex flex-col gap-3 pt-1">
+                  <div className="h-5 w-3/4 rounded bg-sage-deep/20" />
+                  <div className="h-4 w-1/3 rounded bg-sage-deep/20" />
+                  <div className="h-7 w-1/2 rounded-full bg-sage-deep/20" />
+                  <div className="h-4 w-2/3 rounded bg-sage-deep/20" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="py-8" aria-label="Your start in Porto">
