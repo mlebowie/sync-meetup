@@ -18,10 +18,6 @@ interface Props {
   onOpenGroupChat?: (e: Event) => void;
 }
 
-const Eyebrow = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-xs font-semibold text-primary">{children}</p>
-);
-
 /**
  * The top of a member's home: an easy event to start with.
  * (The activity log is on the profile page.)
@@ -53,7 +49,6 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
           {/* 1) Try your first event */}
           <div className="flex flex-col gap-3 max-w-3xl">
             <div className="flex flex-col gap-1.5">
-              <Eyebrow>{isNew ? (goingToFirst ? 'Your first event' : 'Try your first event') : 'Try something this week'}</Eyebrow>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
                   {goingToFirst ? "You're going" : 'A good place to start'}

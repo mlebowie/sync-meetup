@@ -535,7 +535,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     return (
       <div
         ref={cardRef}
-        className="group bg-sage-deep text-event-card rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden p-4 md:p-5"
+        className="group bg-sage-deep text-event-card rounded-2xl shadow-[0_12px_32px_-12px_rgba(46,58,54,0.45)] hover:shadow-[0_16px_40px_-12px_rgba(46,58,54,0.55)] transition-all duration-300 overflow-hidden p-4 md:p-5"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
