@@ -53,9 +53,17 @@ const tint: Record<NotifType, string> = {
 interface Props {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Colours for the bell button and its unread badge, so they read on the header's background. */
+  triggerClassName?: string;
+  badgeClassName?: string;
 }
 
-const NotificationsPopover = ({ open, onOpenChange }: Props) => {
+const NotificationsPopover = ({
+  open,
+  onOpenChange,
+  triggerClassName = '',
+  badgeClassName = 'bg-accent text-accent-foreground',
+}: Props) => {
   const { allEvents: mockEvents } = useEvents();
   const { attending, setAttending } = useAttending();
   const { toast } = useToast();
@@ -222,10 +230,10 @@ const NotificationsPopover = ({ open, onOpenChange }: Props) => {
     <>
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
+          <Button variant="ghost" size="icon" className={`relative ${triggerClassName}`} aria-label="Notifications">
             <Bell className="h-5 w-5" />
             {unread > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-accent text-[10px] font-bold flex items-center justify-center text-accent-foreground">
+              <span className={`absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full text-[10px] font-bold flex items-center justify-center ${badgeClassName}`}>
                 {unread}
               </span>
             )}
