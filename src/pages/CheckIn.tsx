@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Calendar, Clock, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAdmin } from '@/hooks/useAdmin';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { cn } from '@/lib/utils';
 import {
@@ -38,6 +39,8 @@ const CheckIn = () => {
   const auto = params.get('auto') === '1';
   const navigate = useNavigate();
   const { toast } = useToast();
+  // The admin account can check in outside the window (the database allows it too), for testing.
+  const { isAdmin } = useAdmin();
 
   const [ev, setEv] = useState<CheckinEvent | null | undefined>(undefined);
   const [session, setSession] = useState<'unknown' | 'guest' | 'member'>('unknown');
@@ -81,10 +84,10 @@ const CheckIn = () => {
 
   // Back from sign-up or log-in: finish the check-in they started.
   useEffect(() => {
-    if (!auto || autoTried.current || session !== 'member' || !ev || checkedIn || !ev.isOpen) return;
+    if (!auto || autoTried.current || session !== 'member' || !ev || checkedIn || !(ev.isOpen || isAdmin)) return;
     autoTried.current = true;
     void doCheckIn();
-  }, [auto, session, ev, checkedIn, doCheckIn]);
+  }, [auto, session, ev, checkedIn, isAdmin, doCheckIn]);
 
   const rememberHere = () => {
     if (code) setReturnTo(`/checkin/${code}?auto=1`);
@@ -126,6 +129,7 @@ const CheckIn = () => {
   }
 
   const live = ev.isOpen;
+  const canCheckIn = live || isAdmin;
 
   return (
     <Shell>
@@ -150,7 +154,7 @@ const CheckIn = () => {
           <button
             type="button"
             onClick={doCheckIn}
-            disabled={busy || !live}
+            disabled={busy || !canCheckIn}
             className={cn(primaryCta, 'items-center justify-center rounded-full font-bold')}
           >
             {busy ? 'Checking you in…' : 'Check in'}
