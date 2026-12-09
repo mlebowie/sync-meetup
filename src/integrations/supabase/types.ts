@@ -267,6 +267,7 @@ export type Database = {
           attendee_count: number | null
           capacity: number | null
           category: string | null
+          checkin_code: string | null
           classified: boolean
           created_at: string
           description: string | null
@@ -319,6 +320,7 @@ export type Database = {
           attendee_count?: number | null
           capacity?: number | null
           category?: string | null
+          checkin_code?: string | null
           classified?: boolean
           created_at?: string
           description?: string | null
@@ -371,6 +373,7 @@ export type Database = {
           attendee_count?: number | null
           capacity?: number | null
           category?: string | null
+          checkin_code?: string | null
           classified?: boolean
           created_at?: string
           description?: string | null
@@ -511,6 +514,32 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_in: {
+        Args: { p_code: string }
+        Returns: string
+      }
+      checkin_event: {
+        Args: { p_code: string }
+        Returns: {
+          checked_in_count: number
+          closes_at: string
+          ends_at: string | null
+          event_id: string
+          image_url: string | null
+          is_open: boolean
+          location: string | null
+          me_checked_in: boolean
+          opens_at: string
+          organizer_name: string | null
+          starts_at: string
+          title: string
+          venue_name: string | null
+        }[]
+      }
+      ensure_checkin_code: {
+        Args: { p_event_id: string }
+        Returns: string
+      }
       confirm_attendance: {
         Args: { p_event_id: string }
         Returns: undefined

@@ -26,7 +26,7 @@ import PartnerSubmissionsPanel from '@/components/PartnerSubmissionsPanel';
 import EventSuggestionsPanel from '@/components/EventSuggestionsPanel';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
 import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
-import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImagePlus, Link2 } from 'lucide-react';
+import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImagePlus, Link2, QrCode } from 'lucide-react';
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 /** The tabs: the three review states, plus partner submissions (pending, sent via /submit). */
@@ -1073,6 +1073,13 @@ const CuratePage = () => {
                             }}
                           >
                             <RotateCcw className="h-4 w-4 mr-1" /> Back to review
+                          </Button>
+                        )}
+                        {tab === 'approved' && (
+                          <Button size="sm" variant="ghost" asChild>
+                            <Link to={`/host/checkin/${row.id}`}>
+                              <QrCode className="h-4 w-4 mr-1" /> Check-in QR
+                            </Link>
                           </Button>
                         )}
                         {tab !== 'rejected' && row.tags?.includes('unlisted') && (

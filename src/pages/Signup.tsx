@@ -15,6 +15,7 @@ import {
   saveUserProfile,
 } from '@/lib/userProfile';
 import { getPendingIntent, clearPendingIntent } from '@/lib/pendingIntent';
+import { takeReturnTo } from '@/lib/returnTo';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -68,7 +69,7 @@ const Signup = () => {
     if (!viaGoogle) return;
     const check = () => {
       const profile = getUserProfile();
-      if (profile && profile.interests.length >= MIN_INTERESTS) navigate('/', { replace: true });
+      if (profile && profile.interests.length >= MIN_INTERESTS) navigate(takeReturnTo() ?? '/', { replace: true });
     };
     check();
     window.addEventListener('sync:profile-changed', check);
@@ -92,8 +93,10 @@ const Signup = () => {
     if (welcome && !intent) {
       toast({ title: `Welcome to SYNC, ${profile.firstName}`, description: 'Your feed is ready.' });
     }
-    // With an intent, the event card finishes the action and says hello.
-    navigate('/', { replace: true });
+    // With an intent, the event card finishes the action and says hello. Started from a live
+    // check-in link: go back there to finish checking in (once signed in; an account still waiting
+    // for its email confirmation goes back there from the confirmation link instead).
+    navigate((welcome ? takeReturnTo() : null) ?? '/', { replace: true });
   };
 
   const continueFromInterests = async () => {
