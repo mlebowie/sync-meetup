@@ -33,6 +33,7 @@ import { ticketUrl, isTicketPending, setTicketPending } from '@/lib/ticketing';
 import TicketSheet from './TicketSheet';
 import SignupSheet from './SignupSheet';
 import { takePendingIntent, IntentAction } from '@/lib/pendingIntent';
+import { registerAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { startTime24 } from '@/lib/startTime';
 
 /** The pill above the title on recurring events. */
@@ -130,8 +131,12 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
 
   // Just signed up from this event? Finish what they started: register,
   // open the ticket sheet or join the waitlist.
+  // Wait until the new account's registrations have loaded from the database: that load replaces this
+  // device's list, so a registration made before it would show "You're registered" and then vanish.
+  const db = useConnectionsDb();
+  const accountLoaded = !!db.userId && db.ready;
   useEffect(() => {
-    if (guest) return;
+    if (guest || !accountLoaded) return;
     const intent = takePendingIntent(event.id);
     if (!intent) return;
     const name = getUserProfile()?.firstName;
@@ -145,12 +150,14 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       } else if (!isAttending) {
         toast({ title: name ? `Welcome to SYNC, ${name}` : 'Welcome to SYNC', description: `You're registered for ${event.title}.` });
         registerAttendance();
+        // Saved straight away too, rather than only when the device list syncs.
+        void registerAttendanceDb(event.id);
       }
     }, 400);
     return () => clearTimeout(t);
     // Runs once when this card first renders for a signed-in member.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guest, event.id]);
+  }, [guest, event.id, accountLoaded]);
 
   // Reset the armed state if the user leaves the event (or re-joins elsewhere)
   useEffect(() => { if (!isAttending) disarmCancel(); }, [isAttending]);
