@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import EventCard from './EventCard';
 import { useEvents } from '@/context/EventsContext';
 import { Event, Participant } from '@/types/event';
+import { resolveSharedEventId } from '@/lib/movedEvents';
 
 interface Props {
   guest: boolean;
@@ -21,7 +22,7 @@ const SharedEventOpener = ({ guest, onAttend, onParticipantClick, onOpenGroupCha
   // Private events open here too: the shared link is the only way in.
   const { allEvents: events, loading } = useEvents();
   // Also covers older shared links that carried a search too (?q=...&event=...).
-  const linkedId = searchParams.get('event');
+  const linkedId = resolveSharedEventId(searchParams.get('event'));
   const [event, setEvent] = useState<Event | null>(null);
 
   useEffect(() => {
