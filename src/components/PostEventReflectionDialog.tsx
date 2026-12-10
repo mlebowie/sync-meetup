@@ -64,6 +64,8 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const [realOptions, setRealOptions] = useState<Participant[]>([]);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Closing the matches screen without messaging anyone asks once: "Say hello before you go?"
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   // Real members: saying how it was (or skipping) confirms you went, which opens tagging for 72 hours.
   const loadPick = useCallback(async (eventId: string) => {
@@ -91,6 +93,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
       setPhotoCaption('');
       setRealOptions([]);
       setPickProblem(null);
+      setConfirmLeave(false);
       if (startAt === 'pick' && realMode && event) {
         setStep('pick');
         void loadPick(event.id);
@@ -111,6 +114,28 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   }, [event?.participants, testOn, realMode, realOptions]);
 
   if (!event) return null;
+
+  // People who tagged you back: their chats are open.
+  const unlocked = tagged.filter(p => hasTaggedMe(p.id));
+  const firstName = (p: Participant) => p.name.split(' ')[0];
+
+  // The close button, Escape, a tap outside and Done all come through here. On the matches screen
+  // with chats open, the first try shows a reminder to reach out instead of closing.
+  const requestClose = (next: boolean) => {
+    if (!next && step === 'chat' && unlocked.length > 0 && !confirmLeave) {
+      setConfirmLeave(true);
+      return;
+    }
+    onOpenChange(next);
+  };
+
+  const leaveForLater = () => {
+    onOpenChange(false);
+    toast({
+      title: unlocked.length === 1 ? `${firstName(unlocked[0])} is waiting to hear from you` : 'Your new connections are waiting',
+      description: "Find them in Messages any time this week. We'll remind you in your notifications.",
+    });
+  };
 
   const toggle = (id: string) => {
     setPicked(prev => prev.includes(id)
@@ -210,7 +235,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent className="max-w-lg">
         {step === 'rate' && (
           <>
@@ -379,7 +404,48 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
           </>
         )}
 
-        {step === 'chat' && (
+        {step === 'chat' && confirmLeave && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Say hello before you go?</DialogTitle>
+              <DialogDescription>
+                {unlocked.length === 1
+                  ? `${firstName(unlocked[0])} tagged you back.`
+                  : `${unlocked.length} people tagged you back.`}{' '}
+                A quick message today makes it much easier to meet up again.
+              </DialogDescription>
+            </DialogHeader>
+
+            {unlocked.length > 1 && (
+              <div className="flex justify-center -space-x-2 py-2" aria-hidden>
+                {unlocked.slice(0, 5).map(p => (
+                  <img key={p.id} src={p.avatar} alt="" className="h-10 w-10 rounded-full border-2 border-background object-cover" />
+                ))}
+              </div>
+            )}
+            {unlocked.length === 1 && (
+              <div className="flex justify-center py-2" aria-hidden>
+                <img src={unlocked[0].avatar} alt="" className="h-14 w-14 rounded-full object-cover" />
+              </div>
+            )}
+
+            <div className="mt-2 flex flex-col items-center">
+              {unlocked.length === 1 ? (
+                <Button className="h-12 w-full text-base font-normal" onClick={() => startChat(unlocked[0])}>
+                  <MessageCircle className="h-4 w-4 mr-2" />
+                  Message {firstName(unlocked[0])}
+                </Button>
+              ) : (
+                <Button className="h-12 w-full text-base font-normal" onClick={() => setConfirmLeave(false)}>
+                  Choose who to message
+                </Button>
+              )}
+              <button type="button" onClick={leaveForLater} className={secondaryLink}>Later</button>
+            </div>
+          </>
+        )}
+
+        {step === 'chat' && !confirmLeave && (
           <>
             <DialogHeader>
               {tagged.every(p => hasTaggedMe(p.id)) ? (
@@ -426,7 +492,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
             </div>
 
             <div className="flex gap-2 mt-2">
-              <Button variant="outline" className="w-full" onClick={() => onOpenChange(false)}>Done</Button>
+              <Button variant="outline" className="w-full" onClick={() => requestClose(false)}>Done</Button>
             </div>
           </>
         )}
