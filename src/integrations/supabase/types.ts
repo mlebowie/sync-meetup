@@ -536,6 +536,16 @@ export type Database = {
           venue_name: string | null
         }[]
       }
+      event_going: {
+        Args: { p_event_ids: string[] }
+        Returns: {
+          event_id: string
+          user_id: string
+          first_name: string | null
+          photo: string | null
+          going_count: number
+        }[]
+      }
       ensure_checkin_code: {
         Args: { p_event_id: string }
         Returns: string
