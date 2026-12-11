@@ -4,6 +4,11 @@ import { mockEvents } from '@/data/mockData';
 import { fetchLiveEvents, sampleFacesFor } from '@/lib/liveEvents';
 import { getSamplePeopleOn, subscribeSamplePeople } from '@/lib/testMode';
 import { getDailyRotatingEvents } from '@/lib/dailyEvents';
+import { fetchGoing, goingCount, Going } from '@/lib/eventGoing';
+import { useConnectionsDb } from '@/lib/connectionsDb';
+
+/** How often "Who's going" is refreshed while the app is open. */
+const GOING_REFRESH_MS = 60_000;
 
 interface EventsContextValue {
   /**
@@ -60,20 +65,50 @@ export const EventsProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
+  // Who's going: real SYNC registrations, for signed-in members. Refreshed when this member registers
+  // or cancels (their attendance changes) and every minute.
+  const db = useConnectionsDb();
+  const [going, setGoing] = useState<Map<string, Going>>(new Map());
+  const liveIds = useMemo(() => (live ?? []).map(e => e.id), [live]);
+  const myAttendanceKey = [...db.attendance.keys()].sort().join(',');
+  useEffect(() => {
+    if (!db.userId || !liveIds.length) {
+      setGoing(new Map());
+      return;
+    }
+    let cancelled = false;
+    const load = () =>
+      fetchGoing(liveIds).then(next => {
+        if (!cancelled && next) setGoing(next);
+      });
+    void load();
+    const id = window.setInterval(() => void load(), GOING_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [db.userId, liveIds, myAttendanceKey]);
+
   const sample = useMemo(fallback, []);
   const samplePeopleOn = useSyncExternalStore(subscribeSamplePeople, getSamplePeopleOn);
 
-  // Attendee faces: sample people in admin test mode only. Everyone else sees none until real
-  // registrations are stored and shared.
+  // Attendee faces: members registered on SYNC (signed-in members only), or sample people in admin
+  // test mode.
   const allEvents = useMemo(() => {
     const list = live ?? sample;
-    return list.map(e => ({
-      ...e,
-      participants: samplePeopleOn
-        ? (e.participants.length ? e.participants : sampleFacesFor(e.id, e.womenOnly ?? false))
-        : [],
-    }));
-  }, [live, sample, samplePeopleOn]);
+    return list.map(e => {
+      const g = going.get(e.id);
+      if (g?.people.length) {
+        return { ...e, participants: g.people, currentParticipants: goingCount(e.currentParticipants, g) };
+      }
+      return {
+        ...e,
+        participants: samplePeopleOn
+          ? (e.participants.length ? e.participants : sampleFacesFor(e.id, e.womenOnly ?? false))
+          : [],
+      };
+    });
+  }, [live, sample, samplePeopleOn, going]);
   const events = useMemo(() => allEvents.filter(e => !e.unlisted), [allEvents]);
 
   const value = useMemo<EventsContextValue>(
