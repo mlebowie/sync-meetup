@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { buildConnectionEmail } from '../../supabase/functions/send-tag-reminders/email';
+
+const base = {
+  first_name: 'Rui',
+  connection_id: 'c1',
+  other_id: '8ad43fcb-1636-48e8-81cb-8a30c8cda12d',
+  other_first_name: 'Ana',
+  event_title: 'Quiz night',
+  unsubscribe_token: '11111111-2222-3333-4444-555555555555',
+};
+const opts = { appUrl: 'https://sync-meetup.app', unsubscribeUrl: 'https://sync-meetup.app/unsubscribe?token=x' };
+const chat = 'https://sync-meetup.app/?messages=1&with=8ad43fcb-1636-48e8-81cb-8a30c8cda12d&met=Quiz%20night';
+
+describe('connection emails', () => {
+  it('tagged back: names the person and the event, opens the chat with them', () => {
+    const m = buildConnectionEmail({ ...base, kind: 'tagged_back' }, opts);
+    expect(m.subject).toBe('You and Ana tagged each other');
+    expect(m.text).toContain('Hi Rui,');
+    expect(m.text).toContain('You and Ana both tagged each other after Quiz night, so your private chat on SYNC is open.');
+    expect(m.text).toContain(`Message Ana: ${chat}`);
+    expect(m.text).toContain('Stop reminder emails: https://sync-meetup.app/unsubscribe?token=x');
+  });
+
+  it('unread message: says who wrote, never what they wrote', () => {
+    const m = buildConnectionEmail({ ...base, kind: 'unread' }, opts);
+    expect(m.subject).toBe('Ana sent you a message');
+    expect(m.text).toContain('Ana sent you a message on SYNC.');
+    expect(m.text).toContain(`Read message: ${chat}`);
+  });
+
+  it('copes with a missing name or event', () => {
+    const m = buildConnectionEmail({ ...base, kind: 'tagged_back', first_name: null, other_first_name: null, event_title: null }, opts);
+    expect(m.subject).toBe('You and Someone you met tagged each other');
+    expect(m.text).toContain('Hi,');
+    expect(m.text).not.toContain('&met=');
+  });
+
+  it('follows the copy rules and escapes names in HTML', () => {
+    for (const kind of ['tagged_back', 'unread'] as const) {
+      const m = buildConnectionEmail({ ...base, kind, other_first_name: 'Ana <b>' }, opts);
+      expect(m.html).toContain('Ana &lt;b&gt;');
+      expect(m.html).not.toContain('<b>');
+      for (const s of [m.subject, m.text]) {
+        expect(s).not.toMatch(/!/);
+        expect(s).not.toMatch(/—/);
+      }
+    }
+  });
+});

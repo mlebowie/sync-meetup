@@ -41,7 +41,7 @@ const EmailRemindersSwitch = () => {
       <div>
         <Label htmlFor="email-reminders" className="text-sm font-medium text-foreground">Email reminders</Label>
         <p id="email-reminders-hint" className="mt-0.5 text-sm text-muted-foreground">
-          After an event, remind me to tag the people I met.
+          Remind me to tag the people I met after an event, and tell me when someone tags me back or messages me.
         </p>
       </div>
       <Switch id="email-reminders" checked={on} onCheckedChange={change} aria-describedby="email-reminders-hint" className="mt-0.5 shrink-0" />

@@ -43,7 +43,7 @@ const Unsubscribe = () => {
             </h1>
             <p className="mt-3 text-sm text-muted-foreground">
               {stage === 'done'
-                ? "We won't email you after events any more. You can turn reminders back on in your profile."
+                ? "We won't send you reminder or connection emails any more. You can turn them back on in your profile."
                 : 'You can turn reminder emails off in your profile instead.'}
             </p>
             <Link to="/profile" className={primaryCta + ' mt-8 inline-flex items-center justify-center'}>
