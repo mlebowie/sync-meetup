@@ -1,4 +1,6 @@
-// Reminder emails to tag the people you met, while the 72 hours after an event are open.
+// Reminder emails to tag the people you met, while the 72 hours after an event are open, and
+// connection emails: "You and Ana tagged each other" and "Ana sent you a message"
+// (public.due_connection_emails(), supabase/migrations/20261213120000_connection_emails.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Who is due, and when, is decided by public.due_tag_reminders(); see
 // supabase/migrations/20261204120000_tag_reminder_emails.sql.
@@ -11,7 +13,7 @@
 // List-Unsubscribe header. That needs no sign-in; the token is private to the member.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildReminderEmail, type Reminder } from './email.ts';
+import { buildConnectionEmail, buildReminderEmail, type ConnectionNote, type Reminder } from './email.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -59,18 +61,17 @@ Deno.serve(async req => {
   if (error) return json({ error: error.message }, 500);
   const due = (data ?? []) as (Reminder & { user_id: string; email: string })[];
 
-  let sent = 0;
-  const failed: string[] = [];
-  for (const r of due) {
-    const unsubscribePage = `${APP_URL}/unsubscribe?token=${r.unsubscribe_token}`;
-    const oneClick = `${SUPABASE_URL}/functions/v1/send-tag-reminders?unsubscribe=${r.unsubscribe_token}`;
-    const mail = buildReminderEmail(r, { appUrl: APP_URL, unsubscribeUrl: unsubscribePage, now: Date.now() });
+  // One email through Resend, with one-click unsubscribe headers. True when it was accepted.
+  const send = async (to: string, unsubscribeToken: string, build: (unsubscribeUrl: string) => { subject: string; text: string; html: string }) => {
+    const unsubscribePage = `${APP_URL}/unsubscribe?token=${unsubscribeToken}`;
+    const oneClick = `${SUPABASE_URL}/functions/v1/send-tag-reminders?unsubscribe=${unsubscribeToken}`;
+    const mail = build(unsubscribePage);
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: FROM,
-        to: [r.email],
+        to: [to],
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
@@ -81,9 +82,16 @@ Deno.serve(async req => {
       }),
       signal: AbortSignal.timeout(15_000),
     }).catch(() => null);
+    return res?.ok ? null : String(res?.status ?? 'network');
+  };
 
-    if (!res || !res.ok) {
-      failed.push(`${r.event_id}:${r.kind}:${res?.status ?? 'network'}`);
+  let sent = 0;
+  const failed: string[] = [];
+  for (const r of due) {
+    const problem = await send(r.email, r.unsubscribe_token, url =>
+      buildReminderEmail(r, { appUrl: APP_URL, unsubscribeUrl: url, now: Date.now() }));
+    if (problem) {
+      failed.push(`${r.event_id}:${r.kind}:${problem}`);
       continue;
     }
     // Recorded only after a successful send, so a failure is retried next hour.
@@ -94,5 +102,22 @@ Deno.serve(async req => {
     sent += 1;
   }
 
-  return json({ due: due.length, sent, failed });
+  // Connection emails: "You and Ana tagged each other" and "Ana sent you a message".
+  const { data: notes, error: notesError } = await db.rpc('due_connection_emails');
+  if (notesError) return json({ due: due.length, sent, failed, connections: { error: notesError.message } }, 500);
+  const connectionDue = (notes ?? []) as (ConnectionNote & { user_id: string; email: string })[];
+  let connectionSent = 0;
+  for (const n of connectionDue) {
+    const problem = await send(n.email, n.unsubscribe_token, url =>
+      buildConnectionEmail(n, { appUrl: APP_URL, unsubscribeUrl: url }));
+    if (problem) {
+      failed.push(`${n.connection_id}:${n.kind}:${problem}`);
+      continue;
+    }
+    // Recorded only after a successful send, so a failure is retried next hour.
+    await db.from('connection_emails').insert({ user_id: n.user_id, connection_id: n.connection_id, kind: n.kind });
+    connectionSent += 1;
+  }
+
+  return json({ due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed });
 });
