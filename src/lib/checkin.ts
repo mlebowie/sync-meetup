@@ -116,7 +116,7 @@ export async function fetchMyCheckins(confirmedEventIds: string[], now = new Dat
   if (!confirmedEventIds.length) return [];
   const { data, error } = await supabase
     .from('events')
-    .select('id, title, venue_name, starts_at, ends_at, checkin_code')
+    .select('id, title, venue_name, starts_at, ends_at, checkin_code, late_window_until')
     .in('id', confirmedEventIds.slice(0, 200))
     .not('checkin_code', 'is', null);
   if (error || !data) return [];
@@ -130,7 +130,8 @@ export async function fetchMyCheckins(confirmedEventIds: string[], now = new Dat
         venueName: r.venue_name,
         startsAt,
         code: r.checkin_code as string,
-        connectUntil: new Date(end.getTime() + 72 * 3600_000),
+        // 72 hours after the end, or the event's late window if an admin set a later one.
+        connectUntil: new Date(Math.max(end.getTime() + 72 * 3600_000, r.late_window_until ? Date.parse(r.late_window_until) : 0)),
       };
     })
     .filter((c) => c.startsAt.getTime() - 3600_000 <= now.getTime() && now < c.connectUntil)
