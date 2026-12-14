@@ -227,6 +227,7 @@ export type Database = {
           submit_token: string | null
           submit_enabled: boolean
           auto_merge: boolean
+          private_events: boolean
           created_at: string
         }
         Insert: {
@@ -240,6 +241,7 @@ export type Database = {
           submit_token?: string | null
           submit_enabled?: boolean
           auto_merge?: boolean
+          private_events?: boolean
           created_at?: string
         }
         Update: {
@@ -253,6 +255,7 @@ export type Database = {
           submit_token?: string | null
           submit_enabled?: boolean
           auto_merge?: boolean
+          private_events?: boolean
           created_at?: string
         }
         Relationships: []

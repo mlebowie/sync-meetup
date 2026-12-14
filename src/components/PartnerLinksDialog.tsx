@@ -20,6 +20,8 @@ interface Partner {
   name: string;
   submit_token: string | null;
   submit_enabled: boolean;
+  /** Their form offers Public / Members only on each event; undefined until the column exists. */
+  private_events?: boolean;
   /** Standard message to attendees; undefined until the column exists. */
   host_message?: string | null;
 }
@@ -114,6 +116,15 @@ export default function PartnerLinksDialog() {
                   <Switch checked={p.submit_enabled} onCheckedChange={(v) => save(p.id, { submit_enabled: v })} />
                 </label>
               </div>
+              {p.private_events !== undefined && (
+                <label className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  Members-only events (for coworking spaces and clubs)
+                  <Switch
+                    checked={p.private_events}
+                    onCheckedChange={(v) => save(p.id, { private_events: v })}
+                  />
+                </label>
+              )}
               {p.submit_token ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs">

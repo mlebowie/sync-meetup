@@ -454,6 +454,9 @@ export default function PartnerSubmissionsPanel({ onCount }: Props) {
                           Ready
                         </Badge>
                       )}
+                      {r.tags?.includes('unlisted') && (
+                        <Badge variant="outline" className="text-[11px] font-normal">Members only · link</Badge>
+                      )}
                       {dirty && <Badge variant="outline" className="text-[11px] font-normal">Unsaved</Badge>}
                       {soon && <Badge variant="outline" className="text-[11px] font-normal">Starts within 24h</Badge>}
                     </td>
