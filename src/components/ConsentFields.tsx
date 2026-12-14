@@ -38,8 +38,8 @@ const ConsentFields = ({ idPrefix, privacyAccepted, onPrivacyAccepted, emailOptI
         className="mt-0.5 h-5 w-5 shrink-0"
       />
       <Label htmlFor={`${idPrefix}-email-opt-in`} className="text-sm font-normal leading-5 text-muted-foreground">
-        Email me about testing SYNC: new features and the occasional short feedback request. You can unsubscribe
-        at any time.
+        Email me about SYNC: a weekly pick of events in Porto for me, new features and the occasional short
+        feedback request. You can unsubscribe at any time.
       </Label>
     </div>
   </div>

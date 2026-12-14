@@ -171,9 +171,11 @@ const Profile = () => {
           <GroupsSection />
         </div>
 
-        {/* Email reminders after events (on by default; also off from the link in each email). */}
-        <div className="mt-12 max-w-xl">
+        {/* Email settings: reminders after events (on by default) and the weekly picks (opt-in).
+            Both can also be turned off from the link in each email. */}
+        <div className="mt-12 max-w-xl space-y-6">
           <EmailRemindersSwitch />
+          <EmailRemindersSwitch column="email_weekly" />
         </div>
 
         {/* Invite friends: the phone's share sheet with a link to SYNC. */}

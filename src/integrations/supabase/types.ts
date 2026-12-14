@@ -435,6 +435,7 @@ export type Database = {
           photo: string | null
           email_opt_out: boolean | null
           email_reminders: boolean
+          email_weekly: boolean
           founding_member_no: number | null
           reminder_unsubscribe_token: string
           signup_ref: string | null
@@ -457,6 +458,7 @@ export type Database = {
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
+          email_weekly?: boolean
           founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
@@ -479,6 +481,7 @@ export type Database = {
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
+          email_weekly?: boolean
           founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
@@ -575,6 +578,10 @@ export type Database = {
         }[]
       }
       unsubscribe_tag_reminders: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
+      unsubscribe_weekly_email: {
         Args: { p_token: string }
         Returns: boolean
       }
