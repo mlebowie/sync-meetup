@@ -271,6 +271,7 @@ export type Database = {
           capacity: number | null
           category: string | null
           checkin_code: string | null
+          late_window_until: string | null
           classified: boolean
           created_at: string
           description: string | null
@@ -324,6 +325,7 @@ export type Database = {
           capacity?: number | null
           category?: string | null
           checkin_code?: string | null
+          late_window_until?: string | null
           classified?: boolean
           created_at?: string
           description?: string | null
@@ -377,6 +379,7 @@ export type Database = {
           capacity?: number | null
           category?: string | null
           checkin_code?: string | null
+          late_window_until?: string | null
           classified?: boolean
           created_at?: string
           description?: string | null
