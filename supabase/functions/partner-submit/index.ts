@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 /**
  * The partner submission page (/submit/<token>). Partners have no account: the
  * token in their link says who they are. Two actions:
- *   info   → the partner's name, to greet them
+ *   info   → the partner's name, to greet them, and whether they may send members-only events
  *   submit → the events they filled in go to Waiting as SYNC partner events. An event
  *            with the id of one they sent earlier updates it, while it is still waiting.
  * Nothing is ever published from here: Emilie approves every event in /curate.
@@ -73,6 +73,8 @@ interface Draft {
   pet_friendly: boolean;
   /** Shown to everyone who registers, as the host's first message in the group chat. */
   host_message: string | null;
+  /** Members only (DeHouse coworking members): saved unlisted, opened only from its link. */
+  members_only: boolean;
 }
 
 const httpUrl = (v: unknown) => {
@@ -102,6 +104,7 @@ function cleanDraft(raw: Record<string, unknown>): Draft {
     lgbtq_friendly: raw.lgbtq_friendly === true,
     pet_friendly: raw.pet_friendly === true,
     host_message: text(raw.host_message, 1000),
+    members_only: raw.visibility === 'private' || raw.members_only === true,
   };
 }
 
@@ -149,7 +152,11 @@ Deno.serve(async (req) => {
   }
 
   const action = body.action;
-  if (action === 'info') return json({ partner: partner.name, host_message: partner.host_message ?? null });
+  // Only partners SYNC switched on (DeHouse) may send members-only events.
+  const allowsPrivate = partner.private_events === true;
+  if (action === 'info') {
+    return json({ partner: partner.name, host_message: partner.host_message ?? null, private_events: allowsPrivate });
+  }
 
   // The partner's standard message to attendees. A database trigger passes the change on to
   // their upcoming events that have no message of their own.
@@ -178,13 +185,14 @@ Deno.serve(async (req) => {
     const saved: string[] = [];
     const problems: string[] = [];
     /** One entry per incoming event, in order, so the form can mark each one. */
-    const results: { id?: string; problem?: string }[] = [];
+    const results: { id?: string; problem?: string; members_only?: boolean }[] = [];
     const fail = (problem: string) => {
       problems.push(problem);
       results.push({ problem });
     };
     for (const raw of incoming as Record<string, unknown>[]) {
       const d = cleanDraft(raw);
+      if (!allowsPrivate) d.members_only = false;
       // An event sent earlier and edited after "Back": update it rather than add a copy.
       const editId = typeof raw.id === 'string' && UUID.test(raw.id) ? raw.id : null;
       if (!d.title || !d.date || !d.start_time || !d.description || !d.venue_name || !d.price_label || !d.english) {
@@ -204,11 +212,11 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      let existing: { id: string; review_status: string; image_url: string | null } | null = null;
+      let existing: { id: string; review_status: string; image_url: string | null; tags: string[] | null } | null = null;
       if (editId) {
         const { data } = await supabase
           .from('events')
-          .select('id, review_status, image_url')
+          .select('id, review_status, image_url, tags')
           .eq('id', editId)
           .eq('submitted_by', partner.id)
           .maybeSingle();
@@ -228,6 +236,7 @@ Deno.serve(async (req) => {
       const photo = newPhoto ?? (existing && raw.keep_photo === true ? existing.image_url : null);
       const notes = ['Sent by the partner; check before publishing'];
       if (existing) notes.push('Edited by the partner');
+      if (d.members_only) notes.push(`${partner.name} members only (private link)`);
       if (d.english !== 'yes') notes.push(d.english === 'no' ? 'Not in English' : 'Check the language');
       if (!photo) notes.push('No photo');
 
@@ -268,10 +277,16 @@ Deno.serve(async (req) => {
         review_note: notes.join(' · ').slice(0, 200),
       };
 
+      // Members only → 'unlisted': out of the feed and search, opened from its link.
+      const baseTags = existing?.tags ?? ['sync-partner'];
+      const tags = d.members_only
+        ? Array.from(new Set([...baseTags.filter((t) => t !== 'featured'), 'unlisted']))
+        : baseTags.filter((t) => t !== 'unlisted');
+
       const { data: row, error } = existing
         ? await supabase
             .from('events')
-            .update({ ...fields, updated_at: new Date().toISOString() })
+            .update({ ...fields, tags, updated_at: new Date().toISOString() })
             .eq('id', existing.id)
             .eq('review_status', 'pending')
             .select('id')
@@ -282,7 +297,7 @@ Deno.serve(async (req) => {
               ...fields,
               source: 'partner',
               source_event_id: `submit:${partner.id}:${crypto.randomUUID()}`,
-              tags: ['sync-partner'],
+              tags,
               classified: true,
               review_status: 'pending',
               submitted_by: partner.id,
@@ -294,7 +309,7 @@ Deno.serve(async (req) => {
         fail(`${d.title}: could not be saved`);
       } else {
         saved.push(d.title);
-        results.push({ id: row.id });
+        results.push({ id: row.id, ...(d.members_only ? { members_only: true } : {}) });
       }
     }
     return json({ saved, problems, results });
