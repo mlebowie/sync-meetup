@@ -136,3 +136,30 @@ export async function fetchMyCheckins(confirmedEventIds: string[], now = new Dat
     .filter((c) => c.startsAt.getTime() - 3600_000 <= now.getTime() && now < c.connectUntil)
     .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
 }
+
+// ── After the event: ask everyone who checked in to review it and tag each other ──────────────
+
+/** When the host can send it: from the event's end until 71 hours later (tagging closes at 72). */
+export function notifyWindow(ev: Pick<CheckinEvent, 'startsAt' | 'endsAt'>, now = new Date()) {
+  const end = effectiveEnd(ev.startsAt, ev.endsAt);
+  const until = new Date(end.getTime() + 71 * 3600_000);
+  return { from: end, until, open: now >= end && now < until, tooEarly: now < end };
+}
+
+/** The bell and push message each checked-in member gets (same words as notify_checked_in()). */
+export const reviewMessage = (title: string) => ({
+  title: `How was ${title.slice(0, 131)}?`,
+  body: 'Rate the event and tag the people you met, so you can find each other again.',
+});
+
+/** Admin only. Returns how many people were notified now (0 if they already were). */
+export async function notifyCheckedIn(eventId: string): Promise<{ count: number; error: string | null }> {
+  const { data, error } = await supabase.rpc('notify_checked_in', { p_event_id: eventId });
+  return { count: data ?? 0, error: error?.message ?? null };
+}
+
+/** Admin only: when the host sent it for this event, or null. */
+export async function checkedInNotifiedAt(eventId: string): Promise<Date | null> {
+  const { data } = await supabase.rpc('checked_in_notified', { p_event_id: eventId });
+  return data ? new Date(data) : null;
+}

@@ -24,6 +24,7 @@ import {
   useConnectionsDb,
 } from '@/lib/connectionsDb';
 import type { Participant } from '@/types/event';
+import PushPrompt from '@/components/PushPrompt';
 
 const REFRESH_MS = 30_000;
 
@@ -271,6 +272,8 @@ const WhosHere = ({ ev, onDone }: { ev: CheckinEvent; onDone: () => void }) => {
           {ev.venueName ? ` · ${ev.venueName}` : ''} · {count} {count === 1 ? 'person' : 'people'} here
         </p>
       </section>
+
+      <PushPrompt reason="Get a nudge after the event to rate it and tag the people you met." />
 
       <p className="rounded-[20px] bg-white px-5 py-4 text-sm text-muted-foreground shadow-card">
         Tap Connect on anyone you’ve met. Only they can connect back, and when they do, you can message each other.

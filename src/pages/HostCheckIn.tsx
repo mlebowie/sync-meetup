@@ -9,11 +9,15 @@ import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { cn } from '@/lib/utils';
 import {
   CheckinEvent,
+  checkedInNotifiedAt,
   checkinUrl,
   ensureCheckinCode,
   fetchCheckinEvent,
   formatDay,
   formatTime,
+  notifyCheckedIn,
+  notifyWindow,
+  reviewMessage,
   refFromOrganizer,
   windowLabel,
 } from '@/lib/checkin';
@@ -212,6 +216,8 @@ const HostCheckIn = () => {
         )}
         {ev && <p className="text-center text-sm text-muted-foreground">{windowLabel(ev)}</p>}
 
+        {ev && <NotifyCheckedIn ev={ev} />}
+
         <div>
           <Label htmlFor="ref" className="text-sm font-semibold text-[#5F716D]">Referral tag for sign-ups</Label>
           <Input
@@ -241,6 +247,90 @@ const HostCheckIn = () => {
         </div>
       </div>
     </main>
+  );
+};
+
+/**
+ * After the event: one tap sends everyone who checked in a "How was it?" notification (bell and
+ * push) that opens the review and tagging. Once per event.
+ */
+const NotifyCheckedIn = ({ ev }: { ev: CheckinEvent }) => {
+  const { toast } = useToast();
+  const [sentAt, setSentAt] = useState<Date | null | undefined>(undefined);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  const win = notifyWindow(ev);
+  const msg = reviewMessage(ev.title);
+
+  useEffect(() => {
+    let live = true;
+    void checkedInNotifiedAt(ev.eventId).then((d) => live && setSentAt(d));
+    return () => {
+      live = false;
+    };
+  }, [ev.eventId]);
+
+  const send = async () => {
+    setSending(true);
+    const { count, error } = await notifyCheckedIn(ev.eventId);
+    setSending(false);
+    setConfirming(false);
+    if (error) {
+      toast({ title: 'Could not notify attendees', description: error, variant: 'destructive' });
+      return;
+    }
+    setSentAt(new Date());
+    toast({
+      title: count === 1 ? 'Sent to 1 person' : `Sent to ${count} people`,
+      description: 'They’ll see it in SYNC, and on their phone if they turned notifications on.',
+    });
+  };
+
+  return (
+    <section aria-labelledby="after-event" className="flex flex-col gap-3 rounded-[20px] bg-white px-5 py-4 shadow-card">
+      <h2 id="after-event" className="text-[19px] font-semibold leading-6 text-[#5F716D]">After the event</h2>
+      <p className="text-sm text-muted-foreground">
+        Ask everyone who checked in ({ev.checkedInCount}) to rate the event and tag the people they met.
+      </p>
+      {sentAt ? (
+        <p className="text-sm font-semibold text-[#586A66]">
+          Sent {formatDay(sentAt)} at {formatTime(sentAt)}. People who check in later aren’t included.
+        </p>
+      ) : win.tooEarly ? (
+        <p className="text-sm text-[#586A66]">Available from {formatTime(win.from)}, when the event ends.</p>
+      ) : !win.open ? (
+        <p className="text-sm text-[#586A66]">Tagging for this event has closed.</p>
+      ) : confirming ? (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-2xl bg-event-card px-4 py-3">
+            <p className="text-sm font-semibold text-foreground">{msg.title}</p>
+            <p className="text-sm text-muted-foreground">{msg.body}</p>
+          </div>
+          <div className="flex items-center justify-end gap-4">
+            <button type="button" onClick={() => setConfirming(false)} className="min-h-11 px-2 text-sm font-semibold text-[#586A66]">
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={send}
+              disabled={sending}
+              className="min-h-11 rounded-full border border-[#974B35] bg-[#FCEBCA] px-5 text-sm font-bold text-[#974B35] disabled:opacity-40"
+            >
+              Send to {ev.checkedInCount} {ev.checkedInCount === 1 ? 'person' : 'people'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          disabled={sentAt === undefined || ev.checkedInCount === 0}
+          className="mx-auto flex h-12 w-full items-center justify-center rounded-full border border-[#974B35] bg-[#FCEBCA] px-6 text-base font-bold text-[#974B35] disabled:opacity-40"
+        >
+          Notify everyone who checked in
+        </button>
+      )}
+    </section>
   );
 };
 

@@ -12,6 +12,7 @@ import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
+import { markEventNotificationsRead } from '@/lib/notificationsDb';
 import { confirmAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
@@ -58,6 +59,11 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const [tagged, setTagged] = useState<Participant[]>([]);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoCaption, setPhotoCaption] = useState('');
+
+  // Opening the review for an event answers its notifications (bell, and the push that led here).
+  useEffect(() => {
+    if (open && event && isDbId(event.id)) void markEventNotificationsRead(event.id);
+  }, [open, event]);
   // Signed-in members at a live event: attendance is confirmed and tags are saved in the database.
   const db = useConnectionsDb();
   const realMode = !!db.userId && isDbId(event?.id) && !testOn;

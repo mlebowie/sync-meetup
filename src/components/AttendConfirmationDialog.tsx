@@ -8,6 +8,8 @@ import InviteFriendsPicker from './InviteFriendsPicker';
 import { useInviteCandidates } from '@/hooks/useInviteCandidates';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { startTime24 } from '@/lib/startTime';
+import PushPrompt from '@/components/PushPrompt';
+import { isDbId } from '@/lib/connectionsDb';
 
 interface Props {
   event: Event | null;
@@ -121,6 +123,10 @@ const AttendConfirmationDialog = ({ event, open, onOpenChange, onEngage }: Props
             </div>
           )}
         </div>
+
+        {isDbId(event.id) && (
+          <PushPrompt reason="Get a nudge after the event to tag the people you met." />
+        )}
 
         <p className="text-center text-xs text-muted-foreground">
           The group chat opens in a few seconds and disappears <span className="font-semibold text-foreground">48 hours</span> after the event.

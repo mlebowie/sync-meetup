@@ -44,6 +44,20 @@ export type Database = {
         Update: { body?: string; created_at?: string; id?: string; room_id?: string; sender_id?: string }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          body: string; created_at: string; dedupe_key: string | null; event_id: string | null; id: string
+          kind: string; push_attempts: number; pushed_at: string | null; read_at: string | null; title: string
+          url: string; user_id: string
+        }
+        Insert: {
+          body?: string; created_at?: string; dedupe_key?: string | null; event_id?: string | null; id?: string
+          kind: string; push_attempts?: number; pushed_at?: string | null; read_at?: string | null; title: string
+          url?: string; user_id: string
+        }
+        Update: { read_at?: string | null }
+        Relationships: []
+      }
       signals: {
         Row: { created_at: string; event_id: string; id: string; tagged_id: string; tagger_id: string }
         Insert: { created_at?: string; event_id: string; id?: string; tagged_id: string; tagger_id: string }
@@ -576,6 +590,22 @@ export type Database = {
           room_id: string
           unread: boolean
         }[]
+      }
+      save_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_user_agent?: string }
+        Returns: undefined
+      }
+      delete_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
+      notify_checked_in: {
+        Args: { p_event_id: string }
+        Returns: number
+      }
+      checked_in_notified: {
+        Args: { p_event_id: string }
+        Returns: string | null
       }
       unsubscribe_tag_reminders: {
         Args: { p_token: string }
