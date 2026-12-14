@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useTicketPending, setTicketPending } from '@/lib/ticketing';
+import { useTicketPending, useTicketPendingIds, setTicketPending } from '@/lib/ticketing';
 
 describe('useTicketPending', () => {
   beforeEach(() => localStorage.clear());
@@ -21,5 +21,19 @@ describe('useTicketPending', () => {
     expect(result.current).toBe(false);
     act(() => { window.dispatchEvent(new Event('focus')); });
     expect(result.current).toBe(true);
+  });
+});
+
+describe('useTicketPendingIds', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('lists pending events most recent first, and survives a reload', () => {
+    setTicketPending('evt-a', true);
+    setTicketPending('evt-b', true);
+    // A fresh hook reads what's stored, as after the browser reloads SYNC.
+    const { result } = renderHook(() => useTicketPendingIds());
+    expect(result.current).toEqual(['evt-b', 'evt-a']);
+    act(() => setTicketPending('evt-b', false));
+    expect(result.current).toEqual(['evt-a']);
   });
 });
