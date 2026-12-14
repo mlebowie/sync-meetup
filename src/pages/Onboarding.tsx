@@ -21,7 +21,7 @@ import {
 } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { TypeaheadSelect } from '@/components/TypeaheadSelect';
-import { CITIES, CITY_NEIGHBORHOODS, NATIONALITIES } from '@/lib/onboardingData';
+import { CITIES, CITY_NEIGHBORHOODS, NATIONALITIES, cityOfNeighbourhood, neighbourhoodOptions } from '@/lib/onboardingData';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { resetFilterTour } from '@/lib/filterTour';
@@ -473,7 +473,7 @@ const Onboarding = () => {
                 <div><Label htmlFor="dob">Date of birth *</Label><Input className={pillField} id="dob" type="date" value={dob} onChange={event => setDob(event.target.value)} max={maxDob} required /><p className="mt-1 text-xs text-muted-foreground">You must be 18 or older.</p></div>
                 <div><Label htmlFor="nationality">Nationality *</Label><TypeaheadSelect pill id="nationality" value={nationality} onChange={setNationality} placeholder="Type a nationality" options={NATIONALITIES.map(item => ({ value: item.name, label: item.name, leading: item.flag, sub: item.country, searchText: `${item.country} ${item.code}` }))} emptyText="No matching nationality" /></div>
                 <div><Label htmlFor="location">Location *</Label><TypeaheadSelect pill id="location" value={location} onChange={value => { setLocation(value); setNeighborhood(''); }} showChevron placeholder="Select a city" options={CITIES.map(city => ({ value: city, label: city }))} emptyText="No matching cities" /></div>
-                <div><Label htmlFor="neighborhood">Neighbourhood *</Label>{CITY_NEIGHBORHOODS[location] ? <TypeaheadSelect pill id="neighborhood" value={neighborhood} onChange={setNeighborhood} placeholder="Select a neighbourhood" options={CITY_NEIGHBORHOODS[location].map(item => ({ value: item, label: item }))} emptyText="No matching neighbourhoods" /> : <Input className={pillField} id="neighborhood" value={neighborhood} onChange={event => setNeighborhood(event.target.value)} disabled={!location} required />}</div>
+                <div><Label htmlFor="neighborhood">Neighbourhood *</Label>{CITY_NEIGHBORHOODS[location] ? <TypeaheadSelect pill id="neighborhood" value={neighborhood} onChange={value => { setNeighborhood(value); const city = cityOfNeighbourhood(value); if (city && city !== location) setLocation(city); }} placeholder="Select a neighbourhood" {...neighbourhoodOptions(location)} emptyText="No matching neighbourhoods" /> : <Input className={pillField} id="neighborhood" value={neighborhood} onChange={event => setNeighborhood(event.target.value)} disabled={!location} required />}</div>
               </div>
 
               {/* Required privacy consent and the optional email opt-in, both unticked by default. */}

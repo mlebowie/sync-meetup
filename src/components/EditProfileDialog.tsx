@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { ONBOARDING_INTERESTS, UserProfile, saveUserProfile, calculateAge } from '@/lib/userProfile';
 import { toast } from '@/hooks/use-toast';
 import { TypeaheadSelect } from '@/components/TypeaheadSelect';
-import { NATIONALITIES } from '@/lib/onboardingData';
+import { CITIES, NATIONALITIES, cityOfNeighbourhood, neighbourhoodOptions } from '@/lib/onboardingData';
 import { cleanInstagram, cleanLinkedIn, cleanWhatsApp } from '@/lib/socialLinks';
 
 // Latest birthdate a user may select — anything after this means they are under 18.
@@ -133,11 +133,38 @@ if (!dateOfBirth) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="edit-location">City</Label>
-              <Input id="edit-location" value={location} onChange={e => setLocation(e.target.value)} maxLength={80} />
+              <TypeaheadSelect
+                id="edit-location"
+                value={location}
+                onChange={value => {
+                  setLocation(value.slice(0, 80));
+                  // A neighbourhood listed under another city no longer fits.
+                  const home = cityOfNeighbourhood(neighborhood);
+                  if (home && home.toLowerCase() !== value.trim().toLowerCase()) setNeighborhood('');
+                }}
+                allowFreeText
+                showChevron
+                placeholder="Type or pick a city"
+                options={CITIES.map(city => ({ value: city, label: city }))}
+                emptyText="No matching cities"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-neighborhood">Neighbourhood</Label>
-              <Input id="edit-neighborhood" value={neighborhood} onChange={e => setNeighborhood(e.target.value)} maxLength={80} />
+              <TypeaheadSelect
+                id="edit-neighborhood"
+                value={neighborhood}
+                onChange={value => {
+                  setNeighborhood(value.slice(0, 80));
+                  const city = cityOfNeighbourhood(value);
+                  if (city && city !== location) setLocation(city);
+                }}
+                allowFreeText
+                showChevron
+                placeholder="Type or pick a neighbourhood"
+                {...neighbourhoodOptions(location)}
+                emptyText="No matches, your typed neighbourhood will be saved"
+              />
             </div>
           </div>
 
