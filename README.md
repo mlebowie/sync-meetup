@@ -24,3 +24,14 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Push notifications
+
+Phones get SYNC notifications through web push (see `supabase/migrations/20261214170000_notifications_and_push.sql`).
+It stays off until the keys are set:
+
+1. Create a key pair once: `npx web-push generate-vapid-keys`
+2. Supabase › Edge Functions › Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and optionally `VAPID_SUBJECT` (`mailto:you@…`)
+3. Vercel › Settings › Environment Variables: `VITE_VAPID_PUBLIC_KEY` (the public key), then redeploy
+
+On iPhone and iPad, notifications only work once SYNC is added to the Home Screen and opened from there.

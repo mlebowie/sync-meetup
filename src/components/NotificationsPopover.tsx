@@ -18,8 +18,9 @@ import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
 import { formatDistanceToNow } from 'date-fns';
 import { getTestRecaps, subscribeTestRecaps } from '@/lib/testMode';
+import { bellItemsFromInbox, markNotificationsRead, useNotificationsDb } from '@/lib/notificationsDb';
 
-type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan';
+type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan' | 'message';
 interface Notif {
   id: string;
   type: NotifType;
@@ -29,6 +30,9 @@ interface Notif {
   read: boolean;
   eventId?: string;
   participantId?: string;
+  /** A row in public.notifications (marked read in the database when opened). */
+  dbId?: string;
+  url?: string;
 }
 
 const iconFor = (t: NotifType) => {
@@ -39,6 +43,7 @@ const iconFor = (t: NotifType) => {
     case 'rate': return <Star className={cls} />;
     case 'waitlist': return <Ticket className={cls} />;
     case 'plan': return <MessageCircle className={cls} />;
+    case 'message': return <Bell className={cls} />;
   }
 };
 
@@ -48,6 +53,7 @@ const tint: Record<NotifType, string> = {
   rate: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   waitlist: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
   plan: 'bg-[#C1694F]/10 text-[#974B35]',
+  message: 'bg-[#C1694F]/10 text-[#974B35]',
 };
 
 interface Props {
@@ -77,6 +83,7 @@ const NotificationsPopover = ({
   const { tags, connectionIds } = useActivityHistory();
   const { dms, currentUser } = useSocial();
   const db = useConnectionsDb();
+  const inbox = useNotificationsDb();
   const planReminders = useMemo<Notif[]>(() => {
     const out: Notif[] = [];
     connectionIds.forEach(id => {
@@ -133,8 +140,14 @@ const NotificationsPopover = ({
       .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now && !(db.userId && isDbId(e.id)))
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
+    // Sent notifications (tag reminders, the host's "How was it?", messages), live from the database.
+    // They take the place of the derived tag reminder below for the same event.
+    const rows: Notif[] = bellItemsFromInbox(inbox.items, db.signals.map(x => x.eventId));
+    const eventsWithRows = new Set(inbox.items.map(n => n.eventId).filter((id): id is string => !!id));
+
     // Signed-in members: each live event you registered for, while its 72 hours of tagging are open.
     const dbReflect: Notif[] = db.toTag.flatMap(t => {
+      if (eventsWithRows.has(t.eventId)) return [];
       // Already tagged someone from this event: nothing left to ask.
       if (db.signals.some(x => x.eventId === t.eventId) || dismissedTagReminders().includes(t.eventId)) return [];
       const ev = db.events.get(t.eventId) ?? mockEvents.find(e => e.id === t.eventId);
@@ -151,7 +164,7 @@ const NotificationsPopover = ({
     });
 
     // Test-mode recaps always show.
-    const tests = [...testRecaps, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
+    const tests = [...testRecaps, ...planReminders, ...dbReflect, ...rows].filter(n => !dismissed.has(n.id));
 
     // No notifications until the member has registered for and attended an event.
     if (!attendedPast) return tests.sort((a, b) => b.when.getTime() - a.when.getTime());
@@ -182,11 +195,24 @@ const NotificationsPopover = ({
     return [...tests, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
     // mockEvents is a dependency so notifications point at live events once they load.
-  }, [attending, dismissed, mockEvents, testRecaps, planReminders, db.toTag, db.events, db.userId, db.signals]);
+  }, [attending, dismissed, mockEvents, testRecaps, planReminders, db.toTag, db.events, db.userId, db.signals, inbox.items]);
 
   const unread = notifications.length;
 
   const handleClick = (n: Notif) => {
+    if (n.dbId) {
+      void markNotificationsRead([n.dbId]);
+      onOpenChange(false);
+      const ev = n.eventId ? db.events.get(n.eventId) ?? mockEvents.find(e => e.id === n.eventId) : undefined;
+      if (n.type === 'reflect' && ev) {
+        setReflectEvent(ev);
+        return;
+      }
+      // A link the home page reads on load (/?tag=<event id>) needs a fresh load; other paths don't.
+      if (n.url?.includes('?')) window.location.assign(n.url);
+      else navigate(n.url ?? '/');
+      return;
+    }
     if (n.type === 'plan' && n.participantId) {
       // Open the chat with them (the home page opens messages from ?messages=1&with=<id>).
       setDismissed(prev => new Set(prev).add(n.id));
@@ -245,11 +271,14 @@ const NotificationsPopover = ({
             {notifications.length > 0 && (
               <button
                 className="text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => setDismissed(prev => {
-                  const n = new Set(prev);
-                  notifications.forEach(x => n.add(x.id));
-                  return n;
-                })}
+                onClick={() => {
+                  void markNotificationsRead(notifications.flatMap(x => (x.dbId ? [x.dbId] : [])));
+                  setDismissed(prev => {
+                    const n = new Set(prev);
+                    notifications.forEach(x => n.add(x.id));
+                    return n;
+                  });
+                }}
               >
                 Mark all read
               </button>

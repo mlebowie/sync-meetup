@@ -67,3 +67,13 @@ Today only events live in Supabase. Profiles, attending, wishlist, ratings, even
 - [ ] Connections / follows in Supabase
 - [ ] Wishlist, ratings and event photos in Supabase
 - [ ] Replace the built-in sample people and group chats with real data
+
+## Notifications: bell and phone push (Dec 2026)
+- [x] `notifications` table: one row per message per member, read live by the bell (Supabase Realtime)
+- [x] Web push: manifest + icons, `public/sw.js` (push only, no caching), `push_subscriptions`, `send-push` edge function
+- [x] Tag reminders land in the bell and on phones (`queue_tag_notifications`, run by the hourly reminder job)
+- [x] Host check-in page: "Notify everyone who checked in" after the event (review and tag)
+- [x] "Turn on notifications" after check-in and Attend; Add to Home Screen hint on iPhone
+- [ ] Set VAPID keys (Supabase secrets + `VITE_VAPID_PUBLIC_KEY` in Vercel) — nothing is pushed until then
+- [ ] Notification settings on the profile page (turn off on this device)
+- [ ] More kinds: "You and Ana tagged each other", unread messages, event changes

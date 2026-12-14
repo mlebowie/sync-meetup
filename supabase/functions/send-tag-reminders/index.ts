@@ -62,7 +62,11 @@ Deno.serve(async req => {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!(await isServiceKey(token))) return json({ error: 'Not allowed' }, 401);
 
-  if (!RESEND_API_KEY) return json({ sent: 0, skipped: 'RESEND_API_KEY is not set' });
+  // In-app (and push) tag reminders first: they don't depend on email being set up.
+  const { data: queued, error: queueError } = await db.rpc('queue_tag_notifications');
+  const notifications = queueError ? { error: queueError.message } : { queued: queued ?? 0 };
+
+  if (!RESEND_API_KEY) return json({ sent: 0, notifications, skipped: 'RESEND_API_KEY is not set' });
 
   const contacts = await syncContacts(db);
 
@@ -128,7 +132,7 @@ Deno.serve(async req => {
     connectionSent += 1;
   }
 
-  return json({ contacts, due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed });
+  return json({ contacts, due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, notifications, failed });
 });
 
 // Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in
