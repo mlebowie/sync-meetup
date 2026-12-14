@@ -18,6 +18,7 @@ interface TypeaheadSelectProps {
   value: string;
   onChange: (value: string) => void;
   options: TypeaheadOption[];
+  searchOnlyOptions?: TypeaheadOption[]; // listed only once the member types a matching query
   placeholder?: string;
   emptyText?: string;
   disabled?: boolean;
@@ -31,6 +32,7 @@ export const TypeaheadSelect = ({
   value,
   onChange,
   options,
+  searchOnlyOptions = [],
   placeholder,
   emptyText = 'No matches',
   disabled,
@@ -43,8 +45,8 @@ allowFreeText = false,
 
   // Selected option's display (for leading flag etc)
   const selected = useMemo(
-    () => options.find(o => o.value.toLowerCase() === value.toLowerCase()),
-    [options, value]
+    () => [...options, ...searchOnlyOptions].find(o => o.value.toLowerCase() === value.toLowerCase()),
+    [options, searchOnlyOptions, value]
   );
 
   const display = open ? query : (selected?.label ?? value);
@@ -52,8 +54,8 @@ allowFreeText = false,
   const filtered = useMemo(() => {
     const q = open ? query : '';
     if (!q.trim()) return options;
-    return options.filter(o => matchesTypeahead(o, q));
-  }, [options, query, open]);
+    return [...options, ...searchOnlyOptions].filter(o => matchesTypeahead(o, q));
+  }, [options, searchOnlyOptions, query, open]);
 
   const handleSelect = (opt: TypeaheadOption) => {
     onChange(opt.value);
