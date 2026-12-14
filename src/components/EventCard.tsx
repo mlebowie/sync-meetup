@@ -33,7 +33,7 @@ import { ticketUrl, setTicketPending, useTicketPending } from '@/lib/ticketing';
 import TicketSheet from './TicketSheet';
 import SignupSheet from './SignupSheet';
 import { takePendingIntent, IntentAction } from '@/lib/pendingIntent';
-import { registerAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { recordTicketClickDb, registerAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { startTime24 } from '@/lib/startTime';
 
 /** The pill above the title on recurring events. */
@@ -499,7 +499,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         price={price}
         open={ticketOpen}
         onOpenChange={setTicketOpen}
-        onContinue={() => { markTicketPending(true); setDetailsOpen(false); }}
+        onContinue={() => { markTicketPending(true); void recordTicketClickDb(event.id); setDetailsOpen(false); }}
       />
       <CancelRegistrationDialog
         event={event}

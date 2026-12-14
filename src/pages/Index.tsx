@@ -39,7 +39,7 @@ import { useSearch } from '@/context/SearchContext';
 import { useAttending } from '@/context/AttendingContext';
 import EventCard from '@/components/EventCard';
 import { getPendingIntent } from '@/lib/pendingIntent';
-import { useTicketPendingIds } from '@/lib/ticketing';
+import { setTicketPending, useTicketPendingIds } from '@/lib/ticketing';
 import { startOfDay } from 'date-fns';
 
 const Index = () => {
@@ -62,6 +62,17 @@ const Index = () => {
   // events to the top, where their card asks "Got your ticket?". An event stays
   // for this visit once shown, so the confirmation after "I'm going" isn't cut
   // off; "Not yet" takes it away.
+  // From the reminder email (/?ticket=<id>): bring that event's "Got your ticket?" card to the top,
+  // on whichever device the email is opened.
+  const [ticketParams, setTicketParams] = useSearchParams();
+  const ticketLink = ticketParams.get('ticket');
+  useEffect(() => {
+    if (!ticketLink) return;
+    if (!isAttendingFn(ticketLink)) setTicketPending(ticketLink, true);
+    const next = new URLSearchParams(ticketParams);
+    next.delete('ticket');
+    setTicketParams(next, { replace: true });
+  }, [ticketLink, ticketParams, setTicketParams, isAttendingFn]);
   const ticketPendingIds = useTicketPendingIds();
   const [ticketShownIds, setTicketShownIds] = useState<string[]>([]);
   useEffect(() => {

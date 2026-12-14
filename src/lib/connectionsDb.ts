@@ -234,6 +234,18 @@ export async function registerAttendanceDb(eventId: string): Promise<void> {
   if (error && error.code !== '23505') await refreshConnectionsDb();
 }
 
+/**
+ * Went to a paid event's ticket site from SYNC. Lets the server send one reminder email to mark
+ * themselves as going, if they don't (public.due_ticket_reminders()). A repeat click moves the time on.
+ */
+export async function recordTicketClickDb(eventId: string): Promise<void> {
+  const userId = state.userId;
+  if (!userId || !isDbId(eventId) || state.attendance.has(eventId)) return;
+  await supabase
+    .from('ticket_clicks')
+    .upsert({ user_id: userId, event_id: eventId, clicked_at: new Date().toISOString() }, { onConflict: 'user_id,event_id' });
+}
+
 export async function unregisterAttendanceDb(eventId: string): Promise<void> {
   const userId = state.userId;
   if (!userId || !isDbId(eventId)) return;

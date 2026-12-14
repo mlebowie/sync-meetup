@@ -1,6 +1,8 @@
 // Reminder emails to tag the people you met, while the 72 hours after an event are open, and
 // connection emails: "You and Ana tagged each other" and "Ana sent you a message"
-// (public.due_connection_emails(), supabase/migrations/20261213120000_connection_emails.sql).
+// (public.due_connection_emails(), supabase/migrations/20261213120000_connection_emails.sql),
+// and "Going to X? See who else is" after a trip to a paid event's ticket site with no "I'm going"
+// (public.due_ticket_reminders(), supabase/migrations/20261214160000_ticket_attend_reminders.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Who is due, and when, is decided by public.due_tag_reminders(); see
 // supabase/migrations/20261204120000_tag_reminder_emails.sql.
@@ -13,7 +15,10 @@
 // List-Unsubscribe header. That needs no sign-in; the token is private to the member.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildConnectionEmail, buildReminderEmail, type ConnectionNote, type Reminder } from './email.ts';
+import {
+  buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail,
+  type ConnectionNote, type Reminder, type TicketReminder,
+} from './email.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -119,5 +124,32 @@ Deno.serve(async req => {
     connectionSent += 1;
   }
 
-  return json({ due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed });
+  // "Going to X? See who else is": went to a ticket site from SYNC, never marked as going.
+  const { data: tickets, error: ticketsError } = await db.rpc('due_ticket_reminders');
+  if (ticketsError) {
+    return json({ due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed, tickets: { error: ticketsError.message } }, 500);
+  }
+  const ticketDue = (tickets ?? []) as (TicketReminder & { user_id: string; email: string })[];
+  let ticketSent = 0;
+  for (const t of ticketDue) {
+    const problem = await send(t.email, t.unsubscribe_token, url =>
+      buildTicketReminderEmail(t, { appUrl: APP_URL, unsubscribeUrl: url }));
+    if (problem) {
+      failed.push(`${t.event_id}:ticket:${problem}`);
+      continue;
+    }
+    // Recorded only after a successful send, so a failure is retried next hour.
+    await db.from('ticket_reminder_emails').upsert(
+      { user_id: t.user_id, event_id: t.event_id },
+      { onConflict: 'user_id,event_id', ignoreDuplicates: true },
+    );
+    ticketSent += 1;
+  }
+
+  return json({
+    due: due.length, sent,
+    connections: { due: connectionDue.length, sent: connectionSent },
+    tickets: { due: ticketDue.length, sent: ticketSent },
+    failed,
+  });
 });
