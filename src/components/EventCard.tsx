@@ -29,7 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getUserProfile } from '@/lib/userProfile';
 import { shareEvent } from '@/lib/shareEvent';
 import { priceInfo, isPaid } from '@/lib/price';
-import { ticketUrl, isTicketPending, setTicketPending } from '@/lib/ticketing';
+import { ticketUrl, setTicketPending, useTicketPending } from '@/lib/ticketing';
 import TicketSheet from './TicketSheet';
 import SignupSheet from './SignupSheet';
 import { takePendingIntent, IntentAction } from '@/lib/pendingIntent';
@@ -89,14 +89,12 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const [inviteOpen, setInviteOpen] = useState(false);
   const [ticketOpen, setTicketOpen] = useState(false);
   const [signupAction, setSignupAction] = useState<IntentAction | null>(null);
-  const [ticketPending, setPendingState] = useState(() => isTicketPending(event.id));
+  // Shared across every card for this event, and re-read when the person comes back to SYNC.
+  const ticketPending = useTicketPending(event.id);
   const price = priceInfo(event.priceLabel);
   // Paid events with a ticket link go through "Get tickets" instead of registering in one tap.
   const paid = isPaid(price) && !!ticketUrl(event);
-  const markTicketPending = (pending: boolean) => {
-    setTicketPending(event.id, pending);
-    setPendingState(pending);
-  };
+  const markTicketPending = (pending: boolean) => setTicketPending(event.id, pending);
   const { getInvited } = useInvites();
   const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
