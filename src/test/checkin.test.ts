@@ -37,7 +37,10 @@ describe('check-in codes and links', () => {
   it('says when check-in opens, is open or has closed, in Porto time', () => {
     const ev = { opensAt: new Date('2026-12-12T09:00:00Z'), closesAt: new Date('2026-12-12T14:00:00Z') };
     expect(windowLabel(ev, new Date('2026-12-12T08:00:00Z'))).toBe('Check-in opens Saturday 12 December at 09:00');
-    expect(windowLabel(ev, new Date('2026-12-12T11:00:00Z'))).toBe('Check-in open until 14:00');
+    expect(windowLabel(ev, new Date('2026-12-12T11:00:00Z'))).toBe('Check-in open until Saturday 12 Dec, 14:00');
+    // A late window that runs into the next days names the day.
+    const late = { ...ev, closesAt: new Date('2026-12-15T21:30:00Z') };
+    expect(windowLabel(late, new Date('2026-12-14T20:00:00Z'))).toBe('Check-in open until Tuesday 15 Dec, 21:30');
     expect(windowLabel(ev, new Date('2026-12-12T15:00:00Z'))).toBe('Check-in for this event has closed');
   });
 });
