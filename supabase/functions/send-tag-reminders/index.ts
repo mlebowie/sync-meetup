@@ -1,6 +1,8 @@
 // Reminder emails to tag the people you met, while the 72 hours after an event are open, and
 // connection emails: "You and Ana tagged each other" and "Ana sent you a message"
-// (public.due_connection_emails(), supabase/migrations/20261213120000_connection_emails.sql).
+// "Still time to say hello to Ana" when neither has written after two days, and
+// "Ana is waiting for your reply" after 5 days without an answer
+// (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Who is due, and when, is decided by public.due_tag_reminders(); see
 // supabase/migrations/20261204120000_tag_reminder_emails.sql.
