@@ -34,6 +34,7 @@ import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { getUserProfile, saveUserProfile } from '@/lib/userProfile';
 import { DEFAULT_FEED_FILTERS, FeedFilters } from '@/lib/feedFilters';
 import { getReflectionCandidate } from '@/lib/reflection';
+import { loadTagLinkNotice } from '@/lib/tagLinkNotice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSearch } from '@/context/SearchContext';
 import { useAttending } from '@/context/AttendingContext';
@@ -223,8 +224,14 @@ const Index = () => {
       next.delete('tag');
       setSearchParams(next, { replace: true });
     }
-    if (linkEvent) setReflectionOpen(true);
-    else setLinkTagId(null); // window closed or not their event: just the home page
+    if (linkEvent) {
+      setReflectionOpen(true);
+    } else {
+      // Window not open yet, closed, or not on this event's list: say which, then the home page.
+      const eventId = linkTagId;
+      setLinkTagId(null);
+      void loadTagLinkNotice(eventId).then(notice => toast({ ...notice, duration: 10000 }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkTagId, db.userId, db.ready, linkEvent]);
 
