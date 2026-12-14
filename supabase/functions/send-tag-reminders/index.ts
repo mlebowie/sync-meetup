@@ -8,6 +8,10 @@
 // Sends nothing until RESEND_API_KEY is set in this function's secrets. Optional secrets:
 //   REMINDER_FROM  sender, default "SYNC <reminders@sync-meetup.app>" (the domain must be verified in Resend)
 //   APP_URL        default https://sync-meetup.app
+//   RESEND_SEGMENT_ID  segment new members join, default "Beta Testers Dec 2026"
+//
+// Each run also adds newly onboarded members to Resend's contacts
+// (public.due_resend_contacts(), supabase/migrations/20261214160000_resend_contact_sync.sql).
 //
 // Also answers one-click unsubscribe (RFC 8058): POST ?unsubscribe=<token> from the email's
 // List-Unsubscribe header. That needs no sign-in; the token is private to the member.
@@ -20,6 +24,7 @@ const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
 const FROM = Deno.env.get('REMINDER_FROM') ?? 'SYNC <reminders@sync-meetup.app>';
 const APP_URL = (Deno.env.get('APP_URL') ?? 'https://sync-meetup.app').replace(/\/$/, '');
+const SEGMENT_ID = Deno.env.get('RESEND_SEGMENT_ID') ?? 'd74b7775-6de0-4efc-8880-4c8aeb1ab749';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -56,6 +61,8 @@ Deno.serve(async req => {
   if (!(await isServiceKey(token))) return json({ error: 'Not allowed' }, 401);
 
   if (!RESEND_API_KEY) return json({ sent: 0, skipped: 'RESEND_API_KEY is not set' });
+
+  const contacts = await syncContacts(db);
 
   const { data, error } = await db.rpc('due_tag_reminders');
   if (error) return json({ error: error.message }, 500);
@@ -104,7 +111,7 @@ Deno.serve(async req => {
 
   // Connection emails: "You and Ana tagged each other" and "Ana sent you a message".
   const { data: notes, error: notesError } = await db.rpc('due_connection_emails');
-  if (notesError) return json({ due: due.length, sent, failed, connections: { error: notesError.message } }, 500);
+  if (notesError) return json({ contacts, due: due.length, sent, failed, connections: { error: notesError.message } }, 500);
   const connectionDue = (notes ?? []) as (ConnectionNote & { user_id: string; email: string })[];
   let connectionSent = 0;
   for (const n of connectionDue) {
@@ -119,5 +126,47 @@ Deno.serve(async req => {
     connectionSent += 1;
   }
 
-  return json({ due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed });
+  return json({ contacts, due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed });
 });
+
+// Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in
+// Resend (from a survey, say) is only added to the segment. Stamped after success, so a
+// failure is retried next hour.
+async function syncContacts(db: ReturnType<typeof createClient>) {
+  const { data, error } = await db.rpc('due_resend_contacts');
+  if (error) return { error: error.message };
+  const due = (data ?? []) as { user_id: string; email: string; first_name: string | null; last_name: string | null }[];
+  const headers = { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' };
+  let added = 0;
+  const failed: string[] = [];
+  for (const c of due) {
+    const created = await fetch('https://api.resend.com/contacts', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        email: c.email,
+        first_name: c.first_name ?? undefined,
+        last_name: c.last_name ?? undefined,
+        segments: [{ id: SEGMENT_ID }],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    let ok = !!created?.ok;
+    if (!ok) {
+      // Most likely the contact already exists: put it in the segment instead.
+      const joined = await fetch(
+        `https://api.resend.com/contacts/${encodeURIComponent(c.email)}/segments/${SEGMENT_ID}`,
+        { method: 'POST', headers, signal: AbortSignal.timeout(15_000) },
+      ).catch(() => null);
+      ok = !!joined?.ok;
+      if (!ok) failed.push(`${c.user_id}:${created?.status ?? 'network'}/${joined?.status ?? 'network'}`);
+    }
+    if (ok) {
+      await db.from('profiles').update({ resend_synced_at: new Date().toISOString() }).eq('id', c.user_id);
+      added += 1;
+    }
+    // Resend allows a few requests a second.
+    await new Promise(r => setTimeout(r, 300));
+  }
+  return { due: due.length, added, failed };
+}
