@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Web push on this device (public/sw.js + migration 20261214170000_notifications_and_push).
+ * Web push on this device (public/sw.js + migration 20261214180000_notifications_and_push).
  *
  * iPhone and iPad only allow push for SYNC once it's added to the Home Screen and opened from
  * there; Android and desktop browsers can ask from a normal tab. The browser asks only after a tap,

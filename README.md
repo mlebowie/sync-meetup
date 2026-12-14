@@ -27,7 +27,7 @@ npm run dev
 
 ## Push notifications
 
-Phones get SYNC notifications through web push (see `supabase/migrations/20261214170000_notifications_and_push.sql`).
+Phones get SYNC notifications through web push (see `supabase/migrations/20261214180000_notifications_and_push.sql`).
 It stays off until the keys are set:
 
 1. Create a key pair once: `npx web-push generate-vapid-keys`

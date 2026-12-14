@@ -3,7 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * The signed-in member's notifications (migration 20261214170000_notifications_and_push), live.
+ * The signed-in member's notifications (migration 20261214180000_notifications_and_push), live.
  * The bell shows the unread ones. The same rows are pushed to phones by the send-push function.
  */
 

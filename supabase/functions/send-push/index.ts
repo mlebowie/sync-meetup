@@ -1,4 +1,4 @@
-// Web push for SYNC notifications (migration 20261214170000_notifications_and_push.sql).
+// Web push for SYNC notifications (migration 20261214180000_notifications_and_push.sql).
 //
 // Called by the database when notifications are added (trigger) and every 10 minutes (retry job),
 // always with the service role key. Each call claims the rows not pushed yet and sends each one to
