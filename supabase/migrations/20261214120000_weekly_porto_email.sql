@@ -101,6 +101,7 @@ language sql stable security definer set search_path = public as $$
   week_events as (
     select distinct on (lower(e.title))
            e.id, e.title, e.category, e.starts_at, e.time_label, e.venue_name, e.location, e.price_label,
+           e.image_url,
            (select count(*) from attendance a where a.event_id = e.id) as going
       from events e, week w
      where e.review_status = 'approved'
@@ -126,7 +127,8 @@ language sql stable security definer set search_path = public as $$
          jsonb_agg(jsonb_build_object(
            'id', r.id, 'title', r.title, 'category', r.category, 'starts_at', r.starts_at,
            'time_label', r.time_label, 'place', coalesce(nullif(r.venue_name, ''), nullif(r.location, '')),
-           'price_label', r.price_label, 'for_you', r.for_you
+           'price_label', r.price_label, 'for_you', r.for_you,
+           'image_url', case when r.image_url like 'https://%' then r.image_url end
          ) order by r.starts_at)
     from members m
     join ranked r on r.user_id = m.user_id and r.rn <= 5

@@ -36,6 +36,21 @@ describe('weekly "This week in Porto for you" email', () => {
     expect(m.html).not.toContain('Quiz <night>');
   });
 
+  it('shows each event photo, and a plain tile when there is none or it is not https', () => {
+    const m = buildWeeklyEmail({
+      first_name: 'Rui', week_start: '2026-12-14', unsubscribe_token: 't',
+      events: [
+        ev({ image_url: 'https://img.test/a.jpg' }),
+        ev({ id: 'e2', image_url: null }),
+        ev({ id: 'e3', image_url: 'http://img.test/insecure.jpg' }),
+      ],
+    }, opts);
+    expect(m.html.match(/<img /g)).toHaveLength(1);
+    expect(m.html).toContain('<img src="https://img.test/a.jpg" width="96"');
+    expect(m.html).not.toContain('insecure');
+    expect(m.html.match(/height:54px/g)).toHaveLength(3);
+  });
+
   it('falls back to popular events when nothing matches the interests', () => {
     const m = buildWeeklyEmail({
       first_name: null, week_start: '2026-12-14', unsubscribe_token: 't', events: [ev({ for_you: false })],

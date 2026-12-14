@@ -144,6 +144,8 @@ export interface WeeklyEvent {
   place: string | null;
   price_label: string | null;
   for_you: boolean;
+  /** The card photo (https only); a plain cream tile when there is none. */
+  image_url?: string | null;
 }
 
 export interface WeeklyDigest {
@@ -194,8 +196,19 @@ export function buildWeeklyEmail(w: WeeklyDigest, opts: { appUrl: string; unsubs
   ].join('\n');
 
   const p = 'font-size:16px;line-height:24px;margin:0 0 16px';
-  const items = w.events.map(e => `<tr><td style="padding:14px 0;border-top:1px solid #E8DCCB">
-<a href="${escapeHtml(link(e))}" style="font-size:17px;line-height:24px;color:#1F110C;text-decoration:none;font-weight:bold">${escapeHtml(e.title)}</a>
+  // A small 16:9 photo beside each event. Fixed width and a clipping box rather than object-fit,
+  // which Gmail ignores: wide photos fill the box, taller ones show their top part, none are stretched.
+  const photo = (e: WeeklyEvent) => {
+    const src = (e.image_url ?? '').trim();
+    const img = /^https:\/\//.test(src)
+      ? `<img src="${escapeHtml(src)}" width="96" alt="" style="display:block;width:96px;height:auto;border:0">`
+      : '';
+    return `<a href="${escapeHtml(link(e))}" style="display:block;width:96px;height:54px;overflow:hidden;border-radius:10px;background:#E8DCCB">${img}</a>`;
+  };
+  const items = w.events.map(e => `<tr>
+<td width="96" valign="top" style="padding:14px 14px 14px 0;border-top:1px solid #E8DCCB;width:96px">${photo(e)}</td>
+<td valign="top" style="padding:14px 0;border-top:1px solid #E8DCCB">
+<a href="${escapeHtml(link(e))}" style="font-size:16px;line-height:22px;color:#1F110C;text-decoration:none;font-weight:bold">${escapeHtml(e.title)}</a>
 <div style="font-size:14px;line-height:20px;color:#6B5E57;margin-top:4px">${escapeHtml(details(e))}</div>
 </td></tr>`).join('\n');
 
