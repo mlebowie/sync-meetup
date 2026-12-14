@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { Event } from '@/types/event';
 
 /** Where tickets are bought: the organiser's registration link, else the listing. */
@@ -91,4 +91,18 @@ export function useTicketPending(eventId: string): boolean {
     () => isTicketPending(eventId),
     () => false,
   );
+}
+
+/**
+ * Every event whose ticket site the person opened and hasn't answered yet,
+ * most recent first. Kept across reloads, so Home can bring them back to the top.
+ */
+export function useTicketPendingIds(): string[] {
+  // A string snapshot, so React sees no change unless the list really changed.
+  const joined = useSyncExternalStore(
+    subscribe,
+    () => read().join('\n'),
+    () => '',
+  );
+  return useMemo(() => (joined ? joined.split('\n').reverse() : []), [joined]);
 }
