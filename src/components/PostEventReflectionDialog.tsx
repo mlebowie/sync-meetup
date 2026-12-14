@@ -277,7 +277,8 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
 
             <div className="mt-2 flex flex-col items-center">
               <Button className="h-12 w-full text-base font-normal" disabled={!rating || busy} onClick={submitRating}>Next</Button>
-              <button type="button" onClick={() => (realMode ? void goToPick() : onOpenChange(false))} className={secondaryLink}>Skip</button>
+              {/* Skipping the question moves on to tagging; only the close button ends the reflection. */}
+              <button type="button" onClick={() => void goToPick()} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={1} />
           </>
