@@ -520,6 +520,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_attendance: {
+        Args: { p_days_back?: number }
+        Returns: {
+          event_id: string
+          title: string
+          starts_at: string
+          organizer_name: string | null
+          registered: number
+          turned_up: number
+          attendees: Json
+        }[]
+      }
       check_in: {
         Args: { p_code: string }
         Returns: string
