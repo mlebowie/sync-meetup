@@ -9,7 +9,16 @@ export interface Reminder {
   kind: 'first' | 'last';
   closes_at: string;
   unsubscribe_token: string;
+  /** Whether this member confirmed they went. Only then are the others named. */
+  confirmed?: boolean;
+  /** How many other members confirmed they went. */
+  checked_in?: number;
+  /** The others who confirmed (empty unless `confirmed`). */
+  attendees?: { first_name: string; photo: string | null }[];
 }
+
+/** Most people named in a reminder; the rest are counted. */
+export const MAX_NAMED = 12;
 
 /** "2 days", "5 hours", "less than an hour" (same steps as the home card). */
 export const timeLeft = (closesAt: Date, now: number): string => {
@@ -25,6 +34,21 @@ export const timeLeft = (closesAt: Date, now: number): string => {
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Photos and first names of the people who checked in, as an email-safe table. */
+const whoHtml = (people: { first_name: string; photo: string | null }[], more: number) => {
+  const face = (p: { first_name: string; photo: string | null }) =>
+    p.photo
+      ? `<img src="${escapeHtml(p.photo)}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border-radius:20px;object-fit:cover;margin:0 auto">`
+      : `<div style="width:40px;height:40px;border-radius:20px;background:#E8DCCB;color:#586964;font-size:16px;line-height:40px;text-align:center;margin:0 auto">${escapeHtml(p.first_name.charAt(0).toUpperCase())}</div>`;
+  const cells = people.map(p =>
+    `<td style="padding:0 8px 12px 0;vertical-align:top;width:64px;text-align:center">${face(p)}<div style="font-size:13px;line-height:18px;color:#1F110C;margin-top:4px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.first_name)}</div></td>`);
+  const rows: string[] = [];
+  for (let i = 0; i < cells.length; i += 6) rows.push(`<tr>${cells.slice(i, i + 6).join('')}</tr>`);
+  return `<p style="font-size:14px;line-height:20px;font-weight:bold;color:#586964;margin:8px 0 12px">Who was there</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px">${rows.join('')}</table>
+${more > 0 ? `<p style="font-size:14px;line-height:20px;color:#6B5E57;margin:0 0 16px">and ${more} more</p>` : ''}`;
+};
 
 export function buildReminderEmail(r: Reminder, opts: { appUrl: string; unsubscribeUrl: string; now: number }) {
   const name = (r.first_name ?? '').trim();
@@ -48,11 +72,26 @@ export function buildReminderEmail(r: Reminder, opts: { appUrl: string; unsubscr
   const greeting = name ? `Hi ${name},` : 'Hi,';
   const footer = 'You get this because you registered for this event on SYNC.';
 
+  // Who was there: named for members who confirmed they went, counted for everyone else.
+  const people = r.confirmed ? (r.attendees ?? []) : [];
+  const named = people.slice(0, MAX_NAMED);
+  const more = people.length - named.length;
+  const count = r.checked_in ?? people.length;
+  const whoHeading = people.length > 0 ? 'Who was there' : '';
+  const whoNames = named.map(p => p.first_name).join(', ') + (more > 0 ? ` and ${more} more` : '');
+  const whoLine = people.length > 0
+    ? ''
+    : count > 0
+      ? `${count} ${count === 1 ? 'person' : 'people'} checked in. Confirm you went in SYNC to see who was there and tag them.`
+      : '';
+
   const text = [
     greeting,
     '',
     ...lines,
     '',
+    ...(whoHeading ? [`${whoHeading}: ${whoNames}`, ''] : []),
+    ...(whoLine ? [whoLine, ''] : []),
     `Tag people: ${tagUrl}`,
     '',
     footer,
@@ -63,6 +102,8 @@ export function buildReminderEmail(r: Reminder, opts: { appUrl: string; unsubscr
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 <p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(greeting)}</p>
 ${lines.map(l => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(l)}</p>`).join('\n')}
+${whoHeading ? whoHtml(named, more) : ''}
+${whoLine ? `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(whoLine)}</p>` : ''}
 <p style="margin:24px 0"><a href="${escapeHtml(tagUrl)}" style="display:inline-block;background:#C1694F;color:#ffffff;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">Tag people</a></p>
 <p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}<br>
 <a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#974B35">Stop reminder emails</a></p>
