@@ -24,6 +24,7 @@ export const RACE_READY: Spotlight = {
     '9dbff515-f8f7-444a-83f4-981d75e0b76b', // Track Sessions with Can Track Club (PM), Wed 16 Dec
     '25dcf667-562c-4109-882a-ad1755d8bf95', // Guided breathwork and Race visualization by Paris, Thu 17 Dec
     '1db08f24-c7c9-4190-96f8-514a33a85003', // Founders Running Club :: Porto, Sat 19 Dec
+    '3e98d423-f42f-4aa8-8f30-ebe2a44f59f3', // Downtown Shakeout Run and Christmas Wellness Market (Can Run Club), Sat 19 Dec
     '1c52030a-326b-4f2e-aae2-7d1e12672fa2', // Pre-race Carb Party, Sat 19 Dec
     'd331b735-8425-4021-aa2a-286234c5998e', // Porto Yule Run Gathering, Sun 20 Dec
     'f4c3ee4f-afac-4381-9256-86647d5473f9', // The Recovery Party, Sun 20 Dec
