@@ -223,15 +223,26 @@ const addMessage = (otherId: string, msg: ChatMessage) => {
 
 // ── Attendance ─────────────────────────────────────────────────────────────
 
-export async function registerAttendanceDb(eventId: string): Promise<void> {
+/**
+ * Saves a registration. Returns 'gone' when the event no longer exists in the database
+ * (deleted, e.g. a duplicate), so the caller can drop it from the device's list.
+ */
+export async function registerAttendanceDb(eventId: string): Promise<'gone' | void> {
   const userId = state.userId;
   if (!userId || !isDbId(eventId) || state.attendance.has(eventId)) return;
   const attendance = new Map(state.attendance);
   attendance.set(eventId, { confirmed: false });
   set({ attendance });
   const { error } = await supabase.from('attendance').insert({ user_id: userId, event_id: eventId });
-  // Already registered (unique) is fine; anything else: put the list back as it was.
-  if (error && error.code !== '23505') await refreshConnectionsDb();
+  if (!error || error.code === '23505') return; // saved, or already registered
+  if (error.code === '23503') {
+    // No such event any more: forget it here without reloading everything.
+    const without = new Map(state.attendance);
+    without.delete(eventId);
+    set({ attendance: without });
+    return 'gone';
+  }
+  await refreshConnectionsDb(); // anything else: put the list back as it was
 }
 
 export async function unregisterAttendanceDb(eventId: string): Promise<void> {
