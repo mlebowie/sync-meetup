@@ -85,6 +85,28 @@ export function applyPreview(indexHtml: string, tags: PreviewTags): string {
   return html;
 }
 
+/** schema.org Event data for crawlers and AI search, as a script tag for the page's head. */
+export function eventJsonLd(event: PreviewEvent, url: string): string {
+  const place = event.venue_name || event.location;
+  const data: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: event.title,
+    startDate: event.starts_at,
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    url,
+  };
+  if (event.description) data.description = previewSummary(event.description, 500);
+  if (place) data.location = { '@type': 'Place', name: place, address: event.location || place };
+  if (/^https?:\/\//.test(event.image_url ?? '')) data.image = [event.image_url];
+  if (/free|gr[aá]tis/i.test(event.price_label ?? '')) {
+    data.offers = { '@type': 'Offer', price: 0, priceCurrency: 'EUR', url };
+  }
+  // Escaping "<" means text in an event can never close the script tag.
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
 /**
  * Serves index.html for a shared event link (/?event=<id>, routed here by vercel.json) with that event's
  * title, details and photo as the link preview. The app itself loads exactly as usual. Anything that goes
@@ -118,8 +140,10 @@ export async function GET(request: Request): Promise<Response> {
   let html = indexHtml;
   try {
     const event = await fetchEvent(url.searchParams.get('id') ?? '');
-    if (event) html = applyPreview(indexHtml, previewTags(event, SITE_URL));
-  } catch {
+      if (event) {
+      const tags = previewTags(event, SITE_URL);
+      html = applyPreview(indexHtml, tags).replace('</head>', `${eventJsonLd(event, tags.url)}\n  </head>`);
+    }
     // keep the normal page
   }
   return new Response(html, {
