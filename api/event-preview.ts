@@ -76,6 +76,7 @@ export function applyPreview(indexHtml: string, tags: PreviewTags): string {
   for (const key of ['description', 'og:description', 'twitter:description']) html = setMeta(html, key, tags.description);
   for (const key of ['og:title', 'twitter:title']) html = setMeta(html, key, tags.title);
   html = setMeta(html, 'og:url', tags.url);
+    html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(tags.url)}" />`);
   if (tags.image) {
     for (const key of ['og:image', 'twitter:image']) html = setMeta(html, key, tags.image);
     html = setMeta(html, 'og:image:alt', tags.title.replace(/ · SYNC$/, ''));
