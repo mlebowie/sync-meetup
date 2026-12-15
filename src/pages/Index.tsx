@@ -31,13 +31,13 @@ import { useEvents } from '@/context/EventsContext';
 import { Event, Participant } from '@/types/event';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Instagram, Linkedin, MessageCircle } from 'lucide-react';
+import { Instagram, Linkedin, Mail, MessageCircle } from 'lucide-react';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { getUserProfile, saveUserProfile } from '@/lib/userProfile';
 import { DEFAULT_FEED_FILTERS, FeedFilters } from '@/lib/feedFilters';
 import { getReflectionCandidate } from '@/lib/reflection';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSearch } from '@/context/SearchContext';
 import { useAttending } from '@/context/AttendingContext';
 import EventCard from '@/components/EventCard';
@@ -509,12 +509,12 @@ const Index = () => {
             {[
               { href: 'https://www.linkedin.com/company/sync-find-your-people', label: 'SYNC on LinkedIn', Icon: Linkedin },
               { href: 'https://www.instagram.com/syncfindyourpeople', label: 'SYNC on Instagram', Icon: Instagram },
+              { href: 'mailto:hello@mail.sync-meetup.app', label: 'Email SYNC', Icon: Mail },
             ].map(({ href, label, Icon }) => (
               <a
                 key={href}
                 href={href}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...(href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
                 aria-label={label}
                 title={label}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#974B35] hover:bg-[#974B35]/10 hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -530,6 +530,12 @@ const Index = () => {
           >
             Send feedback
           </button>
+          <Link
+            to="/privacy"
+            className="mx-auto inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Privacy policy
+          </Link>
           <p className="text-xs text-muted-foreground mt-2">
             © 2026 SYNC. All rights reserved.
           </p>
