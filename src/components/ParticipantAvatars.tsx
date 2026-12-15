@@ -40,6 +40,8 @@ const ParticipantAvatars = ({
                 <img
                   src={participant.avatar}
                   alt={participant.name}
+                  // Google account photos refuse to load when the page sends a referrer.
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
               </button>

@@ -17,13 +17,17 @@ export interface GoingRow {
   first_name: string | null;
   photo: string | null;
   going_count: number;
+  /** Past published events this person registered for (migration 20261215120000). */
+  attended_count?: number | null;
+  /** How many of those past events the signed-in member registered for too. */
+  shared_count?: number | null;
 }
 
 export function groupGoing(rows: GoingRow[]): Map<string, Going> {
   const map = new Map<string, Going>();
   rows.forEach((r) => {
     const g = map.get(r.event_id) ?? { people: [], count: r.going_count };
-    g.people.push(toPerson(r.user_id, r.first_name, r.photo));
+    g.people.push({ ...toPerson(r.user_id, r.first_name, r.photo), totalAttended: r.attended_count ?? undefined, sharedEvents: r.shared_count ?? undefined });
     g.count = Math.max(g.count, r.going_count);
     map.set(r.event_id, g);
   });

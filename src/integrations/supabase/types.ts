@@ -550,6 +550,8 @@ export type Database = {
           first_name: string | null
           photo: string | null
           going_count: number
+          attended_count: number
+          shared_count: number
         }[]
       }
       ensure_checkin_code: {
