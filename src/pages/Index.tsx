@@ -10,6 +10,8 @@ import ActivityFeed from '@/components/ActivityFeed';
 
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
+import SpotlightSection from '@/components/SpotlightSection';
+import { RACE_READY } from '@/lib/spotlight';
 import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
@@ -367,6 +369,15 @@ const Index = () => {
 
           {/* 0b) Try your first event (the activity log lives on the profile page) */}
           <MemberStartSection
+            profileInterests={profileInterests}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
+          />
+
+          {/* This week's spotlight, for members with its interests (São Silvestre build-up) */}
+          <SpotlightSection
+            spotlight={RACE_READY}
             profileInterests={profileInterests}
             onAttend={handleAttend}
             onParticipantClick={handleParticipantClick}
