@@ -4,6 +4,7 @@ import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
 import EmailRemindersSwitch from '@/components/EmailRemindersSwitch';
+import PushNotificationsSwitch from '@/components/PushNotificationsSwitch';
 import FoundingMemberBadge from '@/components/FoundingMemberBadge';
 import { inviteToSync } from '@/lib/inviteToSync';
 import Header from '@/components/Header';
@@ -172,8 +173,9 @@ const Profile = () => {
         </div>
 
         {/* Email reminders after events (on by default; also off from the link in each email). */}
-        <div className="mt-12 max-w-xl">
+        <div className="mt-12 max-w-xl space-y-6">
           <EmailRemindersSwitch />
+          <PushNotificationsSwitch />
         </div>
 
         {/* Invite friends: the phone's share sheet with a link to SYNC. */}
