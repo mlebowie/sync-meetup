@@ -62,8 +62,9 @@ const FriendsLoveSection = ({ onAttend, onParticipantClick, onOpenGroupChat, int
   const [showAll, setShowAll] = useState(false);
   const visible = events;
 
-  // Only for members with connections: it's about where those people show up.
-  if (following.size === 0 || events.length === 0) return null;
+  // Shown to every member, new ones included: with no connections yet it lists
+  // recurring events from their interests, the easiest way to start a habit.
+  if (events.length === 0) return null;
 
   return (
     <section className="py-8 md:py-12">
