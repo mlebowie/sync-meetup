@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { secondaryLink } from '@/lib/ctaStyles';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { MessageCircle, Lock, Camera, ImagePlus, Heart } from 'lucide-react';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { useEventRatings, FriendRating } from '@/context/EventRatingContext';
@@ -266,12 +267,14 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
                   );
                 })}
               </div>
-              <Input
-                className="mt-3 h-12 rounded-full px-5"
+              <Textarea
+                className="mt-3 min-h-[88px] rounded-2xl px-5 py-3 text-base"
                 value={comment}
                 onChange={e => setComment(e.target.value)}
-                placeholder="Add a one-line note (optional)"
-                maxLength={120}
+                placeholder="Write a short review (optional)"
+                aria-label="Your review"
+                maxLength={500}
+                rows={3}
               />
             </div>
 

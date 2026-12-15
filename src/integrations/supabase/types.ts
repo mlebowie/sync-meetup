@@ -50,6 +50,36 @@ export type Database = {
         Update: { created_at?: string; event_id?: string; id?: string; tagged_id?: string; tagger_id?: string }
         Relationships: []
       }
+      event_reviews: {
+        Row: {
+          id: string
+          user_id: string
+          event_id: string
+          rating: string
+          review: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          event_id: string
+          rating: string
+          review?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          event_id?: string
+          rating?: string
+          review?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       event_suggestions: {
         Row: {
           created_at: string
@@ -520,6 +550,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_event_reviews: {
+        Args: { p_days_back?: number }
+        Returns: {
+          event_id: string
+          rating: string
+          review: string | null
+          name: string | null
+          photo: string | null
+          created_at: string
+        }[]
+      }
       admin_attendance: {
         Args: { p_days_back?: number }
         Returns: {
