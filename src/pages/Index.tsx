@@ -380,6 +380,14 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
+          {/* Recurring events where the people you follow show up: about people, so not filtered */}
+          <FriendsLoveSection
+            interests={profileInterests}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
+          />
+
           {/* 2) One filter bar for the whole feed, pinned under the header */}
           <HomeFilterBar
             value={feedFilters}
@@ -422,14 +430,6 @@ const Index = () => {
           <PopularTrendingSection
             interests={profileInterests}
             feedFilters={feedFilters}
-            onAttend={handleAttend}
-            onParticipantClick={handleParticipantClick}
-            onOpenGroupChat={handleOpenGroupChat}
-          />
-
-          {/* 6) Where the people you follow show up: about people, so not filtered */}
-          <FriendsLoveSection
-            interests={profileInterests}
             onAttend={handleAttend}
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
