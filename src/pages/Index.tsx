@@ -9,6 +9,7 @@ import SuggestEventSection from '@/components/SuggestEventSection';
 import ActivityFeed from '@/components/ActivityFeed';
 
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
+import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
 import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
@@ -170,6 +171,7 @@ const Index = () => {
   const [dmInitialId, setDmInitialId] = useState<string | null>(null);
   const [dmMetAt, setDmMetAt] = useState<string | null>(null);
   const [reflectionOpen, setReflectionOpen] = useState(false);
+  const beenToAnEvent = useBeenToAnEvent();
 
   // The most recent past event becomes the post-event reflection prompt.
   const latestPast = getReflectionCandidate(history, profile);
@@ -319,30 +321,30 @@ const Index = () => {
             </section>
           )}
 
-          {/* Top: tag who you clicked with, while the 72 hours after the event are open */}
+          {/* Top: rate the event and tag who you clicked with, while the 72 hours after it are open */}
           {cardEvent && !alreadyTagged && (
             <section className="py-6">
               <div className="container px-4 md:px-6">
                 <div className="max-w-5xl mx-auto rounded-2xl bg-[#F6E2CF]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-light tracking-[0.015em] text-foreground">
-                      Who did you click with at {cardEvent.title}?
+                      How was {cardEvent.title}?
                     </h3>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Tag up to 3 people you'd like to see again.
+                      Rate it and tag up to 3 people you'd like to see again.
                       {cardWindow && <span className="font-medium text-[#974B35]"> {timeLeftLabel(cardWindow.closesAt)}.</span>}
                     </p>
                   </div>
                   <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflectionOpen(true)}>
-                    Tag people
+                    Rate and tag
                   </Button>
                 </div>
               </div>
             </section>
           )}
 
-          {/* 0) First-run tutorial banner */}
-          <FeedSetupBanner interests={profileInterests} />
+          {/* 0) First-run tutorial banner: only until the member's first event */}
+          {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
           <HomeTour />
 
           {resumeEvent && (
@@ -480,7 +482,8 @@ const Index = () => {
           if (!open) setLinkTagId(null);
         }}
         onOpenDM={handleOpenDM}
-        startAt={linkEvent || due ? 'pick' : 'rate'}
+        // The banner starts with the rating; a "Tag people" email link goes straight to tagging.
+        startAt={linkEvent ? 'pick' : 'rate'}
       />
 
       <footer className="bg-secondary/50 py-8 mt-12">
