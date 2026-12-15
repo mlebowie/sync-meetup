@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import RepeatFields, { type Repeat, type RepeatValue, describeRepeat } from '@/components/RepeatFields';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import AttendancePanel from '@/components/AttendancePanel';
 import {
   Select,
   SelectTrigger,
@@ -30,7 +31,9 @@ import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImageP
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 /** The tabs: the three review states, plus partner submissions (pending, sent via /submit). */
-type CurateTab = ReviewStatus | 'partners' | 'suggestions';
+type CurateTab = ReviewStatus | 'partners' | 'suggestions' | 'attendance';
+// Tabs with their own panel: the event list, source filter and Publish all don't apply.
+const PANEL_TABS: CurateTab[] = ['partners', 'suggestions', 'attendance'];
 
 interface Row {
   id: string;
@@ -155,7 +158,7 @@ const CuratePage = () => {
 
   const load = useCallback(async () => {
     // Partner submissions load in their own panel.
-    if (tab === 'partners' || tab === 'suggestions') return;
+    if (PANEL_TABS.includes(tab)) return;
     setLoading(true);
     let query = supabase.from('events').select('*').eq('review_status', tab);
     // Partner submissions are reviewed in the Partner submissions tab, not here.
@@ -600,8 +603,9 @@ const CuratePage = () => {
               </TabsTrigger>
               <TabsTrigger value="approved">Published</TabsTrigger>
               <TabsTrigger value="rejected">Hidden</TabsTrigger>
+              <TabsTrigger value="attendance">Attendance</TabsTrigger>
             </TabsList>
-            <div className={`flex items-center gap-2 ${tab === 'partners' || tab === 'suggestions' ? 'hidden' : ''}`}>
+            <div className={`flex items-center gap-2 ${PANEL_TABS.includes(tab) ? 'hidden' : ''}`}>
               <Select value={sourceFilter} onValueChange={setSourceFilter}>
                 <SelectTrigger className="w-[180px]">
                   <SelectValue placeholder="All sources" />
@@ -637,7 +641,11 @@ const CuratePage = () => {
             {tab === 'suggestions' && <EventSuggestionsPanel onCount={setNewSuggestions} />}
           </TabsContent>
 
-          <TabsContent value={tab === 'partners' || tab === 'suggestions' ? '__none' : tab} className="mt-5 space-y-4">
+          <TabsContent value="attendance" className="mt-5">
+            {tab === 'attendance' && <AttendancePanel />}
+          </TabsContent>
+
+          <TabsContent value={PANEL_TABS.includes(tab) ? '__none' : tab} className="mt-5 space-y-4">
             {tab === 'pending' && (
               <p className="text-xs text-muted-foreground">
                 Events at least 24 hours away. Waiting events that start sooner are hidden automatically.
