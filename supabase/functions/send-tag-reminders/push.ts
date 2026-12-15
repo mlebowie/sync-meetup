@@ -1,0 +1,47 @@
+// The after-event push notification's wording. Kept apart from index.ts so it can be tested without Deno.
+// Copy rules: UK spelling, sentence case, no exclamation marks, no em dashes, "SYNC" in capitals.
+import { timeLeft } from './email.ts';
+
+export interface TagPush {
+  event_id: string;
+  event_title: string;
+  kind: 'first' | 'last';
+  closes_at: string;
+  /** Whether this member confirmed they went. Only then are the others named. */
+  confirmed: boolean;
+  /** How many other members confirmed they went. */
+  checked_in: number;
+  /** First names of the others who confirmed (empty unless `confirmed`). */
+  names: string[];
+}
+
+/** "Ana", "Ana and Rui", "Ana, Rui and 3 others". */
+export const namesLine = (names: string[]): string => {
+  if (names.length === 0) return '';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  const rest = names.length - 2;
+  return `${names[0]}, ${names[1]} and ${rest} ${rest === 1 ? 'other' : 'others'}`;
+};
+
+/** Title, body and the page the notification opens. */
+export function buildTagPush(p: TagPush, opts: { now: number }) {
+  const url = `/?tag=${encodeURIComponent(p.event_id)}`;
+  if (p.kind === 'last') {
+    return {
+      title: `Last chance to tag people from ${p.event_title}`,
+      body: `Tagging closes in ${timeLeft(new Date(p.closes_at), opts.now)}. Rate it and tag anyone you'd like to see again.`,
+      url,
+    };
+  }
+  const who = p.confirmed && p.names.length > 0
+    ? `${namesLine(p.names)} checked in. `
+    : p.checked_in > 0
+      ? `${p.checked_in} ${p.checked_in === 1 ? 'person' : 'people'} checked in. `
+      : '';
+  return {
+    title: `Who did you click with at ${p.event_title}?`,
+    body: `${who}Rate it and tag up to 3 people you'd like to see again.`,
+    url,
+  };
+}

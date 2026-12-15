@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { buildTagPush, namesLine } from '../../supabase/functions/send-tag-reminders/push';
+import { keyBytes, VAPID_PUBLIC_KEY } from '@/lib/push';
+
+const now = Date.UTC(2026, 11, 15, 12);
+const base = {
+  event_id: '8ad43fcb-1636-48e8-81cb-8a30c8cda12d',
+  event_title: 'Quiz night',
+  closes_at: new Date(now + 50 * 3_600_000).toISOString(),
+};
+
+describe('after-event push notification', () => {
+  it('names who checked in for a member who confirmed', () => {
+    const p = buildTagPush({ ...base, kind: 'first', confirmed: true, checked_in: 5, names: ['Ana', 'Rui', 'Mia', 'Zé', 'Leo'] }, { now });
+    expect(p.title).toBe('Who did you click with at Quiz night?');
+    expect(p.body).toBe("Ana, Rui and 3 others checked in. Rate it and tag up to 3 people you'd like to see again.");
+    expect(p.url).toBe(`/?tag=${base.event_id}`);
+  });
+
+  it('only counts them for a member who has not confirmed', () => {
+    const p = buildTagPush({ ...base, kind: 'first', confirmed: false, checked_in: 1, names: [] }, { now });
+    expect(p.body).toBe("1 person checked in. Rate it and tag up to 3 people you'd like to see again.");
+  });
+
+  it('last chance says how long is left', () => {
+    const p = buildTagPush({ ...base, kind: 'last', confirmed: true, checked_in: 0, names: [], closes_at: new Date(now + 5.5 * 3_600_000).toISOString() }, { now });
+    expect(p.title).toBe('Last chance to tag people from Quiz night');
+    expect(p.body).toContain('Tagging closes in 5 hours.');
+  });
+
+  it('follows the copy rules', () => {
+    for (const p of [
+      buildTagPush({ ...base, kind: 'first', confirmed: true, checked_in: 2, names: ['Ana', 'Rui'] }, { now }),
+      buildTagPush({ ...base, kind: 'last', confirmed: false, checked_in: 0, names: [] }, { now }),
+    ]) expect(p.title + p.body).not.toMatch(/!|—/);
+    expect(namesLine(['Ana'])).toBe('Ana');
+    expect(namesLine(['Ana', 'Rui'])).toBe('Ana and Rui');
+    expect(namesLine(['Ana', 'Rui', 'Mia'])).toBe('Ana, Rui and 1 other');
+  });
+
+  it('public key is a valid uncompressed P-256 key', () => {
+    const bytes = keyBytes(VAPID_PUBLIC_KEY);
+    expect(bytes.length).toBe(65);
+    expect(bytes[0]).toBe(4);
+  });
+});

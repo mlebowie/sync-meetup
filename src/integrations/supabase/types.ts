@@ -50,6 +50,39 @@ export type Database = {
         Update: { created_at?: string; event_id?: string; id?: string; tagged_id?: string; tagger_id?: string }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          id: string
+          user_id: string
+          endpoint: string
+          p256dh: string
+          auth: string
+          user_agent: string | null
+          created_at: string
+          last_used_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          endpoint: string
+          p256dh: string
+          auth: string
+          user_agent?: string | null
+          created_at?: string
+          last_used_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          endpoint?: string
+          p256dh?: string
+          auth?: string
+          user_agent?: string | null
+          created_at?: string
+          last_used_at?: string | null
+        }
+        Relationships: []
+      }
       event_reviews: {
         Row: {
           id: string
@@ -550,6 +583,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      save_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent: string }
+        Returns: undefined
+      }
       admin_event_reviews: {
         Args: { p_days_back?: number }
         Returns: {
