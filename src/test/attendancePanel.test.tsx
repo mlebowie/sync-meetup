@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import AttendancePanel, { attendanceWhen, showRate } from '@/components/AttendancePanel';
+import AttendancePanel, { attendanceWhen, ratingSummary, showRate } from '@/components/AttendancePanel';
 
 const day = 86400000;
 const past = new Date(Date.now() - 3 * day).toISOString();
@@ -23,8 +23,15 @@ const rows = [
   },
 ];
 
+const reviews = [
+  { event_id: 'e1', rating: 'definitely', review: 'Great pace, lovely people', name: 'Ana Silva', photo: null, created_at: past },
+  { event_id: 'e1', rating: 'maybe', review: null, name: 'Rui Costa', photo: null, created_at: past },
+];
+
 vi.mock('@/integrations/supabase/client', () => ({
-  supabase: { rpc: vi.fn(() => Promise.resolve({ data: rows, error: null })) },
+  supabase: {
+    rpc: vi.fn((fn: string) => Promise.resolve({ data: fn === 'admin_event_reviews' ? reviews : rows, error: null })),
+  },
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
@@ -52,5 +59,15 @@ describe('AttendancePanel', () => {
     fireEvent.click(await screen.findByText('Upcoming'));
     expect(screen.getByText('Bachata night')).toBeInTheDocument();
     expect(screen.queryByText(/turned up \(/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Reviews in the Attendance tab', () => {
+  it('summarises ratings and shows each review when the event is opened', async () => {
+    expect(ratingSummary(reviews as never)).toBe('Would bring a friend: 1 definitely, 1 maybe');
+    render(<AttendancePanel />);
+    expect(await screen.findByText('Would bring a friend: 1 definitely, 1 maybe')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Christmas Run'));
+    expect(screen.getByText('“Great pace, lovely people”')).toBeInTheDocument();
   });
 });

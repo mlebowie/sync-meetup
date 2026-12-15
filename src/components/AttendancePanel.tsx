@@ -12,6 +12,30 @@ export interface Attendee {
   confirmed_at: string | null;
 }
 
+export interface Review {
+  event_id: string;
+  rating: 'definitely' | 'maybe' | 'no';
+  review: string | null;
+  name: string | null;
+  photo: string | null;
+  created_at: string;
+}
+
+const RATING_LABEL: Record<Review['rating'], string> = {
+  definitely: 'Definitely',
+  maybe: 'Maybe',
+  no: 'No',
+};
+
+/** "Would bring a friend: 3 definitely, 1 maybe" for an event's reviews. */
+export const ratingSummary = (reviews: Review[]) => {
+  const counts = (['definitely', 'maybe', 'no'] as const)
+    .map(k => [k, reviews.filter(r => r.rating === k).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${k}`);
+  return counts.length ? `Would bring a friend: ${counts.join(', ')}` : '';
+};
+
 export interface AttendanceEvent {
   event_id: string;
   title: string;
@@ -41,6 +65,19 @@ export default function AttendancePanel() {
   const [when, setWhen] = useState<'past' | 'upcoming'>('past');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
+
+  useEffect(() => {
+    supabase.rpc('admin_event_reviews', { p_days_back: 90 }).then(({ data, error }) => {
+      if (!error) setReviews((data ?? []) as Review[]);
+    });
+  }, []);
+
+  const reviewsByEvent = useMemo(() => {
+    const m = new Map<string, Review[]>();
+    for (const r of reviews) m.set(r.event_id, [...(m.get(r.event_id) ?? []), r]);
+    return m;
+  }, [reviews]);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +179,9 @@ export default function AttendancePanel() {
                       {attendanceWhen(ev.starts_at)}
                       {ev.organizer_name ? ` · ${ev.organizer_name}` : ''}
                     </p>
+                    {ratingSummary(reviewsByEvent.get(ev.event_id) ?? []) && (
+                      <p className="text-sm text-muted-foreground">{ratingSummary(reviewsByEvent.get(ev.event_id) ?? [])}</p>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <p className="text-right text-sm">
@@ -155,6 +195,22 @@ export default function AttendancePanel() {
                     <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                   </div>
                 </button>
+
+                {isOpen && (reviewsByEvent.get(ev.event_id) ?? []).length > 0 && (
+                  <div className="pb-5">
+                    <p className="mb-3 text-sm font-semibold text-foreground">Reviews</p>
+                    <ul className="space-y-3">
+                      {(reviewsByEvent.get(ev.event_id) ?? []).map((r, i) => (
+                        <li key={i} className="text-sm">
+                          <p className="text-foreground">
+                            {r.name ?? 'A member'} · <span className="text-muted-foreground">{RATING_LABEL[r.rating]}</span>
+                          </p>
+                          {r.review && <p className="text-muted-foreground">“{r.review}”</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {isOpen && (
                   <ul className="space-y-3 pb-5">
