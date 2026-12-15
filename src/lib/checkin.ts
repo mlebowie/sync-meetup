@@ -74,6 +74,10 @@ const lisbonTime = (d: Date) =>
 const lisbonDay = (d: Date) =>
   d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Lisbon' });
 
+/** "Tuesday 15 Dec" in Porto time. */
+const lisbonShortDay = (d: Date) =>
+  d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Europe/Lisbon' });
+
 export const formatDay = lisbonDay;
 export const formatTime = lisbonTime;
 
@@ -81,7 +85,8 @@ export const formatTime = lisbonTime;
 export function windowLabel(ev: Pick<CheckinEvent, 'opensAt' | 'closesAt'>, now = new Date()): string {
   if (now < ev.opensAt) return `Check-in opens ${lisbonDay(ev.opensAt)} at ${lisbonTime(ev.opensAt)}`;
   if (now > ev.closesAt) return 'Check-in for this event has closed';
-  return `Check-in open until ${lisbonTime(ev.closesAt)}`;
+  // With the day, so a late window that runs into another day ("until Tuesday 15 Dec, 21:30") is clear.
+  return `Check-in open until ${lisbonShortDay(ev.closesAt)}, ${lisbonTime(ev.closesAt)}`;
 }
 
 /** "Founders Run Club" -> "founders-run-club": the default ?ref= for sign-ups from this event. */
