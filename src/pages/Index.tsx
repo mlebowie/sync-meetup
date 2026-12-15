@@ -509,7 +509,7 @@ const Index = () => {
             {[
               { href: 'https://www.linkedin.com/company/sync-find-your-people', label: 'SYNC on LinkedIn', Icon: Linkedin },
               { href: 'https://www.instagram.com/syncfindyourpeople', label: 'SYNC on Instagram', Icon: Instagram },
-              { href: 'mailto:emilie@mail.sync-meetup.app', label: 'Email SYNC', Icon: Mail },
+              { href: 'mailto:hello@mail.sync-meetup.app', label: 'Email SYNC', Icon: Mail },
             ].map(({ href, label, Icon }) => (
               <a
                 key={href}
