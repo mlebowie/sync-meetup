@@ -5,6 +5,7 @@ import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
 import EmailRemindersSwitch from '@/components/EmailRemindersSwitch';
 import PushNotificationsSwitch from '@/components/PushNotificationsSwitch';
+import InstallSyncButton from '@/components/InstallSyncButton';
 import FoundingMemberBadge from '@/components/FoundingMemberBadge';
 import { inviteToSync } from '@/lib/inviteToSync';
 import Header from '@/components/Header';
@@ -177,6 +178,13 @@ const Profile = () => {
           <EmailRemindersSwitch />
           <PushNotificationsSwitch />
         </div>
+
+        {/* Install SYNC as an app: Chrome's prompt, or the Home Screen steps on iPhone. Hidden once installed. */}
+        <InstallSyncButton
+          wrapperClassName="mt-12 text-center"
+          intro="Open SYNC like an app, straight from your Home Screen."
+          className={secondaryLink}
+        />
 
         {/* Invite friends: the phone's share sheet with a link to SYNC. */}
         <div className="mt-12 text-center">
