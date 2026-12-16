@@ -3,6 +3,8 @@
 // "Still time to say hello to Ana" when neither has written after two days, and
 // "Ana is waiting for your reply" after 5 days without an answer
 // (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
+// On Mondays, the opt-in "This week in Porto for you" email
+// (public.due_weekly_emails(), supabase/migrations/20261216190000_weekly_porto_email.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Also called for each new chat message with {"message_id": ...} (public.messages_request_push(),
 // supabase/migrations/20261216120000_message_push.sql): sends only that message's push.
@@ -19,10 +21,14 @@
 //
 // Also answers one-click unsubscribe (RFC 8058): POST ?unsubscribe=<token> from the email's
 // List-Unsubscribe header. That needs no sign-in; the token is private to the member.
+// &list=weekly stops only the weekly email; without it, reminder and connection emails stop.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildPushPayload } from 'npm:@block65/webcrypto-web-push@2.0.0';
-import { buildConnectionEmail, buildReminderEmail, type ConnectionNote, type Reminder } from './email.ts';
+import {
+  buildConnectionEmail, buildReminderEmail, buildWeeklyEmail,
+  type ConnectionNote, type Reminder, type WeeklyDigest,
+} from './email.ts';
 import { buildMessagePush, buildTagPush, type TagPush } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -62,7 +68,8 @@ Deno.serve(async req => {
   const unsubscribe = new URL(req.url).searchParams.get('unsubscribe');
   if (unsubscribe !== null) {
     if (req.method !== 'POST' || !UUID.test(unsubscribe)) return json({ ok: false }, 400);
-    const { error } = await db.rpc('unsubscribe_tag_reminders', { p_token: unsubscribe });
+    const weekly = new URL(req.url).searchParams.get('list') === 'weekly';
+    const { error } = await db.rpc(weekly ? 'unsubscribe_weekly_email' : 'unsubscribe_tag_reminders', { p_token: unsubscribe });
     return json({ ok: !error }, error ? 500 : 200);
   }
 
@@ -89,9 +96,15 @@ Deno.serve(async req => {
   const due = (data ?? []) as (Reminder & { user_id: string; email: string })[];
 
   // One email through Resend, with one-click unsubscribe headers. True when it was accepted.
-  const send = async (to: string, unsubscribeToken: string, build: (unsubscribeUrl: string) => { subject: string; text: string; html: string }) => {
-    const unsubscribePage = `${APP_URL}/unsubscribe?token=${unsubscribeToken}`;
-    const oneClick = `${SUPABASE_URL}/functions/v1/send-tag-reminders?unsubscribe=${unsubscribeToken}`;
+  const send = async (
+    to: string,
+    unsubscribeToken: string,
+    build: (unsubscribeUrl: string) => { subject: string; text: string; html: string },
+    list: 'reminders' | 'weekly' = 'reminders',
+  ) => {
+    const listParam = list === 'weekly' ? '&list=weekly' : '';
+    const unsubscribePage = `${APP_URL}/unsubscribe?token=${unsubscribeToken}${listParam}`;
+    const oneClick = `${SUPABASE_URL}/functions/v1/send-tag-reminders?unsubscribe=${unsubscribeToken}${listParam}`;
     const mail = build(unsubscribePage);
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -146,7 +159,32 @@ Deno.serve(async req => {
     connectionSent += 1;
   }
 
-  return json({ contacts, due: due.length, sent, push, connections: { due: connectionDue.length, sent: connectionSent }, failed });
+  // Mondays: "This week in Porto for you" (opt-in). The database returns nobody on other days.
+  const { data: weeks, error: weeksError } = await db.rpc('due_weekly_emails');
+  const weeklyDue = (weeks ?? []) as (WeeklyDigest & { user_id: string; email: string })[];
+  let weeklySent = 0;
+  for (const w of weeklyDue) {
+    if (!w.events?.length) continue;
+    const problem = await send(w.email, w.unsubscribe_token, url =>
+      buildWeeklyEmail(w, { appUrl: APP_URL, unsubscribeUrl: url }), 'weekly');
+    if (problem) {
+      failed.push(`weekly:${w.week_start}:${problem}`);
+      continue;
+    }
+    // Recorded only after a successful send, so a failure is retried next hour.
+    await db.from('weekly_emails').upsert(
+      { user_id: w.user_id, week_start: w.week_start, event_ids: w.events.map(e => e.id) },
+      { onConflict: 'user_id,week_start', ignoreDuplicates: true },
+    );
+    weeklySent += 1;
+  }
+
+  return json({
+    contacts, due: due.length, sent, push,
+    connections: { due: connectionDue.length, sent: connectionSent },
+    weekly: weeksError ? { error: weeksError.message } : { due: weeklyDue.length, sent: weeklySent },
+    failed,
+  }, weeksError ? 500 : 200);
 });
 
 // Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in

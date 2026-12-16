@@ -175,9 +175,11 @@ const Profile = () => {
           <GroupsSection />
         </div>
 
-        {/* Email reminders after events (on by default; also off from the link in each email). */}
+        {/* Email and push settings: reminders after events (on by default), the weekly picks (opt-in)
+            and push notifications. Emails can also be turned off from the link in each one. */}
         <div className="mt-12 max-w-xl space-y-6">
           <EmailRemindersSwitch />
+          <EmailRemindersSwitch column="email_weekly" />
           <PushNotificationsSwitch />
         </div>
 
