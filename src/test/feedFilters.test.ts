@@ -116,3 +116,18 @@ describe('thin feed suggestions', () => {
     }
   });
 });
+
+describe('community partners and the filter bar', () => {
+  const opts = { allInterestsByDefault: true };
+  it('keeps every interest while "My interests" is on', () => {
+    expect(ids(applyFeedFilters(events, DEFAULT_FEED_FILTERS, [], opts))).toEqual(['run', 'yoga', 'comedy', 'wine']);
+  });
+  it('narrows to the picked interest chips', () => {
+    expect(ids(applyFeedFilters(events, { ...DEFAULT_FEED_FILTERS, interests: ['sports'] }, [], opts))).toEqual(['run']);
+  });
+  it('applies time, size and the inclusivity toggles too', () => {
+    expect(ids(applyFeedFilters(events, { ...DEFAULT_FEED_FILTERS, time: 'week' }, [], opts))).toEqual(['run', 'yoga', 'wine']);
+    expect(ids(applyFeedFilters(events, { ...DEFAULT_FEED_FILTERS, size: ['small'] }, [], opts))).toEqual(['yoga']);
+    expect(ids(applyFeedFilters(events, { ...DEFAULT_FEED_FILTERS, womenOnly: true }, [], opts))).toEqual(['yoga']);
+  });
+});

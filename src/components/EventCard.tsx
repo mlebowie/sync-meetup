@@ -103,7 +103,6 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const cardRef = useRef<HTMLDivElement>(null);
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const wishlisted = isWishlisted(event.id);
-  const familiarCount = guest ? 0 : event.participants.filter(p => crossedPathsWith(p.id) > 0).length;
   const isFull = event.maxParticipants > 0 && event.currentParticipants >= event.maxParticipants;
   const primaryLabel = isAttending
     ? (cancelArmed ? 'Cancel registration?' : 'Attending')
@@ -132,6 +131,8 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // Wait until the new account's registrations have loaded from the database: that load replaces this
   // device's list, so a registration made before it would show "You're registered" and then vanish.
   const db = useConnectionsDb();
+  // Familiar faces: people you've been to past events with (from the database), never yourself.
+  const familiarCount = guest ? 0 : event.participants.filter(p => p.id !== db.userId && (p.sharedEvents ?? crossedPathsWith(p.id)) > 0).length;
   const accountLoaded = !!db.userId && db.ready;
   useEffect(() => {
     if (guest || !accountLoaded) return;
@@ -225,7 +226,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const [datesOpen, setDatesOpen] = useState(false);
 
   // Pieces shared by both layouts. The feature layout keeps only the essentials:
-  // no wishlist, share, group chat or invite buttons.
+  // no wishlist, share or group chat buttons, and one "Invite a friend" button.
   const feature = layout === 'feature';
   // The feature card is dark sage with cream text, so it stands out from the cream cards.
   const tone = feature
@@ -473,6 +474,21 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
           >
             <UserPlus className="h-4 w-4 mr-2" />
             {getInvited(event.id).length ? 'Invite more' : 'Invite friends'}
+          </Button>
+        </div>
+      )}
+
+      {/* Feature card: invite a friend, whether or not you're going yet */}
+      {feature && !guest && (
+        <div className="mt-2.5 flex flex-col gap-2">
+          {isAttending && <InvitedSummary event={event} />}
+          <Button
+            variant="outline"
+            className={cn('w-full h-9 text-sm font-medium', tone.secondary)}
+            onClick={(e) => { e.stopPropagation(); setInviteOpen(true); }}
+          >
+            <UserPlus className="h-4 w-4 mr-2" aria-hidden="true" />
+            {getInvited(event.id).length ? 'Invite more' : 'Invite a friend'}
           </Button>
         </div>
       )}

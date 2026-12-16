@@ -78,6 +78,11 @@ const subscribe = (l: () => void) => {
 export const getConnectionsDb = () => state;
 export const useConnectionsDb = () => useSyncExternalStore(subscribe, getConnectionsDb, getConnectionsDb);
 
+/** How many chats have a message the member hasn't read (for the Messages icon). */
+export const unreadChatCount = (s: ConnectionsDbState): number =>
+  [...s.connections.values()].filter(c => c.unread).length;
+
+
 /** A placeholder face for members without a photo: their initial on a warm background. */
 const initialAvatar = (name: string) => {
   const letter = (name.trim()[0] ?? '?').toUpperCase();
@@ -223,15 +228,26 @@ const addMessage = (otherId: string, msg: ChatMessage) => {
 
 // ── Attendance ─────────────────────────────────────────────────────────────
 
-export async function registerAttendanceDb(eventId: string): Promise<void> {
+/**
+ * Saves a registration. Returns 'gone' when the event no longer exists in the database
+ * (deleted, e.g. a duplicate), so the caller can drop it from the device's list.
+ */
+export async function registerAttendanceDb(eventId: string): Promise<'gone' | void> {
   const userId = state.userId;
   if (!userId || !isDbId(eventId) || state.attendance.has(eventId)) return;
   const attendance = new Map(state.attendance);
   attendance.set(eventId, { confirmed: false });
   set({ attendance });
   const { error } = await supabase.from('attendance').insert({ user_id: userId, event_id: eventId });
-  // Already registered (unique) is fine; anything else: put the list back as it was.
-  if (error && error.code !== '23505') await refreshConnectionsDb();
+  if (!error || error.code === '23505') return; // saved, or already registered
+  if (error.code === '23503') {
+    // No such event any more: forget it here without reloading everything.
+    const without = new Map(state.attendance);
+    without.delete(eventId);
+    set({ attendance: without });
+    return 'gone';
+  }
+  await refreshConnectionsDb(); // anything else: put the list back as it was
 }
 
 /**
@@ -296,6 +312,44 @@ export async function sendTagsDb(eventId: string, taggedIds: string[]): Promise<
   }
   await refreshConnectionsDb();
   return { mutual: taggedIds.filter(id => state.connections.has(id)), error };
+}
+
+// ── Removing a connection ──────────────────────────────────────────────────
+
+/**
+ * Removes a connection: the chat closes for both people and both sides' tags of each other are
+ * withdrawn. With `noRematch`, the two are also kept apart from then on (no tags, not in each
+ * other's lists, never paired at matched events). The other person is not told.
+ */
+export async function removeConnectionDb(otherId: string, noRematch: boolean): Promise<string | null> {
+  if (!state.userId || !isDbId(otherId)) return 'Sign in to manage your connections.';
+  const { error } = await supabase.rpc('remove_connection', { p_other_id: otherId, p_no_rematch: noRematch });
+  if (error) return error.message;
+  const messages = { ...state.messages };
+  delete messages[otherId];
+  set({ messages });
+  await refreshConnectionsDb();
+  return null;
+}
+
+export interface MatchBlock {
+  person: Participant;
+  since: Date;
+}
+
+/** People the member asked not to be matched with. */
+export async function loadMatchBlocksDb(): Promise<MatchBlock[]> {
+  if (!state.userId) return [];
+  const { data, error } = await supabase.rpc('my_match_blocks');
+  if (error || !data) return [];
+  return data.map(r => ({ person: toPerson(r.user_id, r.first_name, r.photo), since: new Date(r.created_at) }));
+}
+
+/** Lifts a "don't match us again". It doesn't bring the connection back. */
+export async function allowRematchDb(otherId: string): Promise<string | null> {
+  if (!state.userId || !isDbId(otherId)) return 'Sign in to manage your connections.';
+  const { error } = await supabase.rpc('allow_rematch', { p_other_id: otherId });
+  return error ? error.message : null;
 }
 
 // ── Chat ───────────────────────────────────────────────────────────────────

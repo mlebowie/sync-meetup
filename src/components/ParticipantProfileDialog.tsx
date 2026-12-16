@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { useSocial } from '@/context/SocialContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
+import { useConnectionsDb } from '@/lib/connectionsDb';
 import { MapPin, Check, UserPlus, MessageCircle, Repeat, Trophy, Users, Calendar } from 'lucide-react';
 
 import { useToast } from '@/hooks/use-toast';
@@ -11,6 +12,8 @@ import { format, formatDistanceToNow } from 'date-fns';
 import AttendedEventsMap from './AttendedEventsMap';
 import { visibleSocialLinks } from '@/lib/socialLinks';
 import SocialLinkIcons from './SocialLinkIcons';
+import RemoveConnectionDialog from './RemoveConnectionDialog';
+import { isDbId } from '@/lib/connectionsDb';
 
 
 interface Props {
@@ -23,12 +26,16 @@ interface Props {
 const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }: Props) => {
   const { currentUser } = useSocial();
   const { crossedPathsWith, isConnected } = useActivityHistory();
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const { userId } = useConnectionsDb();
 
   if (!participant) return null;
-  const isMe = participant.id === currentUser.id;
+  // Your own card: the signed-in account (or the sample user in admin test mode).
+  const isMe = participant.id === currentUser.id || (!!userId && participant.id === userId);
   // The one relationship: a connection (both tagged each other after the same event). No one-way following.
   const mutual = isConnected(participant.id);
-  const crossed = crossedPathsWith(participant.id);
+  // Past events you've both been to: from the database for real members, sample history otherwise.
+  const crossed = participant.sharedEvents ?? crossedPathsWith(participant.id);
   // Social links show to connections only, with no hint to anyone else.
   const { shown: links } = visibleSocialLinks(participant.social, {
     isSelf: isMe,
@@ -46,6 +53,7 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
           <img
             src={participant.avatar}
             alt={participant.name}
+            referrerPolicy="no-referrer"
             className="w-24 h-24 rounded-full object-cover border-4 border-card shadow-card -mt-2"
           />
           <h3 className="mt-4 text-xl font-display">{participant.name}</h3>
@@ -59,15 +67,18 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
         </div>
 
         {/* Activity-history-first profile — no external interest tags */}
-        <div className="grid grid-cols-2 gap-3 mt-5">
+        {/* On your own card there's no one to cross paths with: just your count. */}
+        <div className={isMe ? 'grid grid-cols-1 gap-3 mt-5' : 'grid grid-cols-2 gap-3 mt-5'}>
           <div className="bg-secondary/40 rounded-xl p-3 text-center">
             <div className="text-2xl font-bold text-foreground">{participant.totalAttended ?? 0}</div>
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Events attended</div>
           </div>
-          <div className="bg-primary/10 rounded-xl p-3 text-center">
-            <div className="text-2xl font-bold text-primary">{crossed}×</div>
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">You've crossed paths</div>
-          </div>
+          {!isMe && (
+            <div className="bg-primary/10 rounded-xl p-3 text-center">
+              <div className="text-2xl font-bold text-primary">{crossed}×</div>
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">You've crossed paths</div>
+            </div>
+          )}
         </div>
 
         {/* Last attended event card */}
@@ -181,7 +192,27 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
             </Button>
           </div>
         )}
+
+        {/* For connections that didn't go well. Real members only (sample people have no database row). */}
+        {!isMe && mutual && isDbId(participant.id) && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setRemoveOpen(true)}
+              className="text-sm text-muted-foreground underline underline-offset-4 hover:text-destructive"
+            >
+              Remove connection
+            </button>
+          </div>
+        )}
       </DialogContent>
+      <RemoveConnectionDialog
+        personId={participant.id}
+        firstName={participant.name.split(' ')[0]}
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
+        onRemoved={() => onOpenChange(false)}
+      />
     </Dialog>
   );
 };

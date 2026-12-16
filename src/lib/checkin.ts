@@ -74,6 +74,10 @@ const lisbonTime = (d: Date) =>
 const lisbonDay = (d: Date) =>
   d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Lisbon' });
 
+/** "Tuesday 15 Dec" in Porto time. */
+const lisbonShortDay = (d: Date) =>
+  d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Europe/Lisbon' });
+
 export const formatDay = lisbonDay;
 export const formatTime = lisbonTime;
 
@@ -81,7 +85,8 @@ export const formatTime = lisbonTime;
 export function windowLabel(ev: Pick<CheckinEvent, 'opensAt' | 'closesAt'>, now = new Date()): string {
   if (now < ev.opensAt) return `Check-in opens ${lisbonDay(ev.opensAt)} at ${lisbonTime(ev.opensAt)}`;
   if (now > ev.closesAt) return 'Check-in for this event has closed';
-  return `Check-in open until ${lisbonTime(ev.closesAt)}`;
+  // With the day, so a late window that runs into another day ("until Tuesday 15 Dec, 21:30") is clear.
+  return `Check-in open until ${lisbonShortDay(ev.closesAt)}, ${lisbonTime(ev.closesAt)}`;
 }
 
 /** "Founders Run Club" -> "founders-run-club": the default ?ref= for sign-ups from this event. */
@@ -116,7 +121,7 @@ export async function fetchMyCheckins(confirmedEventIds: string[], now = new Dat
   if (!confirmedEventIds.length) return [];
   const { data, error } = await supabase
     .from('events')
-    .select('id, title, venue_name, starts_at, ends_at, checkin_code')
+    .select('id, title, venue_name, starts_at, ends_at, checkin_code, late_window_until')
     .in('id', confirmedEventIds.slice(0, 200))
     .not('checkin_code', 'is', null);
   if (error || !data) return [];
@@ -130,7 +135,8 @@ export async function fetchMyCheckins(confirmedEventIds: string[], now = new Dat
         venueName: r.venue_name,
         startsAt,
         code: r.checkin_code as string,
-        connectUntil: new Date(end.getTime() + 72 * 3600_000),
+        // 72 hours after the end, or the event's late window if an admin set a later one.
+        connectUntil: new Date(Math.max(end.getTime() + 72 * 3600_000, r.late_window_until ? Date.parse(r.late_window_until) : 0)),
       };
     })
     .filter((c) => c.startsAt.getTime() - 3600_000 <= now.getTime() && now < c.connectUntil)

@@ -9,6 +9,9 @@ import SuggestEventSection from '@/components/SuggestEventSection';
 import ActivityFeed from '@/components/ActivityFeed';
 
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
+import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
+import SpotlightSection from '@/components/SpotlightSection';
+import { RACE_READY } from '@/lib/spotlight';
 import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
@@ -28,13 +31,16 @@ import { useEvents } from '@/context/EventsContext';
 import { Event, Participant } from '@/types/event';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Instagram, Linkedin, MessageCircle } from 'lucide-react';
+import { Instagram, Linkedin, Mail, MessageCircle } from 'lucide-react';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { getUserProfile, saveUserProfile } from '@/lib/userProfile';
 import { DEFAULT_FEED_FILTERS, FeedFilters } from '@/lib/feedFilters';
 import { getReflectionCandidate } from '@/lib/reflection';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { loadTagLinkNotice } from '@/lib/tagLinkNotice';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import InstallSyncButton from '@/components/InstallSyncButton';
+import { secondaryCta } from '@/lib/ctaStyles';
 import { useSearch } from '@/context/SearchContext';
 import { useAttending } from '@/context/AttendingContext';
 import EventCard from '@/components/EventCard';
@@ -181,6 +187,7 @@ const Index = () => {
   const [dmInitialId, setDmInitialId] = useState<string | null>(null);
   const [dmMetAt, setDmMetAt] = useState<string | null>(null);
   const [reflectionOpen, setReflectionOpen] = useState(false);
+  const beenToAnEvent = useBeenToAnEvent();
 
   // The most recent past event becomes the post-event reflection prompt.
   const latestPast = getReflectionCandidate(history, profile);
@@ -234,8 +241,14 @@ const Index = () => {
       next.delete('tag');
       setSearchParams(next, { replace: true });
     }
-    if (linkEvent) setReflectionOpen(true);
-    else setLinkTagId(null); // window closed or not their event: just the home page
+    if (linkEvent) {
+      setReflectionOpen(true);
+    } else {
+      // Window not open yet, closed, or not on this event's list: say which, then the home page.
+      const eventId = linkTagId;
+      setLinkTagId(null);
+      void loadTagLinkNotice(eventId).then(notice => toast({ ...notice, duration: 10000 }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkTagId, db.userId, db.ready, linkEvent]);
 
@@ -330,30 +343,30 @@ const Index = () => {
             </section>
           )}
 
-          {/* Top: tag who you clicked with, while the 72 hours after the event are open */}
+          {/* Top: rate the event and tag who you clicked with, while the 72 hours after it are open */}
           {cardEvent && !alreadyTagged && (
             <section className="py-6">
               <div className="container px-4 md:px-6">
                 <div className="max-w-5xl mx-auto rounded-2xl bg-[#F6E2CF]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-light tracking-[0.015em] text-foreground">
-                      Who did you click with at {cardEvent.title}?
+                      How was {cardEvent.title}?
                     </h3>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Tag up to 3 people you'd like to see again.
+                      Rate it and tag up to 3 people you'd like to see again.
                       {cardWindow && <span className="font-medium text-[#974B35]"> {timeLeftLabel(cardWindow.closesAt)}.</span>}
                     </p>
                   </div>
                   <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflectionOpen(true)}>
-                    Tag people
+                    Rate and tag
                   </Button>
                 </div>
               </div>
             </section>
           )}
 
-          {/* 0) First-run tutorial banner */}
-          <FeedSetupBanner interests={profileInterests} />
+          {/* 0) First-run tutorial banner: only until the member's first event */}
+          {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
           <HomeTour />
 
           {resumeEvent && (
@@ -382,16 +395,16 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* Community partner events (featured first): the same for every member; only
-              the Women only, LGBTQ+ and Pet friendly toggles apply */}
-          <FeaturedPartnerSection
-            filters={feedFilters}
+          {/* This week's spotlight, for members with its interests (São Silvestre build-up) */}
+          <SpotlightSection
+            spotlight={RACE_READY}
+            profileInterests={profileInterests}
             onAttend={handleAttend}
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* 2) One filter bar for the whole feed, pinned under the header */}
+          {/* 2) One filter bar for the whole feed, pinned under the header from the community partners down */}
           <HomeFilterBar
             value={feedFilters}
             onChange={setFeedFilters}
@@ -399,6 +412,22 @@ const Index = () => {
             onSaveInterests={saveInterests}
             interestsRef={barInterestsRef}
             inclusivityRef={barInclusivityRef}
+          />
+
+          {/* Community partner events: every partner with "My interests"; the bar's chips narrow them */}
+          <FeaturedPartnerSection
+            filters={feedFilters}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
+          />
+
+          {/* Recurring events where the people you follow show up: about people, so not filtered */}
+          <FriendsLoveSection
+            interests={profileInterests}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
           />
 
           {/* Thin week for these interests: the nearest interests that have events */}
@@ -433,14 +462,6 @@ const Index = () => {
           <PopularTrendingSection
             interests={profileInterests}
             feedFilters={feedFilters}
-            onAttend={handleAttend}
-            onParticipantClick={handleParticipantClick}
-            onOpenGroupChat={handleOpenGroupChat}
-          />
-
-          {/* 6) Where the people you follow show up: about people, so not filtered */}
-          <FriendsLoveSection
-            interests={profileInterests}
             onAttend={handleAttend}
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
@@ -491,7 +512,8 @@ const Index = () => {
           if (!open) setLinkTagId(null);
         }}
         onOpenDM={handleOpenDM}
-        startAt={linkEvent || due ? 'pick' : 'rate'}
+        // The banner starts with the rating; a "Tag people" email link goes straight to tagging.
+        startAt={linkEvent ? 'pick' : 'rate'}
       />
 
       <footer className="bg-secondary/50 py-8 mt-12">
@@ -506,12 +528,12 @@ const Index = () => {
             {[
               { href: 'https://www.linkedin.com/company/sync-find-your-people', label: 'SYNC on LinkedIn', Icon: Linkedin },
               { href: 'https://www.instagram.com/syncfindyourpeople', label: 'SYNC on Instagram', Icon: Instagram },
+              { href: 'mailto:hello@mail.sync-meetup.app', label: 'Email SYNC', Icon: Mail },
             ].map(({ href, label, Icon }) => (
               <a
                 key={href}
                 href={href}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...(href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
                 aria-label={label}
                 title={label}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#974B35] hover:bg-[#974B35]/10 hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -527,6 +549,13 @@ const Index = () => {
           >
             Send feedback
           </button>
+          <Link
+            to="/privacy"
+            className="mx-auto inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Privacy policy
+          </Link>
+          <InstallSyncButton className={secondaryCta} />
           <p className="text-xs text-muted-foreground mt-2">
             © 2026 SYNC. All rights reserved.
           </p>

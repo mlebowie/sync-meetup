@@ -128,7 +128,13 @@ export const AttendingProvider = ({ children }: { children: ReactNode }) => {
     const prev = savedToDb.current;
     savedToDb.current = attending;
     if (!db.userId || !db.ready || owner.current !== db.userId) return;
-    attending.forEach(id => { if (!db.attendance.has(id)) void registerAttendanceDb(id); });
+    attending.forEach(id => {
+      if (db.attendance.has(id)) return;
+      // An event that was deleted can't be saved: drop it from this device's list so it stops retrying.
+      void registerAttendanceDb(id).then(result => {
+        if (result === 'gone') setAttendingState(cur => { const next = new Set(cur); next.delete(id); return next; });
+      });
+    });
     prev.forEach(id => { if (!attending.has(id)) void unregisterAttendanceDb(id); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attending, db.userId, db.ready]);

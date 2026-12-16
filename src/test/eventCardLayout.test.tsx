@@ -61,5 +61,11 @@ describe('event card layouts', () => {
     expect(screen.queryByLabelText('Save to wishlist')).toBeNull();
     expect(screen.queryByLabelText('Share Board games night')).toBeNull();
     expect(screen.getAllByText('View more').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Invite a friend' }).length).toBeGreaterThan(0);
+  });
+
+  it('only the feature card offers an invite before you are going', () => {
+    renderCard();
+    expect(screen.queryByRole('button', { name: 'Invite a friend' })).toBeNull();
   });
 });

@@ -62,8 +62,9 @@ const FriendsLoveSection = ({ onAttend, onParticipantClick, onOpenGroupChat, int
   const [showAll, setShowAll] = useState(false);
   const visible = events;
 
-  // Only for members with connections: it's about where those people show up.
-  if (following.size === 0 || events.length === 0) return null;
+  // Shown to every member, new ones included: with no connections yet it lists
+  // recurring events from their interests, the easiest way to start a habit.
+  if (events.length === 0) return null;
 
   return (
     <section className="py-8 md:py-12">
@@ -73,7 +74,11 @@ const FriendsLoveSection = ({ onAttend, onParticipantClick, onOpenGroupChat, int
             <h2 className="text-xl md:text-2xl font-light tracking-[0.015em] text-foreground">
               Build a new habit and find your people
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">Events to go to regularly</p>
+            <p className="text-sm text-muted-foreground mt-1 max-w-prose">
+              Friendships grow from seeing the same faces again and again. Going to the same event each week
+              turns a room of strangers into people who know your name, and gives your week a steady rhythm
+              in a new city.
+            </p>
           </div>
           <button
             type="button"

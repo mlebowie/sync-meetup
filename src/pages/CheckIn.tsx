@@ -150,7 +150,7 @@ const CheckIn = () => {
       <EventSummary ev={ev} />
 
       <p className="text-base text-muted-foreground">
-        Check in to see who’s here and connect before you leave. It takes under a minute.
+        Don’t forget to check in to connect with those you had a great conversation with! It takes under a minute.
       </p>
 
       <div className="mt-auto flex flex-col gap-3 pt-4">

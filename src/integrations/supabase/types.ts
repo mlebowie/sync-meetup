@@ -56,6 +56,69 @@ export type Database = {
         Update: { created_at?: string; event_id?: string; id?: string; tagged_id?: string; tagger_id?: string }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          id: string
+          user_id: string
+          endpoint: string
+          p256dh: string
+          auth: string
+          user_agent: string | null
+          created_at: string
+          last_used_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          endpoint: string
+          p256dh: string
+          auth: string
+          user_agent?: string | null
+          created_at?: string
+          last_used_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          endpoint?: string
+          p256dh?: string
+          auth?: string
+          user_agent?: string | null
+          created_at?: string
+          last_used_at?: string | null
+        }
+        Relationships: []
+      }
+      event_reviews: {
+        Row: {
+          id: string
+          user_id: string
+          event_id: string
+          rating: string
+          review: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id?: string
+          event_id: string
+          rating: string
+          review?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          event_id?: string
+          rating?: string
+          review?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       event_suggestions: {
         Row: {
           created_at: string
@@ -277,6 +340,7 @@ export type Database = {
           capacity: number | null
           category: string | null
           checkin_code: string | null
+          late_window_until: string | null
           classified: boolean
           created_at: string
           description: string | null
@@ -330,6 +394,7 @@ export type Database = {
           capacity?: number | null
           category?: string | null
           checkin_code?: string | null
+          late_window_until?: string | null
           classified?: boolean
           created_at?: string
           description?: string | null
@@ -383,6 +448,7 @@ export type Database = {
           capacity?: number | null
           category?: string | null
           checkin_code?: string | null
+          late_window_until?: string | null
           classified?: boolean
           created_at?: string
           description?: string | null
@@ -444,6 +510,7 @@ export type Database = {
           photo: string | null
           email_opt_out: boolean | null
           email_reminders: boolean
+          email_weekly: boolean
           founding_member_no: number | null
           reminder_unsubscribe_token: string
           signup_ref: string | null
@@ -466,6 +533,7 @@ export type Database = {
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
+          email_weekly?: boolean
           founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
@@ -488,6 +556,7 @@ export type Database = {
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
+          email_weekly?: boolean
           founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
@@ -523,6 +592,33 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      save_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent: string }
+        Returns: undefined
+      }
+      admin_event_reviews: {
+        Args: { p_days_back?: number }
+        Returns: {
+          event_id: string
+          rating: string
+          review: string | null
+          name: string | null
+          photo: string | null
+          created_at: string
+        }[]
+      }
+      admin_attendance: {
+        Args: { p_days_back?: number }
+        Returns: {
+          event_id: string
+          title: string
+          starts_at: string
+          organizer_name: string | null
+          registered: number
+          turned_up: number
+          attendees: Json
+        }[]
+      }
       check_in: {
         Args: { p_code: string }
         Returns: string
@@ -553,6 +649,8 @@ export type Database = {
           first_name: string | null
           photo: string | null
           going_count: number
+          attended_count: number
+          shared_count: number
         }[]
       }
       ensure_checkin_code: {
@@ -583,7 +681,33 @@ export type Database = {
           unread: boolean
         }[]
       }
+      remove_connection: {
+        Args: { p_other_id: string; p_no_rematch?: boolean }
+        Returns: undefined
+      }
+      my_match_blocks: {
+        Args: never
+        Returns: { user_id: string; first_name: string | null; photo: string | null; created_at: string }[]
+      }
+      allow_rematch: {
+        Args: { p_other_id: string }
+        Returns: undefined
+      }
+      admin_match_blocks: {
+        Args: never
+        Returns: {
+          blocker_id: string
+          blocked_id: string
+          blocker_name: string | null
+          blocked_name: string | null
+          created_at: string
+        }[]
+      }
       unsubscribe_tag_reminders: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
+      unsubscribe_weekly_email: {
         Args: { p_token: string }
         Returns: boolean
       }
