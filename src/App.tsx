@@ -13,6 +13,7 @@ import CalendarPage from "./pages/CalendarPage";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
 import Unsubscribe from "./pages/Unsubscribe";
+import DeleteAccount from "./pages/DeleteAccount";
 import Privacy from "./pages/Privacy";
 import Signup from "./pages/Signup";
 import CuratePage from "./pages/CuratePage";
@@ -63,6 +64,7 @@ const App = () => (
                   <Route path="/login" element={<Login />} />
                   <Route path="/reset-password" element={<ResetPassword />} />
                   <Route path="/unsubscribe" element={<Unsubscribe />} />
+                  <Route path="/delete-account" element={<DeleteAccount />} />
                   <Route path="/privacy" element={<Privacy />} />
                   <Route path="/signup" element={<Signup />} />
                   <Route path="/profile" element={<RequireProfile><Profile /></RequireProfile>} />

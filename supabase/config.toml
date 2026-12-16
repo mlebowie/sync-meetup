@@ -20,3 +20,8 @@ verify_jwt = false
 # apps has no sign-in (the private token in the link says who).
 [functions.send-tag-reminders]
 verify_jwt = false
+
+# Delete account: the first step checks the member's own sign-in itself; the emailed link's
+# second step has no sign-in (the private token in the link says who).
+[functions.delete-account]
+verify_jwt = false

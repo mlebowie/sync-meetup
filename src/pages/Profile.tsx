@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
 import { primaryCta, secondaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
+import DeleteAccountDialog from '@/components/DeleteAccountDialog';
 import EmailRemindersSwitch from '@/components/EmailRemindersSwitch';
 import PushNotificationsSwitch from '@/components/PushNotificationsSwitch';
 import InstallSyncButton from '@/components/InstallSyncButton';
@@ -25,6 +26,7 @@ const Profile = () => {
   const [isDefault, setIsDefault] = useState<boolean>(() => !getUserProfile());
   const [editOpen, setEditOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -202,6 +204,16 @@ const Profile = () => {
           <button type="button" className={secondaryLink} onClick={() => setFeedbackOpen(true)}>
             Send feedback
           </button>
+          {/* Signed-in members only: a preview profile has no account to delete. */}
+          {!isDefault && (
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(true)}
+              className="mx-auto mt-8 flex min-h-11 items-center rounded px-3 text-sm text-muted-foreground underline underline-offset-4 hover:text-destructive"
+            >
+              Delete account
+            </button>
+          )}
         </div>
       </main>
       <EditProfileDialog
@@ -211,6 +223,7 @@ const Profile = () => {
         onSaved={handleSaveProfile}
       />
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      <DeleteAccountDialog open={deleteOpen} onOpenChange={setDeleteOpen} />
     </div>
   );
 };

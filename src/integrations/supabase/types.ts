@@ -672,6 +672,28 @@ export type Database = {
           unread: boolean
         }[]
       }
+      remove_connection: {
+        Args: { p_other_id: string; p_no_rematch?: boolean }
+        Returns: undefined
+      }
+      my_match_blocks: {
+        Args: never
+        Returns: { user_id: string; first_name: string | null; photo: string | null; created_at: string }[]
+      }
+      allow_rematch: {
+        Args: { p_other_id: string }
+        Returns: undefined
+      }
+      admin_match_blocks: {
+        Args: never
+        Returns: {
+          blocker_id: string
+          blocked_id: string
+          blocker_name: string | null
+          blocked_name: string | null
+          created_at: string
+        }[]
+      }
       unsubscribe_tag_reminders: {
         Args: { p_token: string }
         Returns: boolean

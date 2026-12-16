@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Search, Users, MapPin } from 'lucide-react';
 
@@ -10,7 +10,8 @@ import { useEvents } from '@/context/EventsContext';
 import { activitySteps } from '@/lib/memberStart';
 import { Button } from '@/components/ui/button';
 import { primaryCta } from '@/lib/ctaStyles';
-import { findPerson, useConnectionsDb } from '@/lib/connectionsDb';
+import { allowRematchDb, findPerson, loadMatchBlocksDb, MatchBlock, useConnectionsDb } from '@/lib/connectionsDb';
+import { useToast } from '@/hooks/use-toast';
 import ParticipantProfileDialog from '@/components/ParticipantProfileDialog';
 import { Participant } from '@/types/event';
 import ConnectionNoteField from '@/components/ConnectionNoteField';
@@ -42,6 +43,21 @@ const Connections = () => {
   const [taggedEventId, setTaggedEventId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [profileId, setProfileId] = useState<string | null>(null);
+  const { toast } = useToast();
+  // People you asked not to be matched with (after removing a connection). Only you see this.
+  const [blocks, setBlocks] = useState<MatchBlock[]>([]);
+  const reloadBlocks = useCallback(() => { void loadMatchBlocksDb().then(setBlocks); }, []);
+  // Reload when connections change (a connection was just removed from a profile).
+  useEffect(reloadBlocks, [reloadBlocks, db.userId, db.connections]);
+  const allowRematch = async (b: MatchBlock) => {
+    const error = await allowRematchDb(b.person.id);
+    if (error) {
+      toast({ title: "Couldn't update this", description: error, variant: 'destructive' });
+      return;
+    }
+    setBlocks(list => list.filter(x => x.person.id !== b.person.id));
+    toast({ title: `You can be matched with ${b.person.name.split(' ')[0]} again` });
+  };
   const enriched = useMemo<EnrichedParticipant[]>(() => {
     // Everyone you have tagged after an event: connected if they tagged you back, otherwise a private pending tag.
     const ids = new Set<string>(tags.map(t => t.participantId));
@@ -247,6 +263,30 @@ const Connections = () => {
               );
             })}
           </ul>
+        )}
+
+        {blocks.length > 0 && (
+          <section className="mt-10">
+            <h2 className="text-sm font-semibold text-foreground">Not matched with</h2>
+            <p className="text-xs text-muted-foreground mt-0.5 mb-3">
+              You won't see each other at events or be paired at matched events. Only you can see this list.
+            </p>
+            <ul className="space-y-2">
+              {blocks.map(b => (
+                <li key={b.person.id} className="flex items-center gap-3 p-3 rounded-xl border bg-card">
+                  <img src={b.person.avatar} alt="" className="h-9 w-9 rounded-full object-cover shrink-0" />
+                  <p className="flex-1 min-w-0 truncate text-sm">{b.person.name}</p>
+                  <button
+                    type="button"
+                    onClick={() => allowRematch(b)}
+                    className="text-xs text-primary font-medium hover:underline shrink-0"
+                  >
+                    Allow again
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {/* Connections only come from events, so the way to grow this list is the next event. */}

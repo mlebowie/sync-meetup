@@ -46,6 +46,28 @@ export interface AttendanceEvent {
   attendees: Attendee[];
 }
 
+export interface MatchBlockPair {
+  blocker_id: string;
+  blocked_id: string;
+  blocker_name: string | null;
+  blocked_name: string | null;
+}
+
+/** Pairs at this event who asked not to be matched, as "Ana Silva and Rui Costa". */
+export const blockedPairsAt = (attendees: Attendee[], blocks: MatchBlockPair[]): string[] => {
+  const here = new Set(attendees.map(a => a.user_id));
+  const seen = new Set<string>();
+  return blocks
+    .filter(b => here.has(b.blocker_id) && here.has(b.blocked_id))
+    .filter(b => {
+      const key = [b.blocker_id, b.blocked_id].sort().join(':');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map(b => `${b.blocker_name ?? 'A member'} and ${b.blocked_name ?? 'a member'}`);
+};
+
 const porto = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(iso).toLocaleString('en-GB', { ...opts, timeZone: 'Europe/Lisbon' });
 
@@ -66,6 +88,14 @@ export default function AttendancePanel() {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [blocks, setBlocks] = useState<MatchBlockPair[]>([]);
+
+  // Members who removed a connection and asked not to be matched again: never pair them.
+  useEffect(() => {
+    supabase.rpc('admin_match_blocks').then(({ data, error }) => {
+      if (!error && Array.isArray(data)) setBlocks(data as MatchBlockPair[]);
+    });
+  }, []);
 
   useEffect(() => {
     supabase.rpc('admin_event_reviews', { p_days_back: 90 }).then(({ data, error }) => {
@@ -208,6 +238,15 @@ export default function AttendancePanel() {
                           {r.review && <p className="text-muted-foreground">“{r.review}”</p>}
                         </li>
                       ))}
+                    </ul>
+                  </div>
+                )}
+
+                {isOpen && blockedPairsAt(ev.attendees, blocks).length > 0 && (
+                  <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                    <p className="text-sm font-semibold text-foreground">Don't pair</p>
+                    <ul className="mt-1 text-sm text-muted-foreground">
+                      {blockedPairsAt(ev.attendees, blocks).map(pair => <li key={pair}>{pair}</li>)}
                     </ul>
                   </div>
                 )}
