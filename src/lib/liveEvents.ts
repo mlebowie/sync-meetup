@@ -41,6 +41,8 @@ export interface EventRow {
   pet_friendly: boolean | null;
   good_first_event?: boolean | null;
   updated_at: string;
+  created_at?: string | null;
+  reviewed_at?: string | null;
 }
 
 const FALLBACK_IMAGE =
@@ -116,6 +118,8 @@ export function rowToEvent(row: EventRow): Event {
     partner: (row.tags ?? []).includes('sync-partner'),
     featured: (row.tags ?? []).includes('featured'),
     unlisted: (row.tags ?? []).includes('unlisted'),
+    // When it went into the feed: published in Curate, else when it was collected.
+    addedAt: row.reviewed_at || row.created_at ? new Date((row.reviewed_at || row.created_at) as string) : undefined,
     live: true,
     seriesId: row.series_key ?? undefined,
     recurrence: (row.recurrence as Recurrence) ?? 'one-off',

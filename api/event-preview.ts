@@ -76,7 +76,7 @@ export function applyPreview(indexHtml: string, tags: PreviewTags): string {
   for (const key of ['description', 'og:description', 'twitter:description']) html = setMeta(html, key, tags.description);
   for (const key of ['og:title', 'twitter:title']) html = setMeta(html, key, tags.title);
   html = setMeta(html, 'og:url', tags.url);
-    html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(tags.url)}" />`);
+  html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${escapeHtml(tags.url)}" />`);
   if (tags.image) {
     for (const key of ['og:image', 'twitter:image']) html = setMeta(html, key, tags.image);
     html = setMeta(html, 'og:image:alt', tags.title.replace(/ · SYNC$/, ''));
@@ -141,10 +141,11 @@ export async function GET(request: Request): Promise<Response> {
   let html = indexHtml;
   try {
     const event = await fetchEvent(url.searchParams.get('id') ?? '');
-      if (event) {
+    if (event) {
       const tags = previewTags(event, SITE_URL);
       html = applyPreview(indexHtml, tags).replace('</head>', `${eventJsonLd(event, tags.url)}\n  </head>`);
     }
+  } catch {
     // keep the normal page
   }
   return new Response(html, {

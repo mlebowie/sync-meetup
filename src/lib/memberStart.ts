@@ -215,3 +215,35 @@ export const pickHappeningToday = (
   if (today) return { event: today, today: true };
   return pool[0] ? { event: pool[0], today: false } : null;
 };
+
+/** How far back "Just added" looks. */
+export const JUST_ADDED_WINDOW_MS = DAY;
+
+/**
+ * Events published in the last 24 hours that a returning member hasn't registered for: upcoming,
+ * not full, in their interests, newest first. Leaves out the event already featured above.
+ */
+export const pickJustAdded = (
+  events: Event[],
+  interests: string[],
+  isAttending: (id: string) => boolean,
+  excludeId?: string,
+  now = Date.now(),
+  max = 10,
+): Event[] =>
+  events
+    .filter(
+      e =>
+        !!e.addedAt &&
+        e.addedAt.getTime() >= now - JUST_ADDED_WINDOW_MS &&
+        e.date.getTime() >= now &&
+        e.id !== excludeId &&
+        !e.unlisted &&
+        !isAttending(e.id) &&
+        (e.maxParticipants <= 0 || e.currentParticipants < e.maxParticipants) &&
+        matchesInterests(e, interests),
+    )
+    .sort((a, b) => b.addedAt!.getTime() - a.addedAt!.getTime())
+    // One date per repeating event.
+    .filter((e, i, list) => !e.seriesId || list.findIndex(x => x.seriesId === e.seriesId) === i)
+    .slice(0, max);
