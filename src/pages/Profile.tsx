@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Globe, Users, Pencil } from 'lucide-react';
-import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
+import { primaryCta, secondaryCta, secondaryLink } from '@/lib/ctaStyles';
 import FeedbackDialog from '@/components/FeedbackDialog';
 import EmailRemindersSwitch from '@/components/EmailRemindersSwitch';
 import PushNotificationsSwitch from '@/components/PushNotificationsSwitch';
+import InstallSyncButton from '@/components/InstallSyncButton';
 import FoundingMemberBadge from '@/components/FoundingMemberBadge';
 import { inviteToSync } from '@/lib/inviteToSync';
 import Header from '@/components/Header';
@@ -178,10 +179,17 @@ const Profile = () => {
           <PushNotificationsSwitch />
         </div>
 
+        {/* Install SYNC as an app: Chrome's prompt, or the Home Screen steps on iPhone. Hidden once installed. */}
+        <InstallSyncButton
+          wrapperClassName="mt-12 text-center"
+          intro="Open SYNC like an app, straight from your Home Screen."
+          className={secondaryCta}
+        />
+
         {/* Invite friends: the phone's share sheet with a link to SYNC. */}
         <div className="mt-12 text-center">
           <p className="text-sm text-muted-foreground">Know someone new to Porto?</p>
-          <button type="button" className={secondaryLink} onClick={() => inviteToSync(toast)}>
+          <button type="button" className={secondaryCta} onClick={() => inviteToSync(toast)}>
             Invite them to SYNC
           </button>
         </div>
