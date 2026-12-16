@@ -5,7 +5,7 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from '@/components/ui/alert-dialog';
-import { Bell, UserPlus, Tag, Star, Ticket, MessageCircle } from 'lucide-react';
+import { Bell, UserPlus, Tag, Star, Ticket, MessageCircle, MessageSquareText } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { useSocial } from '@/context/SocialContext';
@@ -19,7 +19,7 @@ import { Event } from '@/types/event';
 import { formatDistanceToNow } from 'date-fns';
 import { getTestRecaps, subscribeTestRecaps } from '@/lib/testMode';
 
-type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan';
+type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan' | 'message';
 interface Notif {
   id: string;
   type: NotifType;
@@ -39,6 +39,7 @@ const iconFor = (t: NotifType) => {
     case 'rate': return <Star className={cls} />;
     case 'waitlist': return <Ticket className={cls} />;
     case 'plan': return <MessageCircle className={cls} />;
+    case 'message': return <MessageSquareText className={cls} />;
   }
 };
 
@@ -48,6 +49,7 @@ const tint: Record<NotifType, string> = {
   rate: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   waitlist: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
   plan: 'bg-[#C1694F]/10 text-[#974B35]',
+  message: 'bg-[#C1694F]/10 text-[#974B35]',
 };
 
 interface Props {
@@ -103,6 +105,27 @@ const NotificationsPopover = ({
     return out;
   }, [connectionIds, tags, dms, currentUser.id, db.people, db.connections]);
 
+  // Unread messages from connections: one line per chat, never what the message says.
+  const messageNotifs = useMemo<Notif[]>(() => {
+    const out: Notif[] = [];
+    db.connections.forEach(c => {
+      if (!c.unread || !c.lastMessageAt) return;
+      const person = findPerson(c.otherId);
+      const first = person?.name.split(' ')[0] || 'A connection';
+      out.push({
+        // The time is part of the id, so a newer message shows again after this one was cleared.
+        id: `message-${c.otherId}-${c.lastMessageAt.getTime()}`,
+        type: 'message',
+        title: `${first} sent you a message`,
+        body: 'Tap to read and reply.',
+        when: c.lastMessageAt,
+        read: false,
+        participantId: c.otherId,
+      });
+    });
+    return out;
+  }, [db.connections, db.people]);
+
   // Test mode: "How was it?" notifications that arrive 10 seconds after registering (src/lib/testMode.ts).
   const testRecapList = useSyncExternalStore(subscribeTestRecaps, getTestRecaps);
   const testRecaps = useMemo<Notif[]>(
@@ -151,7 +174,7 @@ const NotificationsPopover = ({
     });
 
     // Test-mode recaps always show.
-    const tests = [...testRecaps, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
+    const tests = [...messageNotifs, ...testRecaps, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
 
     // No notifications until the member has registered for and attended an event.
     if (!attendedPast) return tests.sort((a, b) => b.when.getTime() - a.when.getTime());
@@ -182,12 +205,12 @@ const NotificationsPopover = ({
     return [...tests, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
     // mockEvents is a dependency so notifications point at live events once they load.
-  }, [attending, dismissed, mockEvents, testRecaps, planReminders, db.toTag, db.events, db.userId, db.signals]);
+  }, [attending, dismissed, mockEvents, testRecaps, planReminders, messageNotifs, db.toTag, db.events, db.userId, db.signals]);
 
   const unread = notifications.length;
 
   const handleClick = (n: Notif) => {
-    if (n.type === 'plan' && n.participantId) {
+    if ((n.type === 'plan' || n.type === 'message') && n.participantId) {
       // Open the chat with them (the home page opens messages from ?messages=1&with=<id>).
       setDismissed(prev => new Set(prev).add(n.id));
       onOpenChange(false);
