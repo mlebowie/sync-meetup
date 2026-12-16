@@ -31,6 +31,8 @@ export interface Participant {
   recurringSeries?: string[];
   /** Total events attended (used to show momentum / consistency) */
   totalAttended?: number;
+  /** Past events you and this member were both registered for (from the database). */
+  sharedEvents?: number;
   /** Detailed recent attendance history (drives last-attended card, map, feed) */
   recentHistory?: PastAttendance[];
   /** Social media handles, shown as icons on their profile to their connections only */
