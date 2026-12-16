@@ -39,6 +39,7 @@ import { DEFAULT_FEED_FILTERS, FeedFilters } from '@/lib/feedFilters';
 import { getReflectionCandidate } from '@/lib/reflection';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import InstallSyncButton from '@/components/InstallSyncButton';
+import { secondaryCta } from '@/lib/ctaStyles';
 import { useSearch } from '@/context/SearchContext';
 import { useAttending } from '@/context/AttendingContext';
 import EventCard from '@/components/EventCard';
@@ -537,7 +538,7 @@ const Index = () => {
           >
             Privacy policy
           </Link>
-          <InstallSyncButton className="mx-auto inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <InstallSyncButton className={secondaryCta} />
           <p className="text-xs text-muted-foreground mt-2">
             © 2026 SYNC. All rights reserved.
           </p>
