@@ -25,15 +25,16 @@ import PartnerLinksDialog from '@/components/PartnerLinksDialog';
 import RemoveEventDialog from '@/components/RemoveEventDialog';
 import PartnerSubmissionsPanel from '@/components/PartnerSubmissionsPanel';
 import EventSuggestionsPanel from '@/components/EventSuggestionsPanel';
+import AdminPushPanel from '@/components/AdminPushPanel';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
 import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
 import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImagePlus, Link2, QrCode } from 'lucide-react';
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 /** The tabs: the three review states, plus partner submissions (pending, sent via /submit). */
-type CurateTab = ReviewStatus | 'partners' | 'suggestions' | 'attendance';
+type CurateTab = ReviewStatus | 'partners' | 'suggestions' | 'attendance' | 'notify';
 // Tabs with their own panel: the event list, source filter and Publish all don't apply.
-const PANEL_TABS: CurateTab[] = ['partners', 'suggestions', 'attendance'];
+const PANEL_TABS: CurateTab[] = ['partners', 'suggestions', 'attendance', 'notify'];
 
 interface Row {
   id: string;
@@ -604,6 +605,7 @@ const CuratePage = () => {
               <TabsTrigger value="approved">Published</TabsTrigger>
               <TabsTrigger value="rejected">Hidden</TabsTrigger>
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
+              <TabsTrigger value="notify">Notify</TabsTrigger>
             </TabsList>
             <div className={`flex items-center gap-2 ${PANEL_TABS.includes(tab) ? 'hidden' : ''}`}>
               <Select value={sourceFilter} onValueChange={setSourceFilter}>
@@ -643,6 +645,10 @@ const CuratePage = () => {
 
           <TabsContent value="attendance" className="mt-5">
             {tab === 'attendance' && <AttendancePanel />}
+          </TabsContent>
+
+          <TabsContent value="notify" className="mt-5">
+            {tab === 'notify' && <AdminPushPanel />}
           </TabsContent>
 
           <TabsContent value={PANEL_TABS.includes(tab) ? '__none' : tab} className="mt-5 space-y-4">

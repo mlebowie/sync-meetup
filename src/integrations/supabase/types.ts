@@ -610,6 +610,36 @@ export type Database = {
           created_at: string
         }[]
       }
+      admin_push_log: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          title: string
+          body: string
+          url: string
+          recipients: number
+          everyone: boolean
+          created_at: string
+          sent_at: string | null
+          members: number | null
+          devices: number | null
+          delivered: number | null
+        }[]
+      }
+      admin_push_members: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_id: string
+          name: string | null
+          photo: string | null
+          founding_member_no: number | null
+          devices: number
+        }[]
+      }
+      admin_send_push: {
+        Args: { p_title: string; p_body: string; p_url?: string; p_user_ids?: string[] | null }
+        Returns: string
+      }
       admin_attendance: {
         Args: { p_days_back?: number }
         Returns: {

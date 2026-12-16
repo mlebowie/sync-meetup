@@ -34,7 +34,7 @@ import {
   buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail, buildWeeklyEmail, fillCampaignEmail,
   type CampaignEmail, type ConnectionNote, type Reminder, type TicketReminder, type WeeklyDigest,
 } from './email.ts';
-import { buildEventReminderPush, buildMessagePush, buildTagPush, type EventReminder, type TagPush } from './push.ts';
+import { buildEventReminderPush, buildMessagePush, buildTagPush, fillAdminPush, type EventReminder, type TagPush } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -86,6 +86,11 @@ Deno.serve(async req => {
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
   // Every 10 minutes: reminders before events (public.run_event_reminders()).
   if (body?.event_reminders === true) return json(await sendEventReminders(db));
+  // A notification sent from the Notify tab on /curate (public.admin_send_push()).
+  if (typeof body?.admin_push_id === 'string') {
+    if (!UUID.test(body.admin_push_id)) return json({ error: 'Bad push id' }, 400);
+    return json(await sendAdminPush(db, body.admin_push_id));
+  }
   if (typeof body?.message_id === 'string') {
     if (!UUID.test(body.message_id)) return json({ error: 'Bad message id' }, 400);
     return json(await sendMessagePush(db, body.message_id));
@@ -387,4 +392,27 @@ async function sendEventReminders(db: ReturnType<typeof createClient>) {
     }
   }
   return { due: due.length, sent, failed };
+/** Delivers one notification from the Notify tab, then records how many devices took it. */
+async function sendAdminPush(db: ReturnType<typeof createClient>, pushId: string) {
+  const { data: row } = await db.from('admin_pushes').select('title, body, url, sent_at').eq('id', pushId).maybeSingle();
+  if (!row) return { error: 'No such notification' };
+  if (row.sent_at) return { skipped: 'Already sent' };
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { skipped: 'VAPID keys are not set' };
+  const { data, error } = await db.rpc('admin_push_targets', { p_push_id: pushId });
+  if (error) return { error: error.message };
+  const targets = (data ?? []) as { first_name: string | null; founding_member_no: number | null; subscriptions: PushSub[] }[];
+  let devices = 0;
+  let delivered = 0;
+  const failed: string[] = [];
+  for (const t of targets) {
+    const message = { title: fillAdminPush(row.title, t), body: fillAdminPush(row.body, t), url: row.url };
+    const r = await pushToDevices(db, t.subscriptions, message, 24 * 3600);
+    devices += t.subscriptions.length;
+    delivered += r.delivered;
+    failed.push(...r.failed);
+  }
+  await db.from('admin_pushes')
+    .update({ sent_at: new Date().toISOString(), members: targets.length, devices, delivered })
+    .eq('id', pushId);
+  return { members: targets.length, devices, delivered, failed };
 }

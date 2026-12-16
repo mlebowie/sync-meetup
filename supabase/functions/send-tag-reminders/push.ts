@@ -81,4 +81,12 @@ export function buildEventReminderPush(r: EventReminder) {
     body: `Starts at ${r.starts_label}${where}.`,
     url,
   };
+/** Fills {first_name} and {member_no} in a message from the Notify tab on /curate. */
+export function fillAdminPush(text: string, m: { first_name: string | null; founding_member_no: number | null }) {
+  return text
+    .replace(/\{first_name\}/g, m.first_name?.trim() || 'there')
+    .replace(/\{member_no\}/g, m.founding_member_no != null ? String(m.founding_member_no) : '')
+    .replace(/\s+([,.!?])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
