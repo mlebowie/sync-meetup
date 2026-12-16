@@ -4,7 +4,7 @@
 // "Ana is waiting for your reply" after 5 days without an answer
 // (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
 // On Mondays, the opt-in "This week in Porto for you" email
-// (public.due_weekly_emails(), supabase/migrations/20261214120000_weekly_porto_email.sql).
+// (public.due_weekly_emails(), supabase/migrations/20261216190000_weekly_porto_email.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Also called for each new chat message with {"message_id": ...} (public.messages_request_push(),
 // supabase/migrations/20261216120000_message_push.sql): sends only that message's push.
