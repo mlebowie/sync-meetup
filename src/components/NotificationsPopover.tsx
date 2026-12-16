@@ -239,7 +239,7 @@ const NotificationsPopover = ({
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[360px] p-0">
+        <PopoverContent align="end" collisionPadding={8} className="w-[min(360px,calc(100vw-16px))] p-0">
           <div className="flex items-center justify-between px-4 py-3 border-b">
             <h3 className="font-semibold text-sm">Notifications</h3>
             {notifications.length > 0 && (
@@ -258,7 +258,9 @@ const NotificationsPopover = ({
           <div className="max-h-[420px] overflow-y-auto">
             {notifications.length === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-                You're all caught up 🎉
+                {attending.size === 0
+                  ? 'Nothing here yet. After an event you registered for, this is where you rate it and tag the people you met.'
+                  : 'You’re all caught up 🎉'}
               </div>
             ) : notifications.map(n => (
               <button
