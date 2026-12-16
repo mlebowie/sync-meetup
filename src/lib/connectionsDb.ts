@@ -78,6 +78,11 @@ const subscribe = (l: () => void) => {
 export const getConnectionsDb = () => state;
 export const useConnectionsDb = () => useSyncExternalStore(subscribe, getConnectionsDb, getConnectionsDb);
 
+/** How many chats have a message the member hasn't read (for the Messages icon). */
+export const unreadChatCount = (s: ConnectionsDbState): number =>
+  [...s.connections.values()].filter(c => c.unread).length;
+
+
 /** A placeholder face for members without a photo: their initial on a warm background. */
 const initialAvatar = (name: string) => {
   const letter = (name.trim()[0] ?? '?').toUpperCase();

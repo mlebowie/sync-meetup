@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Event, Participant } from '@/types/event';
 import { useEvents } from '@/context/EventsContext';
-import { FeedFilters } from '@/lib/feedFilters';
+import { FeedFilters, applyFeedFilters } from '@/lib/feedFilters';
 import { nextOfEachSeries } from '@/lib/series';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
 
 interface Props {
-  /** Only the inclusivity toggles apply here (Women only, LGBTQ+, Pet friendly). */
+  /** The home filter bar. Interest chips apply once one is picked; with "My interests" every partner shows. */
   filters?: FeedFilters;
   onAttend: (id: string) => void;
   onParticipantClick?: (p: Participant) => void;
@@ -40,9 +40,9 @@ const chip = (active: boolean) =>
 
 /**
  * Upcoming events from SYNC's community partners (the `sync-partner` tag),
- * soonest first. Shown to every member whatever
- * their interests; a member's Women only, LGBTQ+ and Pet friendly toggles still
- * apply. Hidden while the sample set is showing or when no partner event is
+ * soonest first. Every partner shows while "My interests" is on; picking interest
+ * chips, a time, a group size or the Women only, LGBTQ+ and Pet friendly toggles
+ * narrows them like the rest of the feed. Hidden while the sample set is showing or when no partner event is
  * coming up.
  */
 const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: Props) => {
@@ -53,15 +53,12 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
   const allPartnerEvents = useMemo(() => {
     if (!isLive) return [];
     const now = Date.now();
-    return events
-      .filter(e => e.partner && e.date.getTime() >= now - 30 * 60 * 1000)
-      .filter(e => !filters?.womenOnly || e.womenOnly)
-      .filter(e => !filters?.lgbtqFriendly || e.lgbtqFriendly)
-      .filter(e => !filters?.petFriendly || e.petFriendly)
+    const upcoming = events.filter(e => e.partner && e.date.getTime() >= now - 30 * 60 * 1000);
+    return (filters ? applyFeedFilters(upcoming, filters, [], { allInterestsByDefault: true }) : upcoming)
       // A recurring event shows once: its next date (the card says how often it repeats).
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .filter(nextOfEachSeries());
-  }, [events, isLive, filters?.womenOnly, filters?.lgbtqFriendly, filters?.petFriendly]);
+  }, [events, isLive, filters]);
 
   const partners = useMemo(() => partnerNames(allPartnerEvents), [allPartnerEvents]);
   // A partner whose events have all gone (or been filtered out) falls back to every partner.

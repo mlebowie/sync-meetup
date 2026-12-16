@@ -103,7 +103,6 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const cardRef = useRef<HTMLDivElement>(null);
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const wishlisted = isWishlisted(event.id);
-  const familiarCount = guest ? 0 : event.participants.filter(p => crossedPathsWith(p.id) > 0).length;
   const isFull = event.maxParticipants > 0 && event.currentParticipants >= event.maxParticipants;
   const primaryLabel = isAttending
     ? (cancelArmed ? 'Cancel registration?' : 'Attending')
@@ -132,6 +131,8 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // Wait until the new account's registrations have loaded from the database: that load replaces this
   // device's list, so a registration made before it would show "You're registered" and then vanish.
   const db = useConnectionsDb();
+  // Familiar faces: people you've been to past events with (from the database), never yourself.
+  const familiarCount = guest ? 0 : event.participants.filter(p => p.id !== db.userId && (p.sharedEvents ?? crossedPathsWith(p.id)) > 0).length;
   const accountLoaded = !!db.userId && db.ready;
   useEffect(() => {
     if (guest || !accountLoaded) return;

@@ -45,3 +45,13 @@ export function buildTagPush(p: TagPush, opts: { now: number }) {
     url,
   };
 }
+
+/** "Ana sent you a message": never what it says. Opens the chat with them. */
+export function buildMessagePush(m: { sender_id: string; sender_first_name: string | null }) {
+  const who = m.sender_first_name?.trim() || 'A connection';
+  return {
+    title: `${who} sent you a message`,
+    body: 'Tap to read and reply.',
+    url: `/?messages=1&with=${encodeURIComponent(m.sender_id)}`,
+  };
+}

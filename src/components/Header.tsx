@@ -16,8 +16,8 @@ import { useSearch } from '@/context/SearchContext';
 import HeaderSearch from './HeaderSearch';
 import FeedbackDialog from './FeedbackDialog';
 import { getUserProfile } from '@/lib/userProfile';
-import { useAttending } from '@/context/AttendingContext';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import { unreadChatCount, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface HeaderProps {
   onOpenMessages?: () => void;
@@ -64,10 +64,10 @@ const useHeaderPosition = () => {
 };
 
 const Header = ({ onOpenMessages }: HeaderProps) => {
+  const unreadChats = unreadChatCount(useConnectionsDb());
   const [notifOpen, setNotifOpen] = useState(false);
   const [isGuest, setIsGuest] = useState(() => !getUserProfile());
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const { attending } = useAttending();
 
   // Tablets and phones: search opened from the bottom bar, pinned under this header.
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -96,8 +96,9 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
     return () => window.removeEventListener('sync:profile-changed', sync);
   }, []);
 
-  // Notifications only start once a registered user has signed up for their first event
-  const showNotifications = !isGuest && attending.size > 0;
+  // Every signed-in member sees the bell, so it's there on any device from the start; before their
+  // first event it explains what will show up.
+  const showNotifications = !isGuest;
   // Light icons over the hero photo; cream on the dark sage bar everywhere else.
   const iconTone = overHero
     ? 'text-hero-foreground hover:bg-[hsl(0_0%_100%/0.12)] hover:text-hero-foreground'
@@ -162,8 +163,23 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
             // calendar stay; search, messages and profile move to the bottom bar.
             <>
               <HeaderSearch triggerClassName={`hidden lg:inline-flex ${iconTone}`} />
-              <Button variant="ghost" size="icon" className={`hidden lg:inline-flex ${iconTone}`} onClick={onOpenMessages} title="Messages">
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`relative hidden lg:inline-flex ${iconTone}`}
+                onClick={onOpenMessages}
+                title="Messages"
+                aria-label={unreadChats > 0 ? `Messages, ${unreadChats} unread` : 'Messages'}
+              >
                 <MessageCircle className="h-5 w-5" />
+                {unreadChats > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#FFF5E8] text-[#586964] text-[10px] font-semibold leading-4 text-center"
+                  >
+                    {unreadChats > 9 ? '9+' : unreadChats}
+                  </span>
+                )}
               </Button>
               {showNotifications && (
                 <NotificationsPopover

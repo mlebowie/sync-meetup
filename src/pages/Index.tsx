@@ -38,6 +38,8 @@ import { getUserProfile, saveUserProfile } from '@/lib/userProfile';
 import { DEFAULT_FEED_FILTERS, FeedFilters } from '@/lib/feedFilters';
 import { getReflectionCandidate } from '@/lib/reflection';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import InstallSyncButton from '@/components/InstallSyncButton';
+import { secondaryCta } from '@/lib/ctaStyles';
 import { useSearch } from '@/context/SearchContext';
 import { useAttending } from '@/context/AttendingContext';
 import EventCard from '@/components/EventCard';
@@ -384,8 +386,17 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* Community partner events (featured first): the same for every member; only
-              the Women only, LGBTQ+ and Pet friendly toggles apply */}
+          {/* 2) One filter bar for the whole feed, pinned under the header from the community partners down */}
+          <HomeFilterBar
+            value={feedFilters}
+            onChange={setFeedFilters}
+            profileInterests={profileInterests}
+            onSaveInterests={saveInterests}
+            interestsRef={barInterestsRef}
+            inclusivityRef={barInclusivityRef}
+          />
+
+          {/* Community partner events: every partner with "My interests"; the bar's chips narrow them */}
           <FeaturedPartnerSection
             filters={feedFilters}
             onAttend={handleAttend}
@@ -399,16 +410,6 @@ const Index = () => {
             onAttend={handleAttend}
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
-          />
-
-          {/* 2) One filter bar for the whole feed, pinned under the header */}
-          <HomeFilterBar
-            value={feedFilters}
-            onChange={setFeedFilters}
-            profileInterests={profileInterests}
-            onSaveInterests={saveInterests}
-            interestsRef={barInterestsRef}
-            inclusivityRef={barInclusivityRef}
           />
 
           {/* Thin week for these interests: the nearest interests that have events */}
@@ -536,6 +537,7 @@ const Index = () => {
           >
             Privacy policy
           </Link>
+          <InstallSyncButton className={secondaryCta} />
           <p className="text-xs text-muted-foreground mt-2">
             © 2026 SYNC. All rights reserved.
           </p>
