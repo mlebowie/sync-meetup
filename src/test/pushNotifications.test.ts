@@ -55,3 +55,17 @@ describe('message push', () => {
     expect(buildMessagePush({ sender_id: 'x', sender_first_name: null }).title).toBe('A connection sent you a message');
   });
 });
+
+describe('event reminder pushes', () => {
+  it('24 hours before: day, time and place, opening the event', async () => {
+    const { buildEventReminderPush } = await import('../../supabase/functions/send-tag-reminders/push');
+    const p = buildEventReminderPush({ event_id: 'e1', kind: 'day', title: 'Sunset Run', starts_label: '19:00', day_label: 'Tomorrow', place: 'Parque da Cidade' });
+    expect(p).toEqual({ title: 'Tomorrow: Sunset Run', body: 'Starts at 19:00 at Parque da Cidade.', url: '/?event=e1' });
+  });
+  it('an hour before: start time, and check-in', async () => {
+    const { buildEventReminderPush } = await import('../../supabase/functions/send-tag-reminders/push');
+    const p = buildEventReminderPush({ event_id: 'e1', kind: 'hour', title: 'Sunset Run', starts_label: '19:00', day_label: 'Today', place: null });
+    expect(p.title).toBe('Sunset Run starts at 19:00');
+    expect(p.body).toBe('See you there. Check in on SYNC when you arrive.');
+  });
+});

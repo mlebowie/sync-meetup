@@ -10,6 +10,8 @@
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Also called for each new chat message with {"message_id": ...} (public.messages_request_push(),
 // supabase/migrations/20261216120000_message_push.sql): sends only that message's push.
+// And every 10 minutes with {"event_reminders": true}: pushes 24 hours and 1 hour before events
+// (supabase/migrations/20261217120000_event_reminder_pushes.sql).
 // Who is due, and when, is decided by public.due_tag_reminders(); see
 // supabase/migrations/20261204120000_tag_reminder_emails.sql.
 //
@@ -31,7 +33,7 @@ import {
   buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail, buildWeeklyEmail,
   type ConnectionNote, type Reminder, type TicketReminder, type WeeklyDigest,
 } from './email.ts';
-import { buildMessagePush, buildTagPush, type TagPush } from './push.ts';
+import { buildEventReminderPush, buildMessagePush, buildTagPush, type EventReminder, type TagPush } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -81,6 +83,8 @@ Deno.serve(async req => {
 
   // A new chat message: its push only, then done.
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  // Every 10 minutes: reminders before events (public.run_event_reminders()).
+  if (body?.event_reminders === true) return json(await sendEventReminders(db));
   if (typeof body?.message_id === 'string') {
     if (!UUID.test(body.message_id)) return json({ error: 'Bad message id' }, 400);
     return json(await sendMessagePush(db, body.message_id));
@@ -340,4 +344,27 @@ async function sendMessagePush(db: ReturnType<typeof createClient>, messageId: s
   const results = [];
   for (const t of targets) results.push(await pushToDevices(db, t.subscriptions, buildMessagePush(t), 24 * 3600));
   return { targets: targets.length, results };
+}
+
+/** Pushes 24 hours and 1 hour before events members registered for; each one recorded once delivered. */
+async function sendEventReminders(db: ReturnType<typeof createClient>) {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { skipped: 'VAPID keys are not set' };
+  const { data, error } = await db.rpc('due_event_reminder_pushes');
+  if (error) return { error: error.message };
+  const due = (data ?? []) as (EventReminder & { user_id: string; subscriptions: PushSub[] })[];
+  let sent = 0;
+  const failed: string[] = [];
+  for (const r of due) {
+    const res = await pushToDevices(db, r.subscriptions, buildEventReminderPush(r), r.kind === 'hour' ? 3600 : 12 * 3600);
+    failed.push(...res.failed.map(f => `${r.event_id}:${r.kind}:${f}`));
+    // Recorded when a device took it, or when every device was gone, so it isn't retried forever.
+    if (res.delivered > 0 || res.removed === r.subscriptions.length) {
+      await db.from('event_reminder_pushes').upsert(
+        { user_id: r.user_id, event_id: r.event_id, kind: r.kind },
+        { onConflict: 'user_id,event_id,kind', ignoreDuplicates: true },
+      );
+      if (res.delivered > 0) sent += 1;
+    }
+  }
+  return { due: due.length, sent, failed };
 }

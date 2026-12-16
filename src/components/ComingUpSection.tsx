@@ -1,13 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import syncLogo from '@/assets/sync-logo.png';
-import { Calendar, MapPin, Clock, Bell, Mail, X, Check, Eye, Send, CalendarPlus, Share2, Apple, MessageCircle, Link2, Users, UserPlus } from 'lucide-react';
+import { Calendar, MapPin, Clock, Bell, Mail, X, Eye, CalendarPlus, Share2, Apple, MessageCircle, Link2, Users, UserPlus } from 'lucide-react';
+import { pushState, type PushState } from '@/lib/push';
 import { Event } from '@/types/event';
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { useAttending, ReminderMethod } from '@/context/AttendingContext';
-import { cn } from '@/lib/utils';
+import { useAttending } from '@/context/AttendingContext';
 import { useToast } from '@/hooks/use-toast';
 import EventDetailsModal from '@/components/EventDetailsModal';
 import CancelRegistrationDialog, { registrationCancelledToast } from '@/components/CancelRegistrationDialog';
@@ -23,7 +22,7 @@ interface Props {
 }
 
 const ComingUpSection = ({ allEvents }: Props) => {
-  const { getAttendingEvents, getPrefs, updatePrefs, setAttending } = useAttending();
+  const { getAttendingEvents, setAttending } = useAttending();
 
   const events = useMemo(() => {
     const now = Date.now();
@@ -54,8 +53,6 @@ const ComingUpSection = ({ allEvents }: Props) => {
             <ComingUpCard
               key={event.id}
               event={event}
-              prefs={getPrefs(event.id)}
-              onUpdate={(patch) => updatePrefs(event.id, patch)}
               onRemove={() => setAttending(event.id, false)}
             />
           ))}
@@ -67,14 +64,34 @@ const ComingUpSection = ({ allEvents }: Props) => {
 
 interface CardProps {
   event: Event;
-  prefs: ReturnType<ReturnType<typeof useAttending>['getPrefs']>;
-  onUpdate: (patch: Partial<{ reminder: ReminderMethod; push: boolean; contact: string }>) => void;
   onRemove: () => void;
 }
 
-const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
-  const [showContact, setShowContact] = useState(prefs.reminder !== 'none');
-  const [submitted, setSubmitted] = useState(false);
+/** The reminders SYNC really sends: notifications 24 hours and 1 hour before, on devices that have them on. */
+export const EventReminderNote = () => {
+  const [state, setState] = useState<PushState | null>(null);
+  useEffect(() => {
+    let live = true;
+    pushState().then(s => live && setState(s)).catch(() => live && setState('unsupported'));
+    return () => { live = false; };
+  }, []);
+  if (!state) return null;
+  return (
+    <div className="flex items-start gap-2 text-xs">
+      <Bell className="h-4 w-4 text-primary shrink-0" />
+      {state === 'on' ? (
+        <p>You'll get a notification 24 hours and 1 hour before it starts.</p>
+      ) : (
+        <p>
+          Get a notification 24 hours and 1 hour before it starts.{' '}
+          <Link to="/profile" className="font-medium text-primary hover:underline">Turn on notifications</Link>
+        </p>
+      )}
+    </div>
+  );
+};
+
+const ComingUpCard = ({ event, onRemove }: CardProps) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -85,31 +102,6 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
   const copyLink = async () => {
     await navigator.clipboard.writeText(`${share.text} ${share.url}`);
     toast({ title: 'Link copied', description: 'Share it anywhere.' });
-  };
-
-  // Text (SMS) reminders are hidden: they cost money per message. An older saved "Text" choice shows as Off.
-  const reminder: ReminderMethod = prefs.reminder === 'sms' ? 'none' : prefs.reminder;
-
-  const pickReminder = (method: ReminderMethod) => {
-    onUpdate({ reminder: method });
-    setShowContact(method !== 'none');
-    setSubmitted(false);
-  };
-
-  const handleSubmitReminder = () => {
-    if (!prefs.contact || prefs.contact.trim().length === 0) {
-      toast({
-        title: 'Contact info needed',
-        description: 'Add an email address to receive your reminder.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    setSubmitted(true);
-    toast({
-      title: '24-hour reminder set',
-      description: `We'll email you 24 hours before "${event.title}".`,
-    });
   };
 
   // Same as the event cards: ask first, then cancel and say the organiser has been told.
@@ -241,57 +233,7 @@ const ComingUpCard = ({ event, prefs, onUpdate, onRemove }: CardProps) => {
         </div>
 
         <div className="mt-3 pt-3 border-t space-y-3">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground mb-1.5">Set a 24 hour reminder</p>
-            <div className="flex gap-1.5">
-              {(['none', 'email'] as ReminderMethod[]).map(m => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => pickReminder(m)}
-                  className={cn(
-                    'flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
-                    reminder === m
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background text-muted-foreground border-border hover:bg-muted'
-                  )}
-                >
-                  {m === 'email' && <Mail className="h-3 w-3" />}
-                  {m === 'none' ? 'Off' : 'Email'}
-                </button>
-              ))}
-            </div>
-            {showContact && reminder !== 'none' && (
-              <div className="mt-2 flex gap-1.5">
-                <Input
-                  className="h-8 text-xs"
-                  placeholder="Email address"
-                  value={prefs.contact ?? ''}
-                  onChange={(e) => { onUpdate({ contact: e.target.value }); setSubmitted(false); }}
-                  type="email"
-                />
-                <Button
-                  size="sm"
-                  className="h-8 px-3 text-xs shrink-0"
-                  onClick={handleSubmitReminder}
-                  disabled={submitted}
-                >
-                  {submitted ? (<><Check className="h-3 w-3 mr-1" />Set</>) : 'Submit'}
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-primary" />
-              <span className="text-xs font-medium">Push notifications</span>
-            </div>
-            <Switch
-              checked={prefs.push}
-              onCheckedChange={(checked) => onUpdate({ push: checked })}
-            />
-          </div>
+          <EventReminderNote />
 
           <Button
             variant="outline"
