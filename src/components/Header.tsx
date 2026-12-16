@@ -16,7 +16,6 @@ import { useSearch } from '@/context/SearchContext';
 import HeaderSearch from './HeaderSearch';
 import FeedbackDialog from './FeedbackDialog';
 import { getUserProfile } from '@/lib/userProfile';
-import { useAttending } from '@/context/AttendingContext';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 
 interface HeaderProps {
@@ -67,7 +66,6 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [isGuest, setIsGuest] = useState(() => !getUserProfile());
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const { attending } = useAttending();
 
   // Tablets and phones: search opened from the bottom bar, pinned under this header.
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -96,8 +94,9 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
     return () => window.removeEventListener('sync:profile-changed', sync);
   }, []);
 
-  // Notifications only start once a registered user has signed up for their first event
-  const showNotifications = !isGuest && attending.size > 0;
+  // Every signed-in member sees the bell, so it's there on any device from the start; before their
+  // first event it explains what will show up.
+  const showNotifications = !isGuest;
   // Light icons over the hero photo; cream on the dark sage bar everywhere else.
   const iconTone = overHero
     ? 'text-hero-foreground hover:bg-[hsl(0_0%_100%/0.12)] hover:text-hero-foreground'
