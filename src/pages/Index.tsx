@@ -386,8 +386,17 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* Community partner events (featured first): the same for every member; only
-              the Women only, LGBTQ+ and Pet friendly toggles apply */}
+          {/* 2) One filter bar for the whole feed, pinned under the header from the community partners down */}
+          <HomeFilterBar
+            value={feedFilters}
+            onChange={setFeedFilters}
+            profileInterests={profileInterests}
+            onSaveInterests={saveInterests}
+            interestsRef={barInterestsRef}
+            inclusivityRef={barInclusivityRef}
+          />
+
+          {/* Community partner events: every partner with "My interests"; the bar's chips narrow them */}
           <FeaturedPartnerSection
             filters={feedFilters}
             onAttend={handleAttend}
@@ -401,16 +410,6 @@ const Index = () => {
             onAttend={handleAttend}
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
-          />
-
-          {/* 2) One filter bar for the whole feed, pinned under the header */}
-          <HomeFilterBar
-            value={feedFilters}
-            onChange={setFeedFilters}
-            profileInterests={profileInterests}
-            onSaveInterests={saveInterests}
-            interestsRef={barInterestsRef}
-            inclusivityRef={barInclusivityRef}
           />
 
           {/* Thin week for these interests: the nearest interests that have events */}
