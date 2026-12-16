@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildConnectionEmail } from '../../supabase/functions/send-tag-reminders/email';
+import { conversationPrompts } from '@/lib/connectionPrompts';
 
 const base = {
   first_name: 'Rui',
@@ -29,6 +30,34 @@ describe('connection emails', () => {
     expect(m.text).toContain(`Read message: ${chat}`);
   });
 
+  it('quiet: nudges after two silent days with the same ideas as the chat', () => {
+    const m = buildConnectionEmail({ ...base, kind: 'quiet', event_category: 'Social networking' }, opts);
+    expect(m.subject).toBe('Still time to say hello to Ana');
+    expect(m.text).toContain('You and Ana tagged each other after Quiz night, but neither of you has written yet.');
+    const p = conversationPrompts({ firstName: 'Ana', eventTitle: 'Quiz night', category: 'Social networking' });
+    for (const idea of [...p.hello, p.plan]) expect(m.text).toContain(`- ${idea}`);
+    expect(m.text).toContain('- Hi Ana, great to meet you at Quiz night.');
+    expect(m.text).toContain("- What's your favourite game at the moment?");
+    expect(m.text).toContain(`Message Ana: ${chat}`);
+  });
+
+  it('quiet: copes with a missing name or event', () => {
+    const m = buildConnectionEmail({ ...base, kind: 'quiet', other_first_name: null, event_title: null }, opts);
+    expect(m.subject).toBe('Still time to say hello');
+    expect(m.text).toContain('You and them tagged each other, but neither of you has written yet.');
+    expect(m.text).toContain('- Hi there, great to meet you.');
+    expect(m.text).toContain('Open your chat: ');
+  });
+
+  it('no reply: reminds the person written to, with the chat ideas, never the message', () => {
+    const m = buildConnectionEmail({ ...base, kind: 'no_reply', event_category: 'Social networking' }, opts);
+    expect(m.subject).toBe('Ana is waiting for your reply');
+    expect(m.text).toContain("Ana sent you a message on SYNC a few days ago and hasn't heard back yet.");
+    const p = conversationPrompts({ firstName: 'Ana', eventTitle: 'Quiz night', category: 'Social networking' });
+    for (const idea of [...p.hello, p.plan]) expect(m.text).toContain(`- ${idea}`);
+    expect(m.text).toContain(`Reply to Ana: ${chat}`);
+  });
+
   it('copes with a missing name or event', () => {
     const m = buildConnectionEmail({ ...base, kind: 'tagged_back', first_name: null, other_first_name: null, event_title: null }, opts);
     expect(m.subject).toBe('You and Someone you met tagged each other');
@@ -37,7 +66,7 @@ describe('connection emails', () => {
   });
 
   it('follows the copy rules and escapes names in HTML', () => {
-    for (const kind of ['tagged_back', 'unread'] as const) {
+    for (const kind of ['tagged_back', 'unread', 'quiet', 'no_reply'] as const) {
       const m = buildConnectionEmail({ ...base, kind, other_first_name: 'Ana <b>' }, opts);
       expect(m.html).toContain('Ana &lt;b&gt;');
       expect(m.html).not.toContain('<b>');

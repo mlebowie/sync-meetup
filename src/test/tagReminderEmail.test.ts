@@ -42,3 +42,37 @@ describe('tag reminder email', () => {
     expect(timeLeft(new Date(now + 30 * 3_600_000), now)).toBe('1 day');
   });
 });
+
+describe('tag reminder email: who was there', () => {
+  const people = [
+    { first_name: 'Rui', photo: 'https://example.com/rui.jpg' },
+    { first_name: 'Mia', photo: null },
+  ];
+
+  it('names the people who checked in for a member who confirmed', () => {
+    const m = buildReminderEmail({ ...base, kind: 'first', confirmed: true, checked_in: 2, attendees: people }, opts);
+    expect(m.text).toContain('Who was there: Rui, Mia');
+    expect(m.html).toContain('Who was there');
+    expect(m.html).toContain('src="https://example.com/rui.jpg"');
+    expect(m.html).toContain('>M</div>');
+  });
+
+  it('only counts them for a member who has not confirmed yet', () => {
+    const m = buildReminderEmail({ ...base, kind: 'first', confirmed: false, checked_in: 5, attendees: [] }, opts);
+    expect(m.text).toContain('5 people checked in. Confirm you went in SYNC to see who was there and tag them.');
+    expect(m.text).not.toContain('Who was there:');
+  });
+
+  it('counts the rest after 12 names and escapes names', () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({ first_name: i === 0 ? '<b>Zé</b>' : `P${i}`, photo: null }));
+    const m = buildReminderEmail({ ...base, kind: 'last', confirmed: true, checked_in: 15, attendees: many }, opts);
+    expect(m.text).toContain('and 3 more');
+    expect(m.html).toContain('and 3 more');
+    expect(m.html).not.toContain('<b>Zé</b>');
+  });
+
+  it('says nothing about others when nobody else checked in', () => {
+    const m = buildReminderEmail({ ...base, kind: 'first', confirmed: true, checked_in: 0, attendees: [] }, opts);
+    expect(m.text).not.toMatch(/checked in|Who was there/);
+  });
+});

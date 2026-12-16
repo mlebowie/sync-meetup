@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, MessageCircle, Search, User } from 'lucide-react';
+import { unreadChatCount, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
   /** Opens the messages panel when the current page has one (the homepage); otherwise we go home and open it there. */
@@ -26,6 +27,7 @@ const active =
 const BottomNav = ({ onOpenMessages, searchOpen = false, onToggleSearch }: Props) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const unreadChats = unreadChatCount(useConnectionsDb());
 
   // Leave room at the bottom of every page so the bar never covers the last items.
   useEffect(() => {
@@ -53,8 +55,21 @@ const BottomNav = ({ onOpenMessages, searchOpen = false, onToggleSearch }: Props
         </Link>
 
         {/* Same size and baseline as the other icons; the bubble is mirrored so its tail points right. */}
-        <button type="button" onClick={openMessages} aria-label="Messages" className={item}>
+        <button
+          type="button"
+          onClick={openMessages}
+          aria-label={unreadChats > 0 ? `Messages, ${unreadChats} unread` : 'Messages'}
+          className={item}
+        >
           <MessageCircle className="h-6 w-6 -scale-x-100" />
+          {unreadChats > 0 && (
+            <span
+              aria-hidden
+              className="absolute top-1 right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#C1694F] text-white text-[10px] font-semibold leading-4 text-center"
+            >
+              {unreadChats > 9 ? '9+' : unreadChats}
+            </span>
+          )}
         </button>
 
         <button

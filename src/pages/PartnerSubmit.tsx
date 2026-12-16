@@ -1,7 +1,7 @@
 import { isMarketTitle, MARKET_CATEGORY } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Globe, Lock, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { primaryCta } from '@/lib/ctaStyles';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
 import { supabase } from '@/integrations/supabase/client';
+import { privateEventLink } from '@/lib/privateEvents';
+import { cn } from '@/lib/utils';
 
 /**
  * /submit/<token>: where a SYNC partner adds their upcoming events, one form per
@@ -48,6 +50,8 @@ interface EventForm {
   register_url: string;
   english: string;
   host_message: string;
+  /** Members only (partners SYNC switched this on for, like DeHouse): kept off the public feed. */
+  visibility: 'public' | 'private';
   /** Set once SYNC saved it: sending again after "Back" updates that event. */
   id?: string;
   /** The photo already reached SYNC with this event, so an edit needn't send it again. */
@@ -59,7 +63,7 @@ interface EventForm {
 interface SendResult {
   saved: string[];
   problems: string[];
-  results?: { id?: string; problem?: string }[];
+  results?: { id?: string; problem?: string; members_only?: boolean }[];
 }
 
 const blank = (): EventForm => ({
@@ -84,6 +88,7 @@ const blank = (): EventForm => ({
   register_url: '',
   english: '',
   host_message: '',
+  visibility: 'public',
 });
 
 const MAX_EVENTS = 15;
@@ -135,6 +140,9 @@ export default function PartnerSubmit() {
   const [partner, setPartner] = useState<string | null>(null);
   /** The partner's standard message, used on events where they leave the box empty. */
   const [standardMessage, setStandardMessage] = useState<string | null>(null);
+  /** The partner runs members-only events too, so each event gets a Public / Members only choice. */
+  const [privateEvents, setPrivateEvents] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [standardDraft, setStandardDraft] = useState('');
   const [standardState, setStandardState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -149,6 +157,7 @@ export default function PartnerSubmit() {
       .then((d) => {
         setPartner(d.partner);
         setStandardMessage(d.host_message ?? null);
+        setPrivateEvents(d.private_events === true);
         setStandardDraft(d.host_message ?? '');
       })
       .catch((e) => setLinkError(e.message));
@@ -182,9 +191,10 @@ export default function PartnerSubmit() {
     setError(null);
     setBusy(true);
     try {
-      const events = forms.map(({ problem: _p, photoSent, ...f }) =>
-        f.id && photoSent ? { ...f, photo: null, keep_photo: true } : f,
-      );
+      const events = forms.map(({ problem: _p, photoSent, ...rest }) => {
+        const f = { ...rest, visibility: privateEvents ? rest.visibility : 'public' };
+        return f.id && photoSent ? { ...f, photo: null, keep_photo: true } : f;
+      });
       const result: SendResult = await call({ token, action: 'submit', events });
       // Remember what happened to each event, so "Back" shows the forms as they were sent.
       if (result.results?.length === forms.length) {
@@ -269,6 +279,51 @@ export default function PartnerSubmit() {
                 </p>
               </div>
             )}
+            {(() => {
+              const privateSent = (sent.results ?? [])
+                .map((r, k) => ({ ...r, title: forms[k]?.title }))
+                .filter((r) => r.id && r.members_only);
+              if (!privateSent.length) return null;
+              return (
+                <div className="space-y-2 rounded-xl border border-border p-4 text-sm">
+                  <p className="font-medium flex items-center gap-1.5">
+                    <Lock className="h-4 w-4" aria-hidden="true" /> Members-only links
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    These stay off SYNC's public feed. Share each link with your members; it opens once SYNC
+                    publishes the event.
+                  </p>
+                  <ul className="space-y-2">
+                    {privateSent.map((r) => {
+                      const url = privateEventLink(r.id!);
+                      return (
+                        <li key={r.id} className="space-y-1">
+                          <p className="text-xs font-medium">{r.title}</p>
+                          <div className="flex items-center gap-2">
+                            <code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs">{url}</code>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(url);
+                                  setCopiedLink(r.id!);
+                                } catch {
+                                  /* the link is shown to copy by hand */
+                                }
+                              }}
+                            >
+                              {copiedLink === r.id ? 'Copied' : 'Copy'}
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })()}
             {sent.problems.length > 0 && (
               <div className="text-sm text-destructive">
                 <p>Not sent:</p>
@@ -348,6 +403,11 @@ export default function PartnerSubmit() {
                   <div className="flex items-center justify-between gap-3">
                     <h2 className="font-medium">
                       Event {i + 1}
+                      {privateEvents && f.visibility === 'private' && (
+                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-[#974B35]">
+                          <Lock className="h-3 w-3" aria-hidden="true" /> Members only
+                        </span>
+                      )}
                       {f.id && <span className="ml-2 text-xs font-normal text-muted-foreground">Sent · changes update it</span>}
                     </h2>
                     <div className="flex gap-1">
@@ -374,6 +434,47 @@ export default function PartnerSubmit() {
                   </div>
 
                   {f.problem && <p className="text-sm text-destructive">Not sent: {f.problem}</p>}
+
+                  {privateEvents && (
+                    <fieldset className="space-y-2">
+                      <legend className="text-sm font-medium">Who can come?</legend>
+                      <div
+                        role="radiogroup"
+                        aria-label="Who can come?"
+                        className="grid grid-cols-2 gap-1 rounded-full border border-border bg-background p-1"
+                      >
+                        {(
+                          [
+                            ['public', 'Public', Globe],
+                            ['private', 'Members only', Lock],
+                          ] as const
+                        ).map(([value, label, Icon]) => {
+                          const on = f.visibility === value;
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => update(i, { visibility: value })}
+                              className={cn(
+                                'flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors',
+                                on ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                              )}
+                            >
+                              <Icon className="h-4 w-4" aria-hidden="true" />
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {f.visibility === 'private'
+                          ? `Only for ${partner}'s members: it stays off SYNC's public feed and search. Once SYNC publishes it, you get a private link to share with your members.`
+                          : "Open to everyone: shown in SYNC's feed for the whole community."}
+                      </p>
+                    </fieldset>
+                  )}
 
                   <div className="space-y-2">
                     <Label htmlFor={field(i, 'source_url')}>Event page link</Label>

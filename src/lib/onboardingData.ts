@@ -51,6 +51,29 @@ export const CITY_NEIGHBORHOODS: Record<string, string[]> = {
 
 export const CITIES = Object.keys(CITY_NEIGHBORHOODS);
 
+/** The city a listed neighbourhood belongs to, or null for free text. */
+export const cityOfNeighbourhood = (neighbourhood: string): string | null => {
+  const n = neighbourhood.trim().toLowerCase();
+  if (!n) return null;
+  return CITIES.find(city => CITY_NEIGHBORHOODS[city].some(item => item.toLowerCase() === n)) ?? null;
+};
+
+/**
+ * Neighbourhood picker options. The chosen city's neighbourhoods are listed
+ * up front; every other city's neighbourhoods only appear once the member
+ * types, tagged with their city, so someone who picked "Porto" but lives in
+ * Matosinhos still finds "Leça da Palmeira" or "Matosinhos (centre)".
+ */
+export const neighbourhoodOptions = (city: string) => {
+  const own = CITY_NEIGHBORHOODS[city] ?? [];
+  return {
+    options: own.map(item => ({ value: item, label: item, searchText: city })),
+    searchOnlyOptions: CITIES.filter(c => c !== city).flatMap(c =>
+      CITY_NEIGHBORHOODS[c].map(item => ({ value: item, label: item, sub: c })),
+    ),
+  };
+};
+
 export interface Country {
   name: string;     // nationality demonym e.g. "German"
   country: string;  // country name e.g. "Germany"

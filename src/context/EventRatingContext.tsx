@@ -1,4 +1,22 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode, useCallback } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Saves a rating and review to Supabase for a signed-in member (real events only). */
+export async function saveReview(eventId: string, value: FriendRating, review?: string): Promise<string | null> {
+  if (!UUID.test(eventId)) return null;
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) return null;
+  const { error } = await supabase
+    .from('event_reviews')
+    .upsert(
+      { user_id: userId, event_id: eventId, rating: value, review: review?.trim() || null },
+      { onConflict: 'user_id,event_id' },
+    );
+  return error ? error.message : null;
+}
 
 export type FriendRating = 'definitely' | 'maybe' | 'no';
 
@@ -59,11 +77,46 @@ export const EventRatingProvider = ({ children }: { children: ReactNode }) => {
     window.localStorage.setItem(KEY, JSON.stringify(ratings));
   }, [ratings]);
 
+  // Signed-in members: bring in the reviews saved to their account (they win over this device's copy).
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) return;
+      const { data, error } = await supabase
+        .from('event_reviews')
+        .select('event_id, rating, review, updated_at');
+      if (cancelled || error || !data) return;
+      setRatings(prev => {
+        const saved: EventRating[] = data.map(r => ({
+          eventId: r.event_id,
+          value: r.rating as FriendRating,
+          comment: r.review ?? undefined,
+          ratedAt: r.updated_at,
+        }));
+        const ids = new Set(saved.map(r => r.eventId));
+        return [...saved, ...prev.filter(r => !ids.has(r.eventId))];
+      });
+    };
+    void load();
+    const { data: sub } = supabase.auth.onAuthStateChange(event => {
+      if (event === 'SIGNED_IN') void load();
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
   const rateEvent = useCallback((eventId: string, value: FriendRating, comment?: string) => {
     setRatings(prev => [
       { eventId, value, comment, ratedAt: new Date().toISOString() },
       ...prev.filter(r => r.eventId !== eventId),
     ]);
+    // Kept on this device either way; saved to the account when signed in.
+    void saveReview(eventId, value, comment).then(problem => {
+      if (problem) console.warn('Review not saved to the account:', problem);
+    });
   }, []);
 
   const myRating = useCallback(
