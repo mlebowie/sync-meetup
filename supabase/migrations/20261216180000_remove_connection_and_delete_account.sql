@@ -162,8 +162,9 @@ language sql stable security definer set search_path = public as $$
    order by p.first_name;
 $$;
 
+-- event_going as of 20261216170000 (attended and crossed-paths counts), plus the block condition.
 create or replace function public.event_going(p_event_ids uuid[])
-returns table (event_id uuid, user_id uuid, first_name text, photo text, going_count integer)
+returns table (event_id uuid, user_id uuid, first_name text, photo text, going_count integer, attended_count integer, shared_count integer)
 language sql stable security definer set search_path = public as $$
   with ids as (
     select distinct id from unnest(p_event_ids[1:400]) as id
@@ -179,8 +180,26 @@ language sql stable security definer set search_path = public as $$
       left join profiles p on p.id = a.user_id
      where auth.uid() is not null
        and not public.is_match_blocked(auth.uid(), a.user_id)
+  ),
+  shown as (
+    select * from going where rn <= 50
+  ),
+  attended as (
+    select a.user_id,
+           count(*)::int as attended_count,
+           count(mine.event_id)::int as shared_count
+      from attendance a
+      join events e on e.id = a.event_id and e.review_status = 'approved'
+      left join attendance mine on mine.event_id = a.event_id and mine.user_id = auth.uid()
+     where a.user_id in (select distinct user_id from shown)
+       and coalesce(e.ends_at, e.starts_at + interval '2 hours') < now()
+     group by a.user_id
   )
-  select event_id, user_id, first_name, photo, going_count from going where rn <= 50;
+  select s.event_id, s.user_id, s.first_name, s.photo, s.going_count,
+         coalesce(t.attended_count, 0) as attended_count,
+         coalesce(t.shared_count, 0) as shared_count
+    from shown s
+    left join attended t on t.user_id = s.user_id;
 $$;
 
 create or replace function public.due_tag_reminders()
