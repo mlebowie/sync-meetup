@@ -20,6 +20,12 @@ export type Database = {
         Update: { confirmed_at?: string | null; created_at?: string; event_id?: string; id?: string; user_id?: string }
         Relationships: []
       }
+      ticket_clicks: {
+        Row: { clicked_at: string; event_id: string; user_id: string }
+        Insert: { clicked_at?: string; event_id: string; user_id: string }
+        Update: { clicked_at?: string; event_id?: string; user_id?: string }
+        Relationships: []
+      }
       chat_room_members: {
         Row: { joined_at: string; last_read_at: string | null; room_id: string; user_id: string }
         Insert: { joined_at?: string; last_read_at?: string | null; room_id: string; user_id: string }

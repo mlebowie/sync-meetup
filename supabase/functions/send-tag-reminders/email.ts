@@ -308,3 +308,61 @@ ${items}
 
   return { subject, text, html };
 }
+
+export interface TicketReminder {
+  first_name: string | null;
+  event_id: string;
+  event_title: string;
+  starts_at: string;
+  unsubscribe_token: string;
+}
+
+/** "Sat 20 Dec, 19:00" in Porto time. */
+export const eventWhen = (startsAt: string): string => {
+  const d = new Date(startsAt);
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  return `${day.replace(',', '')}, ${time}`;
+};
+
+/**
+ * Sent when a member went to a paid event's ticket site from SYNC and never marked themselves as going.
+ * The link opens SYNC with the event at the top and its "Got your ticket?" prompt, on any device.
+ */
+export function buildTicketReminderEmail(t: TicketReminder, opts: { appUrl: string; unsubscribeUrl: string }) {
+  const name = (t.first_name ?? '').trim();
+  const goingUrl = `${opts.appUrl}/?ticket=${encodeURIComponent(t.event_id)}`;
+  const when = eventWhen(t.starts_at);
+
+  const subject = `Going to ${t.event_title}? See who else is`;
+  const lines = [
+    `You checked out tickets for ${t.event_title} (${when}) from SYNC.`,
+    "Got yours? Mark yourself as going on SYNC to join the event's group chat and see who else will be there.",
+  ];
+  const button = "I'm going";
+
+  const greeting = name ? `Hi ${name},` : 'Hi,';
+  const footer = "You get this because you went to this event's ticket page from SYNC.";
+
+  const text = [
+    greeting,
+    '',
+    ...lines,
+    '',
+    `${button}: ${goingUrl}`,
+    '',
+    footer,
+    `Stop reminder emails: ${opts.unsubscribeUrl}`,
+  ].join('\n');
+
+  const html = `<!doctype html><html><body style="margin:0;background:#FCFAF3;font-family:Helvetica,Arial,sans-serif;color:#1F110C">
+<div style="max-width:480px;margin:0 auto;padding:32px 24px">
+<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(greeting)}</p>
+${lines.map(l => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(l)}</p>`).join('\n')}
+<p style="margin:24px 0"><a href="${escapeHtml(goingUrl)}" style="display:inline-block;background:#C1694F;color:#ffffff;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button)}</a></p>
+<p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}<br>
+<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#974B35">Stop reminder emails</a></p>
+</div></body></html>`;
+
+  return { subject, text, html };
+}

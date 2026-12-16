@@ -5,6 +5,8 @@
 // (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
 // On Mondays, the opt-in "This week in Porto for you" email
 // (public.due_weekly_emails(), supabase/migrations/20261216190000_weekly_porto_email.sql).
+// "Going to X? See who else is" after a trip to a paid event's ticket site with no "I'm going"
+// (public.due_ticket_reminders(), supabase/migrations/20261216200000_ticket_attend_reminders.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
 // Also called for each new chat message with {"message_id": ...} (public.messages_request_push(),
 // supabase/migrations/20261216120000_message_push.sql): sends only that message's push.
@@ -26,8 +28,8 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildPushPayload } from 'npm:@block65/webcrypto-web-push@2.0.0';
 import {
-  buildConnectionEmail, buildReminderEmail, buildWeeklyEmail,
-  type ConnectionNote, type Reminder, type WeeklyDigest,
+  buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail, buildWeeklyEmail,
+  type ConnectionNote, type Reminder, type TicketReminder, type WeeklyDigest,
 } from './email.ts';
 import { buildMessagePush, buildTagPush, type TagPush } from './push.ts';
 
@@ -159,6 +161,25 @@ Deno.serve(async req => {
     connectionSent += 1;
   }
 
+  // "Going to X? See who else is": went to a ticket site from SYNC, never marked as going.
+  const { data: tickets, error: ticketsError } = await db.rpc('due_ticket_reminders');
+  const ticketDue = (tickets ?? []) as (TicketReminder & { user_id: string; email: string })[];
+  let ticketSent = 0;
+  for (const t of ticketDue) {
+    const problem = await send(t.email, t.unsubscribe_token, url =>
+      buildTicketReminderEmail(t, { appUrl: APP_URL, unsubscribeUrl: url }));
+    if (problem) {
+      failed.push(`${t.event_id}:ticket:${problem}`);
+      continue;
+    }
+    // Recorded only after a successful send, so a failure is retried next hour.
+    await db.from('ticket_reminder_emails').upsert(
+      { user_id: t.user_id, event_id: t.event_id },
+      { onConflict: 'user_id,event_id', ignoreDuplicates: true },
+    );
+    ticketSent += 1;
+  }
+
   // Mondays: "This week in Porto for you" (opt-in). The database returns nobody on other days.
   const { data: weeks, error: weeksError } = await db.rpc('due_weekly_emails');
   const weeklyDue = (weeks ?? []) as (WeeklyDigest & { user_id: string; email: string })[];
@@ -182,9 +203,10 @@ Deno.serve(async req => {
   return json({
     contacts, due: due.length, sent, push,
     connections: { due: connectionDue.length, sent: connectionSent },
+    tickets: ticketsError ? { error: ticketsError.message } : { due: ticketDue.length, sent: ticketSent },
     weekly: weeksError ? { error: weeksError.message } : { due: weeklyDue.length, sent: weeklySent },
     failed,
-  }, weeksError ? 500 : 200);
+  }, weeksError || ticketsError ? 500 : 200);
 });
 
 // Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in
