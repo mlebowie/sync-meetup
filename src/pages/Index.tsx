@@ -396,8 +396,7 @@ const Index = () => {
             inclusivityRef={barInclusivityRef}
           />
 
-          {/* Community partner events (featured first): the same for every member; only
-              the Women only, LGBTQ+ and Pet friendly toggles apply */}
+          {/* Community partner events: every partner with "My interests"; the bar's chips narrow them */}
           <FeaturedPartnerSection
             filters={feedFilters}
             onAttend={handleAttend}
