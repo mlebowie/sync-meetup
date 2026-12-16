@@ -4,6 +4,7 @@ import { useEvents } from '@/context/EventsContext';
 import { useAttending } from '@/context/AttendingContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import EventCard from './EventCard';
+import EventCarousel from './EventCarousel';
 import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
 import {
   activitySteps,
@@ -11,6 +12,7 @@ import {
   isNewcomerFriendly,
   pickFirstEvent,
   pickHappeningToday,
+  pickJustAdded,
 } from '@/lib/memberStart';
 
 interface Props {
@@ -49,6 +51,12 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
   const happening = useMemo(
     () => (isNew ? null : pickHappeningToday(events, profileInterests, isAttending)),
     [isNew, events, profileInterests, isAttending],
+  );
+
+  // For returning members: events published in the last 24 hours.
+  const justAdded = useMemo(
+    () => (isNew ? [] : pickJustAdded(events, profileInterests, isAttending, happening?.event.id)),
+    [isNew, events, profileInterests, isAttending, happening],
   );
 
   // Until SYNC's events arrive the list holds sample events, so show a quiet
@@ -113,18 +121,36 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
               </div>
 
             </>
-          ) : happening ? (
-            <div className="flex flex-col gap-3 max-w-3xl">
-              <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
-                {happening.today ? 'Happening today' : 'Coming up this week'}
-              </h2>
-              <EventCard
-                layout="feature"
-                event={happening.event}
-                onAttend={onAttend}
-                onParticipantClick={onParticipantClick}
-                onOpenGroupChat={onOpenGroupChat}
-              />
+          ) : happening || justAdded.length ? (
+            <div className="flex flex-col gap-10">
+              {happening && (
+                <div className="flex flex-col gap-3 max-w-3xl">
+                  <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
+                    {happening.today ? 'Happening today' : 'Coming up this week'}
+                  </h2>
+                  <EventCard
+                    layout="feature"
+                    event={happening.event}
+                    onAttend={onAttend}
+                    onParticipantClick={onParticipantClick}
+                    onOpenGroupChat={onOpenGroupChat}
+                  />
+                </div>
+              )}
+              {justAdded.length > 0 && (
+                <div className="flex flex-col gap-3">
+                  <div>
+                    <h2 className="text-xl font-light tracking-[0.015em] text-foreground">Just added</h2>
+                    <p className="text-sm text-muted-foreground mt-1">New on SYNC since yesterday.</p>
+                  </div>
+                  <EventCarousel
+                    events={justAdded}
+                    onAttend={onAttend}
+                    onParticipantClick={onParticipantClick}
+                    onOpenGroupChat={onOpenGroupChat}
+                  />
+                </div>
+              )}
             </div>
           ) : null}
 
