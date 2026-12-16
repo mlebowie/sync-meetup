@@ -4,6 +4,8 @@
 // "Ana is waiting for your reply" after 5 days without an answer
 // (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
+// Also called for each new chat message with {"message_id": ...} (public.messages_request_push(),
+// supabase/migrations/20261216120000_message_push.sql): sends only that message's push.
 // Who is due, and when, is decided by public.due_tag_reminders(); see
 // supabase/migrations/20261204120000_tag_reminder_emails.sql.
 //
@@ -21,7 +23,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildPushPayload } from 'npm:@block65/webcrypto-web-push@2.0.0';
 import { buildConnectionEmail, buildReminderEmail, type ConnectionNote, type Reminder } from './email.ts';
-import { buildTagPush, type TagPush } from './push.ts';
+import { buildMessagePush, buildTagPush, type TagPush } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -67,6 +69,13 @@ Deno.serve(async req => {
   // Everything else is the hourly run, which only the service role may start.
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!(await isServiceKey(token))) return json({ error: 'Not allowed' }, 401);
+
+  // A new chat message: its push only, then done.
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  if (typeof body?.message_id === 'string') {
+    if (!UUID.test(body.message_id)) return json({ error: 'Bad message id' }, 400);
+    return json(await sendMessagePush(db, body.message_id));
+  }
 
   // Push notifications go out whether or not emails are set up.
   const push = await sendTagPushes(db);
@@ -228,4 +237,47 @@ async function sendTagPushes(db: ReturnType<typeof createClient>) {
     }
   }
   return { due: due.length, sent, removed, failed };
+}
+
+type PushSub = { id: string; endpoint: string; p256dh: string; auth: string };
+
+/** Sends one message to each device; removes devices the push service says are gone. */
+async function pushToDevices(db: ReturnType<typeof createClient>, subs: PushSub[], message: unknown, ttl: number) {
+  const vapid = { subject: VAPID_SUBJECT, publicKey: VAPID_PUBLIC_KEY!, privateKey: VAPID_PRIVATE_KEY! };
+  let delivered = 0;
+  let removed = 0;
+  const failed: string[] = [];
+  for (const sub of subs) {
+    try {
+      const payload = await buildPushPayload(
+        { data: JSON.stringify(message), options: { ttl, urgency: 'high' } },
+        { endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        vapid,
+      );
+      const res = await fetch(sub.endpoint, { ...payload, signal: AbortSignal.timeout(15_000) });
+      if (res.ok) {
+        delivered += 1;
+        await db.from('push_subscriptions').update({ last_used_at: new Date().toISOString() }).eq('id', sub.id);
+      } else if (res.status === 404 || res.status === 410) {
+        await db.from('push_subscriptions').delete().eq('id', sub.id);
+        removed += 1;
+      } else {
+        failed.push(String(res.status));
+      }
+    } catch (e) {
+      failed.push(e instanceof Error ? e.message : 'error');
+    }
+  }
+  return { delivered, removed, failed };
+}
+
+/** "Ana sent you a message" to the recipient's devices (public.message_push_target decides who and when). */
+async function sendMessagePush(db: ReturnType<typeof createClient>, messageId: string) {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { skipped: 'VAPID keys are not set' };
+  const { data, error } = await db.rpc('message_push_target', { p_message_id: messageId });
+  if (error) return { error: error.message };
+  const targets = (data ?? []) as { sender_id: string; sender_first_name: string | null; subscriptions: PushSub[] }[];
+  const results = [];
+  for (const t of targets) results.push(await pushToDevices(db, t.subscriptions, buildMessagePush(t), 24 * 3600));
+  return { targets: targets.length, results };
 }

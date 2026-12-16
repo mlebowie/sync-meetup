@@ -44,3 +44,14 @@ describe('after-event push notification', () => {
     expect(bytes[0]).toBe(4);
   });
 });
+
+describe('message push', () => {
+  it('names the sender, never says what the message says, and opens the chat', async () => {
+    const { buildMessagePush } = await import('../../supabase/functions/send-tag-reminders/push');
+    const p = buildMessagePush({ sender_id: 'abc', sender_first_name: 'Ana' });
+    expect(p.title).toBe('Ana sent you a message');
+    expect(p.body).toBe('Tap to read and reply.');
+    expect(p.url).toBe('/?messages=1&with=abc');
+    expect(buildMessagePush({ sender_id: 'x', sender_first_name: null }).title).toBe('A connection sent you a message');
+  });
+});

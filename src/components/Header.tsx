@@ -17,6 +17,7 @@ import HeaderSearch from './HeaderSearch';
 import FeedbackDialog from './FeedbackDialog';
 import { getUserProfile } from '@/lib/userProfile';
 import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import { unreadChatCount, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface HeaderProps {
   onOpenMessages?: () => void;
@@ -63,6 +64,7 @@ const useHeaderPosition = () => {
 };
 
 const Header = ({ onOpenMessages }: HeaderProps) => {
+  const unreadChats = unreadChatCount(useConnectionsDb());
   const [notifOpen, setNotifOpen] = useState(false);
   const [isGuest, setIsGuest] = useState(() => !getUserProfile());
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -161,8 +163,23 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
             // calendar stay; search, messages and profile move to the bottom bar.
             <>
               <HeaderSearch triggerClassName={`hidden lg:inline-flex ${iconTone}`} />
-              <Button variant="ghost" size="icon" className={`hidden lg:inline-flex ${iconTone}`} onClick={onOpenMessages} title="Messages">
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`relative hidden lg:inline-flex ${iconTone}`}
+                onClick={onOpenMessages}
+                title="Messages"
+                aria-label={unreadChats > 0 ? `Messages, ${unreadChats} unread` : 'Messages'}
+              >
                 <MessageCircle className="h-5 w-5" />
+                {unreadChats > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#FFF5E8] text-[#586964] text-[10px] font-semibold leading-4 text-center"
+                  >
+                    {unreadChats > 9 ? '9+' : unreadChats}
+                  </span>
+                )}
               </Button>
               {showNotifications && (
                 <NotificationsPopover
