@@ -4,6 +4,8 @@
 // "Ana is waiting for your reply" after 5 days without an answer
 // (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
+// Also called for each new chat message with {"message_id": ...} (public.messages_request_push(),
+// supabase/migrations/20261216120000_message_push.sql): sends only that message's push.
 // Who is due, and when, is decided by public.due_tag_reminders(); see
 // supabase/migrations/20261204120000_tag_reminder_emails.sql.
 //
@@ -19,7 +21,9 @@
 // List-Unsubscribe header. That needs no sign-in; the token is private to the member.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { buildPushPayload } from 'npm:@block65/webcrypto-web-push@2.0.0';
 import { buildConnectionEmail, buildReminderEmail, type ConnectionNote, type Reminder } from './email.ts';
+import { buildMessagePush, buildTagPush, type TagPush } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -27,6 +31,10 @@ const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
 const FROM = Deno.env.get('REMINDER_FROM') ?? 'SYNC <reminders@sync-meetup.app>';
 const APP_URL = (Deno.env.get('APP_URL') ?? 'https://sync-meetup.app').replace(/\/$/, '');
 const SEGMENT_ID = Deno.env.get('RESEND_SEGMENT_ID') ?? 'd74b7775-6de0-4efc-8880-4c8aeb1ab749';
+// Web push: both keys must be set (VAPID_PRIVATE_KEY is a secret; the public one is also in src/lib/push.ts).
+const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY');
+const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY');
+const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:hello@mail.sync-meetup.app';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -62,7 +70,17 @@ Deno.serve(async req => {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!(await isServiceKey(token))) return json({ error: 'Not allowed' }, 401);
 
-  if (!RESEND_API_KEY) return json({ sent: 0, skipped: 'RESEND_API_KEY is not set' });
+  // A new chat message: its push only, then done.
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  if (typeof body?.message_id === 'string') {
+    if (!UUID.test(body.message_id)) return json({ error: 'Bad message id' }, 400);
+    return json(await sendMessagePush(db, body.message_id));
+  }
+
+  // Push notifications go out whether or not emails are set up.
+  const push = await sendTagPushes(db);
+
+  if (!RESEND_API_KEY) return json({ sent: 0, push, skipped: 'RESEND_API_KEY is not set' });
 
   const contacts = await syncContacts(db);
 
@@ -128,7 +146,7 @@ Deno.serve(async req => {
     connectionSent += 1;
   }
 
-  return json({ contacts, due: due.length, sent, connections: { due: connectionDue.length, sent: connectionSent }, failed });
+  return json({ contacts, due: due.length, sent, push, connections: { due: connectionDue.length, sent: connectionSent }, failed });
 });
 
 // Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in
@@ -171,4 +189,95 @@ async function syncContacts(db: ReturnType<typeof createClient>) {
     await new Promise(r => setTimeout(r, 300));
   }
   return { due: due.length, added, failed };
+}
+
+// "Who did you click with" as a push notification, to every device the member turned them on for.
+// Recorded once any device accepts it. A device the push service no longer knows (404/410) is
+// removed; anything else is retried next hour.
+async function sendTagPushes(db: ReturnType<typeof createClient>) {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { skipped: 'VAPID keys are not set' };
+  const { data, error } = await db.rpc('due_tag_pushes');
+  if (error) return { error: error.message };
+  type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
+  const due = (data ?? []) as (TagPush & { user_id: string; subscriptions: Sub[] })[];
+  const vapid = { subject: VAPID_SUBJECT, publicKey: VAPID_PUBLIC_KEY, privateKey: VAPID_PRIVATE_KEY };
+  let sent = 0;
+  let removed = 0;
+  const failed: string[] = [];
+  for (const p of due) {
+    const message = buildTagPush(p, { now: Date.now() });
+    let delivered = false;
+    for (const sub of p.subscriptions) {
+      try {
+        const payload = await buildPushPayload(
+          { data: JSON.stringify(message), options: { ttl: 6 * 3600, urgency: 'normal' } },
+          { endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          vapid,
+        );
+        const res = await fetch(sub.endpoint, { ...payload, signal: AbortSignal.timeout(15_000) });
+        if (res.ok) {
+          delivered = true;
+          await db.from('push_subscriptions').update({ last_used_at: new Date().toISOString() }).eq('id', sub.id);
+        } else if (res.status === 404 || res.status === 410) {
+          await db.from('push_subscriptions').delete().eq('id', sub.id);
+          removed += 1;
+        } else {
+          failed.push(`${p.event_id}:${p.kind}:${res.status}`);
+        }
+      } catch (e) {
+        failed.push(`${p.event_id}:${p.kind}:${e instanceof Error ? e.message : 'error'}`);
+      }
+    }
+    if (delivered) {
+      await db.from('tag_reminder_pushes').upsert(
+        { user_id: p.user_id, event_id: p.event_id, kind: p.kind },
+        { onConflict: 'user_id,event_id,kind', ignoreDuplicates: true },
+      );
+      sent += 1;
+    }
+  }
+  return { due: due.length, sent, removed, failed };
+}
+
+type PushSub = { id: string; endpoint: string; p256dh: string; auth: string };
+
+/** Sends one message to each device; removes devices the push service says are gone. */
+async function pushToDevices(db: ReturnType<typeof createClient>, subs: PushSub[], message: unknown, ttl: number) {
+  const vapid = { subject: VAPID_SUBJECT, publicKey: VAPID_PUBLIC_KEY!, privateKey: VAPID_PRIVATE_KEY! };
+  let delivered = 0;
+  let removed = 0;
+  const failed: string[] = [];
+  for (const sub of subs) {
+    try {
+      const payload = await buildPushPayload(
+        { data: JSON.stringify(message), options: { ttl, urgency: 'high' } },
+        { endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        vapid,
+      );
+      const res = await fetch(sub.endpoint, { ...payload, signal: AbortSignal.timeout(15_000) });
+      if (res.ok) {
+        delivered += 1;
+        await db.from('push_subscriptions').update({ last_used_at: new Date().toISOString() }).eq('id', sub.id);
+      } else if (res.status === 404 || res.status === 410) {
+        await db.from('push_subscriptions').delete().eq('id', sub.id);
+        removed += 1;
+      } else {
+        failed.push(String(res.status));
+      }
+    } catch (e) {
+      failed.push(e instanceof Error ? e.message : 'error');
+    }
+  }
+  return { delivered, removed, failed };
+}
+
+/** "Ana sent you a message" to the recipient's devices (public.message_push_target decides who and when). */
+async function sendMessagePush(db: ReturnType<typeof createClient>, messageId: string) {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { skipped: 'VAPID keys are not set' };
+  const { data, error } = await db.rpc('message_push_target', { p_message_id: messageId });
+  if (error) return { error: error.message };
+  const targets = (data ?? []) as { sender_id: string; sender_first_name: string | null; subscriptions: PushSub[] }[];
+  const results = [];
+  for (const t of targets) results.push(await pushToDevices(db, t.subscriptions, buildMessagePush(t), 24 * 3600));
+  return { targets: targets.length, results };
 }

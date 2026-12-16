@@ -55,13 +55,15 @@ export const applyFeedFilters = (
   events: Event[],
   f: FeedFilters,
   profileInterests: string[],
-  opts: { ignoreTime?: boolean } = {},
+  opts: { ignoreTime?: boolean; allInterestsByDefault?: boolean } = {},
 ): Event[] => {
+  // allInterestsByDefault: with no interest chip picked, keep events of every interest (community partners).
+  const anyInterest = opts.allInterestsByDefault && f.interests.length === 0;
   const scope = interestScope(f, profileInterests);
   const now = Date.now();
   const window = opts.ignoreTime ? Infinity : TIME_WINDOWS[f.time];
   return events.filter(e => {
-    if (!matchesInterests(e, scope)) return false;
+    if (!anyInterest && !matchesInterests(e, scope)) return false;
     if (window !== Infinity) {
       const diff = e.date.getTime() - now;
       if (diff < 0 || diff > window) return false;

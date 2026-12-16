@@ -26,7 +26,16 @@ const ConsentFields = ({ idPrefix, privacyAccepted, onPrivacyAccepted, emailOptI
         className="mt-0.5 h-5 w-5 shrink-0"
       />
       <Label htmlFor={`${idPrefix}-privacy`} className="text-sm font-normal leading-5 text-muted-foreground">
-        I agree to SYNC's privacy policy and to my personal data being processed under the GDPR to create my
+        I agree to SYNC's{' '}
+        <a
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#974B35] underline underline-offset-2 hover:text-[#7A3C2A]"
+        >
+          privacy policy
+        </a>{' '}
+        and to my personal data being processed under the GDPR to create my
         account and recommend events. *
       </Label>
     </div>
