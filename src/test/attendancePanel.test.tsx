@@ -30,7 +30,7 @@ const reviews = [
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
-    rpc: vi.fn((fn: string) => Promise.resolve({ data: fn === 'admin_event_reviews' ? reviews : rows, error: null })),
+    rpc: vi.fn((fn: string) => Promise.resolve({ data: fn === 'admin_event_reviews' ? reviews : fn === 'admin_match_blocks' ? [] : rows, error: null })),
   },
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));

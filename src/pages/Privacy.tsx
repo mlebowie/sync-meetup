@@ -126,6 +126,7 @@ const Privacy = () => (
           account carries over with your profile, connections and messages, so you won't need to sign up again.
         </P>
         <P>
+          You can delete your account yourself at the bottom of your profile; we email you a link to confirm first.
           If you delete your account or ask us to, we delete it and everything linked to it, including your tags,
           connections and messages, within 30 days. If you don't use your account for 2 years, we will email you and
           then delete it.

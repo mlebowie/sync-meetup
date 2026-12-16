@@ -11,6 +11,8 @@ import { format, formatDistanceToNow } from 'date-fns';
 import AttendedEventsMap from './AttendedEventsMap';
 import { visibleSocialLinks } from '@/lib/socialLinks';
 import SocialLinkIcons from './SocialLinkIcons';
+import RemoveConnectionDialog from './RemoveConnectionDialog';
+import { isDbId } from '@/lib/connectionsDb';
 
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
 const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }: Props) => {
   const { currentUser } = useSocial();
   const { crossedPathsWith, isConnected } = useActivityHistory();
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   if (!participant) return null;
   const isMe = participant.id === currentUser.id;
@@ -181,7 +184,27 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
             </Button>
           </div>
         )}
+
+        {/* For connections that didn't go well. Real members only (sample people have no database row). */}
+        {!isMe && mutual && isDbId(participant.id) && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setRemoveOpen(true)}
+              className="text-sm text-muted-foreground underline underline-offset-4 hover:text-destructive"
+            >
+              Remove connection
+            </button>
+          </div>
+        )}
       </DialogContent>
+      <RemoveConnectionDialog
+        personId={participant.id}
+        firstName={participant.name.split(' ')[0]}
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
+        onRemoved={() => onOpenChange(false)}
+      />
     </Dialog>
   );
 };

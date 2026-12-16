@@ -297,6 +297,44 @@ export async function sendTagsDb(eventId: string, taggedIds: string[]): Promise<
   return { mutual: taggedIds.filter(id => state.connections.has(id)), error };
 }
 
+// ── Removing a connection ──────────────────────────────────────────────────
+
+/**
+ * Removes a connection: the chat closes for both people and both sides' tags of each other are
+ * withdrawn. With `noRematch`, the two are also kept apart from then on (no tags, not in each
+ * other's lists, never paired at matched events). The other person is not told.
+ */
+export async function removeConnectionDb(otherId: string, noRematch: boolean): Promise<string | null> {
+  if (!state.userId || !isDbId(otherId)) return 'Sign in to manage your connections.';
+  const { error } = await supabase.rpc('remove_connection', { p_other_id: otherId, p_no_rematch: noRematch });
+  if (error) return error.message;
+  const messages = { ...state.messages };
+  delete messages[otherId];
+  set({ messages });
+  await refreshConnectionsDb();
+  return null;
+}
+
+export interface MatchBlock {
+  person: Participant;
+  since: Date;
+}
+
+/** People the member asked not to be matched with. */
+export async function loadMatchBlocksDb(): Promise<MatchBlock[]> {
+  if (!state.userId) return [];
+  const { data, error } = await supabase.rpc('my_match_blocks');
+  if (error || !data) return [];
+  return data.map(r => ({ person: toPerson(r.user_id, r.first_name, r.photo), since: new Date(r.created_at) }));
+}
+
+/** Lifts a "don't match us again". It doesn't bring the connection back. */
+export async function allowRematchDb(otherId: string): Promise<string | null> {
+  if (!state.userId || !isDbId(otherId)) return 'Sign in to manage your connections.';
+  const { error } = await supabase.rpc('allow_rematch', { p_other_id: otherId });
+  return error ? error.message : null;
+}
+
 // ── Chat ───────────────────────────────────────────────────────────────────
 
 export async function loadMessagesDb(otherId: string): Promise<void> {
