@@ -55,3 +55,30 @@ export function buildMessagePush(m: { sender_id: string; sender_first_name: stri
     url: `/?messages=1&with=${encodeURIComponent(m.sender_id)}`,
   };
 }
+
+export interface EventReminder {
+  event_id: string;
+  kind: 'day' | 'hour';
+  title: string;
+  starts_label: string;
+  day_label: string;
+  place: string | null;
+}
+
+/** Before an event you registered for: 24 hours before ("Tomorrow: …") and about an hour before. */
+export function buildEventReminderPush(r: EventReminder) {
+  const where = r.place ? ` at ${r.place}` : '';
+  const url = `/?event=${encodeURIComponent(r.event_id)}`;
+  if (r.kind === 'hour') {
+    return {
+      title: `${r.title} starts at ${r.starts_label}`,
+      body: `See you there${where}. Check in on SYNC when you arrive.`,
+      url,
+    };
+  }
+  return {
+    title: `${r.day_label}: ${r.title}`,
+    body: `Starts at ${r.starts_label}${where}.`,
+    url,
+  };
+}
