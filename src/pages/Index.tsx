@@ -11,6 +11,7 @@ import ActivityFeed from '@/components/ActivityFeed';
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
 import SpotlightSection from '@/components/SpotlightSection';
+import WeeklyEmailCard from '@/components/WeeklyEmailCard';
 import { RACE_READY } from '@/lib/spotlight';
 import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
@@ -403,6 +404,9 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
+
+          {/* Ask once to turn on the Monday event picks email (opt-in; hidden once on or dismissed) */}
+          <WeeklyEmailCard />
 
           {/* 2) One filter bar for the whole feed, pinned under the header from the community partners down */}
           <HomeFilterBar
