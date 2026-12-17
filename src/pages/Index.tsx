@@ -19,7 +19,6 @@ import SharedEventOpener from '@/components/SharedEventOpener';
 import FeedSetupBanner from '@/components/FeedSetupBanner';
 import HomeTour from '@/components/HomeTour';
 import MemberStartSection from '@/components/MemberStartSection';
-import HappeningSoonSection from '@/components/HappeningSoonSection';
 import RecommendedSection from '@/components/RecommendedSection';
 import HomeFilterBar from '@/components/HomeFilterBar';
 import RelatedCategoriesSection from '@/components/RelatedCategoriesSection';
@@ -27,6 +26,7 @@ import { recordFilterView } from '@/lib/interestNudge';
 import FriendsLoveSection from '@/components/FriendsLoveSection';
 import PopularTrendingSection from '@/components/PopularTrendingSection';
 import FeaturedPartnerSection from '@/components/FeaturedPartnerSection';
+import JustAddedSection from '@/components/JustAddedSection';
 import FeedbackDialog from '@/components/FeedbackDialog';
 import { useEvents } from '@/context/EventsContext';
 import { Event, Participant } from '@/types/event';
@@ -322,29 +322,7 @@ const Index = () => {
         </>
       ) : (
         <>
-          {/* Very top: back from a ticket site, so finish what they started */}
-          {ticketResumeEvents.length > 0 && (
-            <section className="pt-6" aria-labelledby="ticket-resume-title">
-              <div className="container px-4 md:px-6">
-                <h2 id="ticket-resume-title" className="text-lg md:text-xl font-light tracking-[0.015em] text-foreground mb-3">
-                  Picking up where you left off
-                </h2>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 max-w-5xl">
-                  {ticketResumeEvents.map(event => (
-                    <EventCard
-                      key={event.id}
-                      event={event}
-                      onAttend={handleAttend}
-                      onParticipantClick={handleParticipantClick}
-                      onOpenGroupChat={handleOpenGroupChat}
-                    />
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* Top: rate the event and tag who you clicked with, while the 72 hours after it are open */}
+          {/* 1) Rate the event and tag who you clicked with, while the 72 hours after it are open */}
           {cardEvent && !alreadyTagged && (
             <section className="py-6">
               <div className="container px-4 md:px-6">
@@ -366,9 +344,30 @@ const Index = () => {
             </section>
           )}
 
-          {/* 0) First-run tutorial banner: only until the member's first event */}
-          {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
-          <HomeTour />
+          {/* 2) Event picks for your week: ask once to turn on the Monday event picks email (opt-in; hidden once on or dismissed) */}
+          <WeeklyEmailCard />
+
+          {/* 3) Where you left off: back from a ticket site, or the event picked before signing up */}
+          {ticketResumeEvents.length > 0 && (
+            <section className="pt-6" aria-labelledby="ticket-resume-title">
+              <div className="container px-4 md:px-6">
+                <h2 id="ticket-resume-title" className="text-lg md:text-xl font-light tracking-[0.015em] text-foreground mb-3">
+                  Picking up where you left off
+                </h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 max-w-5xl">
+                  {ticketResumeEvents.map(event => (
+                    <EventCard
+                      key={event.id}
+                      event={event}
+                      onAttend={handleAttend}
+                      onParticipantClick={handleParticipantClick}
+                      onOpenGroupChat={handleOpenGroupChat}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
 
           {resumeEvent && (
             <section className="pt-6" aria-labelledby="resume-event-title">
@@ -388,7 +387,11 @@ const Index = () => {
             </section>
           )}
 
-          {/* 0b) Try your first event (the activity log lives on the profile page) */}
+          {/* 0) First-run tutorial banner: only until the member's first event */}
+          {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
+          <HomeTour />
+
+          {/* 4) Happening today (or a first event for new members), with a random pick */}
           <MemberStartSection
             profileInterests={profileInterests}
             onAttend={handleAttend}
@@ -396,19 +399,7 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* This week's spotlight, for members with its interests (São Silvestre build-up) */}
-          <SpotlightSection
-            spotlight={RACE_READY}
-            profileInterests={profileInterests}
-            onAttend={handleAttend}
-            onParticipantClick={handleParticipantClick}
-            onOpenGroupChat={handleOpenGroupChat}
-          />
-
-          {/* Ask once to turn on the Monday event picks email (opt-in; hidden once on or dismissed) */}
-          <WeeklyEmailCard />
-
-          {/* 2) One filter bar for the whole feed, pinned under the header from the community partners down */}
+          {/* Filter bar for the whole feed, pinned under the header from the community partners down */}
           <HomeFilterBar
             value={feedFilters}
             onChange={setFeedFilters}
@@ -418,7 +409,7 @@ const Index = () => {
             inclusivityRef={barInclusivityRef}
           />
 
-          {/* Community partner events: every partner with "My interests"; the bar's chips narrow them */}
+          {/* 5) Community partner events: every partner with "My interests"; the bar's chips narrow them */}
           <FeaturedPartnerSection
             filters={feedFilters}
             onAttend={handleAttend}
@@ -426,7 +417,16 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* Recurring events where the people you follow show up: about people, so not filtered */}
+          {/* 6) Get Race Ready!: this week's spotlight, for members with Sports in their interests */}
+          <SpotlightSection
+            spotlight={RACE_READY}
+            profileInterests={profileInterests}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
+          />
+
+          {/* 7) Build a new habit: recurring events where the people you follow show up: about people, so not filtered */}
           <FriendsLoveSection
             interests={profileInterests}
             onAttend={handleAttend}
@@ -444,16 +444,7 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* 3) Starting in the next 6 hours: interests apply, time chips don't */}
-          <HappeningSoonSection
-            filters={feedFilters}
-            profileInterests={profileInterests}
-            onAttend={handleAttend}
-            onParticipantClick={handleParticipantClick}
-            onOpenGroupChat={handleOpenGroupChat}
-          />
-
-          {/* 4) Recommended for you: filtered, ranked by familiar faces */}
+          {/* 8) Recommended for you: filtered, ranked by familiar faces */}
           <RecommendedSection
             filters={feedFilters}
             profileInterests={profileInterests}
@@ -462,7 +453,15 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* 5) Popular & Trending: most popular within the filter */}
+          {/* Just added: events published in the last 24 hours, for returning members */}
+          <JustAddedSection
+            profileInterests={profileInterests}
+            onAttend={handleAttend}
+            onParticipantClick={handleParticipantClick}
+            onOpenGroupChat={handleOpenGroupChat}
+          />
+
+          {/* 9) Popular & Trending: most popular within the filter */}
           <PopularTrendingSection
             interests={profileInterests}
             feedFilters={feedFilters}

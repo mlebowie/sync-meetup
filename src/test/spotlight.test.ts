@@ -17,3 +17,10 @@ describe('spotlight section', () => {
     expect(spotlightEvents(spot, events, ['sports'], Date.parse('2026-12-21T00:00:00Z'))).toEqual([]);
   });
 });
+
+describe('Get Race Ready!', () => {
+  it('is only for members with Sports in their interests', async () => {
+    const { RACE_READY } = await import('@/lib/spotlight');
+    expect(RACE_READY.interestIds).toEqual(['sports']);
+  });
+});

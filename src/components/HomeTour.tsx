@@ -15,11 +15,6 @@ const ALL_STEPS: TourStep[] = [
     body: 'Chill is relaxed, Social is built for chatting, and Lively is high energy. Pick the vibe that suits you.',
   },
   {
-    selector: '[data-tour="happening-soon"]',
-    title: 'Happening in the next 6 hours',
-    body: 'Last-minute plans that start soon, for when you want to go out today.',
-  },
-  {
     selector: '[data-tour="popular"]',
     title: 'Popular & Trending',
     body: 'The events most people are joining right now. Grab a spot before they fill up.',

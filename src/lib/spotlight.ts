@@ -17,7 +17,7 @@ export const RACE_READY: Spotlight = {
   headline: 'Get Race Ready!',
   subheading:
     'Show up for events this week designed to get you and your friends race ready for the upcoming São Silvestre race.',
-  interestIds: ['sports', 'outdoors'],
+  interestIds: ['sports'],
   eventIds: [
     '026cf628-af4b-4e37-936a-b6848ccc33d0', // Recovery and Injury Talks by Movewell, Tue 15 Dec
     '0e14e584-8043-4b6c-bcc3-ccc680915335', // Track Sessions with Can Track Club (AM), Wed 16 Dec
