@@ -511,6 +511,7 @@ export type Database = {
           email_opt_out: boolean | null
           email_reminders: boolean
           email_weekly: boolean
+          email_weekly_consent_at: string | null
           founding_member_no: number | null
           reminder_unsubscribe_token: string
           signup_ref: string | null
@@ -534,6 +535,7 @@ export type Database = {
           email_opt_out?: boolean | null
           email_reminders?: boolean
           email_weekly?: boolean
+          email_weekly_consent_at?: string | null
           founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
@@ -557,6 +559,7 @@ export type Database = {
           email_opt_out?: boolean | null
           email_reminders?: boolean
           email_weekly?: boolean
+          email_weekly_consent_at?: string | null
           founding_member_no?: number | null
           reminder_unsubscribe_token?: string
           signup_ref?: string | null
