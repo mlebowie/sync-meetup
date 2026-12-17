@@ -4,7 +4,8 @@
 // "Ana is waiting for your reply" after 5 days without an answer
 // (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
 // On Mondays, the opt-in "This week in Porto for you" email
-// (public.due_weekly_emails(), supabase/migrations/20261216190000_weekly_porto_email.sql).
+// (public.due_weekly_emails(), supabase/migrations/20261216190000_weekly_porto_email.sql), and
+// scheduled one-off event emails (public.due_campaign_emails(), 20261217150000_email_campaigns.sql).
 // "Going to X? See who else is" after a trip to a paid event's ticket site with no "I'm going"
 // (public.due_ticket_reminders(), supabase/migrations/20261216200000_ticket_attend_reminders.sql).
 // Called hourly by the database job public.run_tag_reminders() (service role key from the vault).
@@ -30,8 +31,8 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildPushPayload } from 'npm:@block65/webcrypto-web-push@2.0.0';
 import {
-  buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail, buildWeeklyEmail,
-  type ConnectionNote, type Reminder, type TicketReminder, type WeeklyDigest,
+  buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail, buildWeeklyEmail, fillCampaignEmail,
+  type CampaignEmail, type ConnectionNote, type Reminder, type TicketReminder, type WeeklyDigest,
 } from './email.ts';
 import { buildEventReminderPush, buildMessagePush, buildTagPush, type EventReminder, type TagPush } from './push.ts';
 
@@ -204,13 +205,32 @@ Deno.serve(async req => {
     weeklySent += 1;
   }
 
+  // Scheduled one-off event emails (public.email_campaigns), to members with the weekly email on.
+  const { data: camp, error: campError } = await db.rpc('due_campaign_emails');
+  const campaignDue = (camp ?? []) as (CampaignEmail & { campaign_id: string; user_id: string; email: string; unsubscribe_token: string })[];
+  let campaignSent = 0;
+  for (const c of campaignDue) {
+    const problem = await send(c.email, c.unsubscribe_token, url => fillCampaignEmail(c, { unsubscribeUrl: url }), 'weekly');
+    if (problem) {
+      failed.push(`campaign:${c.campaign_id}:${problem}`);
+      continue;
+    }
+    // Recorded only after a successful send, so a failure is retried next hour.
+    await db.from('email_campaign_sends').upsert(
+      { campaign_id: c.campaign_id, user_id: c.user_id },
+      { onConflict: 'campaign_id,user_id', ignoreDuplicates: true },
+    );
+    campaignSent += 1;
+  }
+
   return json({
     contacts, due: due.length, sent, push,
     connections: { due: connectionDue.length, sent: connectionSent },
     tickets: ticketsError ? { error: ticketsError.message } : { due: ticketDue.length, sent: ticketSent },
     weekly: weeksError ? { error: weeksError.message } : { due: weeklyDue.length, sent: weeklySent },
+    campaigns: campError ? { error: campError.message } : { due: campaignDue.length, sent: campaignSent },
     failed,
-  }, weeksError || ticketsError ? 500 : 200);
+  }, weeksError || ticketsError || campError ? 500 : 200);
 });
 
 // Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in

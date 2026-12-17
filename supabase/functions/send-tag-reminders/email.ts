@@ -366,3 +366,26 @@ ${lines.map(l => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${e
 
   return { subject, text, html };
 }
+
+export interface CampaignEmail {
+  first_name: string | null;
+  subject: string;
+  html: string;
+  text: string;
+}
+
+/**
+ * A scheduled one-off email (public.email_campaigns) for one member: "Hi {{first_name}}," becomes
+ * "Hi Ana," (or "Hi," with no name) and {{unsubscribe_url}} their own "Stop weekly emails" link.
+ */
+export function fillCampaignEmail(c: CampaignEmail, opts: { unsubscribeUrl: string }) {
+  const name = (c.first_name ?? '').trim();
+  const fill = (s: string, html: boolean) => {
+    const enc = html ? escapeHtml : (x: string) => x;
+    return s
+      .replace(/Hi \{\{first_name\}\},/g, name ? `Hi ${enc(name)},` : 'Hi,')
+      .replace(/\{\{first_name\}\}/g, enc(name))
+      .replace(/\{\{unsubscribe_url\}\}/g, enc(opts.unsubscribeUrl));
+  };
+  return { subject: c.subject, html: fill(c.html, true), text: fill(c.text, false) };
+}
