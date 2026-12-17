@@ -247,3 +247,29 @@ export const pickJustAdded = (
     // One date per repeating event.
     .filter((e, i, list) => !e.seriesId || list.findIndex(x => x.seriesId === e.seriesId) === i)
     .slice(0, max);
+
+/**
+ * "Choose a random activity for me": something on in the next week that isn't the current pick
+ * and that the member hasn't registered for, preferably outside their interests.
+ */
+export const pickRandomActivity = (
+  events: Event[],
+  interests: string[],
+  isAttending: (id: string) => boolean,
+  excludeIds: string[] = [],
+  now = Date.now(),
+  random = Math.random,
+): Event | null => {
+  const pool = events.filter(
+    e =>
+      e.date.getTime() >= now &&
+      e.date.getTime() <= now + 7 * DAY &&
+      !e.unlisted &&
+      !excludeIds.includes(e.id) &&
+      !isAttending(e.id) &&
+      (e.maxParticipants <= 0 || e.currentParticipants < e.maxParticipants),
+  );
+  const outside = pool.filter(e => !matchesInterests(e, interests));
+  const from = outside.length ? outside : pool;
+  return from.length ? from[Math.floor(random() * from.length)] : null;
+};

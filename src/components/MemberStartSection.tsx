@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Shuffle } from 'lucide-react';
 import { Event, Participant } from '@/types/event';
 import { useEvents } from '@/context/EventsContext';
 import { useAttending } from '@/context/AttendingContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import EventCard from './EventCard';
-import EventCarousel from './EventCarousel';
 import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
 import {
   activitySteps,
@@ -12,7 +12,7 @@ import {
   isNewcomerFriendly,
   pickFirstEvent,
   pickHappeningToday,
-  pickJustAdded,
+  pickRandomActivity,
 } from '@/lib/memberStart';
 
 interface Props {
@@ -53,11 +53,21 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
     [isNew, events, profileInterests, isAttending],
   );
 
-  // For returning members: events published in the last 24 hours.
-  const justAdded = useMemo(
-    () => (isNew ? [] : pickJustAdded(events, profileInterests, isAttending, happening?.event.id)),
-    [isNew, events, profileInterests, isAttending, happening],
-  );
+  // "Choose a random activity for me": swaps the featured card for a random pick, a new one each tap.
+  const [randomPick, setRandomPick] = useState<Event | null>(null);
+  const [seen, setSeen] = useState<string[]>([]);
+  const chooseRandom = () => {
+    const current = randomPick?.id ?? happening?.event.id;
+    const exclude = [...seen, ...(current ? [current] : [])];
+    const pick =
+      pickRandomActivity(events, profileInterests, isAttending, exclude) ??
+      // Run out of new ones: start again from everything except the one showing.
+      pickRandomActivity(events, profileInterests, isAttending, current ? [current] : []);
+    if (!pick) return;
+    setSeen(exclude);
+    setRandomPick(pick);
+  };
+  const featured = randomPick ?? happening?.event ?? null;
 
   // Until SYNC's events arrive the list holds sample events, so show a quiet
   // placeholder of the same shape instead of a made-up pick.
@@ -121,37 +131,40 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
               </div>
 
             </>
-          ) : happening || justAdded.length ? (
-            <div className="flex flex-col gap-10">
-              {happening && (
+          ) : featured ? (
                 <div className="flex flex-col gap-3 max-w-3xl">
-                  <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
-                    {happening.today ? 'Happening today' : 'Coming up this week'}
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
+                      {randomPick ? 'Something different' : happening?.today ? 'Happening today' : 'Coming up this week'}
+                    </h2>
+                    <div className="flex items-center gap-1">
+                      {randomPick && (
+                        <button
+                          type="button"
+                          onClick={() => { setRandomPick(null); setSeen([]); }}
+                          className="min-h-9 rounded-full px-3 text-sm text-muted-foreground hover:text-foreground"
+                        >
+                          Back
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={chooseRandom}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary-text px-3.5 text-sm font-medium text-primary-text hover:bg-primary-text/5"
+                      >
+                        <Shuffle className="h-4 w-4" />
+                        Choose a random activity for me
+                      </button>
+                    </div>
+                  </div>
                   <EventCard
                     layout="feature"
-                    event={happening.event}
+                    event={featured}
                     onAttend={onAttend}
                     onParticipantClick={onParticipantClick}
                     onOpenGroupChat={onOpenGroupChat}
                   />
                 </div>
-              )}
-              {justAdded.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  <div>
-                    <h2 className="text-xl font-light tracking-[0.015em] text-foreground">Just added</h2>
-                    <p className="text-sm text-muted-foreground mt-1">New on SYNC since yesterday.</p>
-                  </div>
-                  <EventCarousel
-                    events={justAdded}
-                    onAttend={onAttend}
-                    onParticipantClick={onParticipantClick}
-                    onOpenGroupChat={onOpenGroupChat}
-                  />
-                </div>
-              )}
-            </div>
           ) : null}
 
         </div>
