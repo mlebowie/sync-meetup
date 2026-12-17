@@ -1,78 +1,85 @@
-import { RefObject, useEffect, useRef, useState } from 'react';
-import { Check, Plus, SlidersHorizontal } from 'lucide-react';
-import { GroupSize } from '@/types/event';
+import { ReactNode, RefObject, useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, RotateCcw } from 'lucide-react';
+import { Vibe } from '@/types/event';
 import { ONBOARDING_INTERESTS } from '@/lib/userProfile';
-import {
-  DEFAULT_FEED_FILTERS,
-  FeedFilters,
-  activeFilterCount,
-  interestLabel,
-} from '@/lib/feedFilters';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { FeedFilters, TIME_LABELS } from '@/lib/feedFilters';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 
 interface Props {
   value: FeedFilters;
   onChange: (f: FeedFilters) => void;
-  /** The interests saved on the user's profile, shown as chips in the bar. */
+  /** The interests saved on the user's profile: ticked in the interests list until changed. */
   profileInterests: string[];
-  /** Adds interests picked from "More" to the user's profile. */
+  /** Saves the ticked interests as the user's profile interests. */
   onSaveInterests: (ids: string[]) => void;
   /** Anchors for the filter tour. */
   interestsRef?: RefObject<HTMLDivElement>;
   inclusivityRef?: RefObject<HTMLDivElement>;
 }
 
-const chip = (active: boolean) =>
-  `shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full text-sm transition-colors ${
-    active
-      ? 'bg-primary text-primary-foreground font-semibold'
-      : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80'
-  }`;
-
-// The second row's chips are a size down, so the interests stay the main choice.
-const smallChip = (active: boolean) =>
-  `shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-8 px-3 rounded-full text-[13px] transition-colors ${
-    active
-      ? 'bg-primary text-primary-foreground font-semibold'
-      : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80'
-  }`;
-
-const Divider = () => <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border mx-1" />;
-
-const SIZES: { value: GroupSize; label: string }[] = [
-  { value: 'small', label: 'Small' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'large', label: 'Large' },
+const TIMES: FeedFilters['time'][] = ['today', 'week', 'month', 'next-month', 'any'];
+const VIBES: { value: Vibe; label: string }[] = [
+  { value: 'chill', label: 'Chill' },
+  { value: 'social', label: 'Social' },
+  { value: 'lively', label: 'Lively' },
+];
+type Other = 'petFriendly' | 'lgbtqFriendly' | 'womenOnly';
+const OTHERS: { key: Other; label: string }[] = [
+  { key: 'petFriendly', label: 'Dog friendly' },
+  { key: 'lgbtqFriendly', label: 'LGBTQI+ friendly' },
+  { key: 'womenOnly', label: 'Women only' },
 ];
 
+/** The interests ticked in the list: the chosen ones, none after Reset, otherwise the profile's. */
+export const tickedInterests = (f: FeedFilters, profileInterests: string[]) =>
+  f.interests.length ? f.interests : f.anyInterest ? [] : profileInterests;
+
+/** Ticking or unticking one interest. Back to the profile's set means "My interests" again; none means every interest. */
+export const toggleInterestFilter = (f: FeedFilters, profileInterests: string[], id: string): FeedFilters => {
+  const current = tickedInterests(f, profileInterests);
+  const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
+  const sameAsProfile =
+    next.length === profileInterests.length && next.every(x => profileInterests.includes(x));
+  if (next.length === 0) return { ...f, interests: [], anyInterest: true };
+  if (sameAsProfile) return { ...f, interests: [], anyInterest: false };
+  return { ...f, interests: next, anyInterest: false };
+};
+
+/** The label on the interests pill. */
+export const interestsPillLabel = (f: FeedFilters) =>
+  f.interests.length ? `Interests (${f.interests.length})` : f.anyInterest ? 'All interests' : 'My interests';
+
+const pill = (on: boolean) =>
+  cn(
+    'inline-flex shrink-0 items-center justify-center gap-1 min-h-9 rounded-full px-2.5 sm:px-3 text-[13px] sm:text-sm whitespace-nowrap transition-colors',
+    on ? 'bg-primary text-primary-foreground font-semibold' : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80',
+  );
+
+const Row = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    role="menuitemcheckbox"
+    aria-checked={on}
+    onClick={onClick}
+    className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
+  >
+    <span className="flex items-center gap-2">{children}</span>
+    <Check className={cn('h-4 w-4 shrink-0 text-primary', on ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
+  </button>
+);
+
 /**
- * The home feed's one filter bar. It pins under the header while you scroll and
- * drives every section below it.
+ * The home feed's one filter bar: four pills in a single row, each opening a short list.
+ * It pins under the header while you scroll and drives every section below it.
  */
 const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, interestsRef, inclusivityRef }: Props) => {
   const set = (patch: Partial<FeedFilters>) => onChange({ ...value, ...patch });
-  const toggleInterest = (id: string) =>
-    set({ interests: value.interests.includes(id) ? value.interests.filter(i => i !== id) : [...value.interests, id] });
-  const toggleSize = (s: GroupSize) =>
-    set({ size: value.size.includes(s) ? value.size.filter(x => x !== s) : [...value.size, s] });
-
-  // Interests picked from "More" that the user doesn't follow show as chips while selected.
-  const extras = value.interests.filter(id => !profileInterests.includes(id));
-  const rowInterests = [...profileInterests, ...extras];
-
-  const [moreOpen, setMoreOpen] = useState(false);
-
-  // Time, size and inclusivity sit in a second row that drops down from the filter icon.
-  const secondaryCount = activeFilterCount(value) - value.interests.length;
-  const [secondaryOpen, setSecondaryOpen] = useState(secondaryCount > 0);
+  const ticked = tickedInterests(value, profileInterests);
+  const vibes = value.vibes ?? [];
+  const otherCount = OTHERS.filter(o => value[o.key]).length;
+  const customInterests = value.interests.length > 0 || !!value.anyInterest;
+  const [timeOpen, setTimeOpen] = useState(false);
 
   // A zero-height marker above the bar: once it scrolls under the header, the bar is pinned.
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -97,191 +104,127 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
         }`}
       >
         <div className="container px-4 md:px-6">
-          <div role="toolbar" aria-label="Filter your feed">
-            {/* Row 1: interests. The chips scroll sideways; "More" stays pinned on the right so it is always in view. */}
-            <div className="flex items-center gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-3 pr-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]">
-                <div ref={interestsRef} className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    className={chip(value.interests.length === 0)}
-                    aria-pressed={value.interests.length === 0}
-                    onClick={() => set({ interests: [] })}
-                  >
-                    {/* No interest picked: the feed uses the member's own interests (feedFilters.ts). */}
-                    My interests
+          <div role="toolbar" aria-label="Filter your feed" className="flex items-center gap-1 py-3 sm:gap-2">
+            {/* Interests, with Reset beside it. */}
+            <div ref={interestsRef} className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" className={pill(customInterests)} aria-haspopup="menu">
+                    <span>{interestsPillLabel(value)}</span>
+                    <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </button>
-                  {rowInterests.map(id => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={chip(value.interests.includes(id))}
-                      aria-pressed={value.interests.includes(id)}
-                      onClick={() => toggleInterest(id)}
-                    >
-                      {interestLabel(id)}
-                    </button>
-                  ))}
-                </div>
-
-              </div>
+                </PopoverTrigger>
+                <PopoverContent align="start" collisionPadding={8} className="w-[min(320px,calc(100vw-16px))] p-1.5">
+                  <div role="menu" aria-label="Interests" className="max-h-[min(60vh,420px)] overflow-y-auto">
+                    {ONBOARDING_INTERESTS.map(i => (
+                      <Row key={i.id} on={ticked.includes(i.id)} onClick={() => onChange(toggleInterestFilter(value, profileInterests, i.id))}>
+                        <span aria-hidden="true">{i.icon}</span>
+                        {i.label}
+                      </Row>
+                    ))}
+                  </div>
+                  {value.interests.length > 0 && (
+                    <div className="border-t mt-1.5 pt-1.5 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onSaveInterests(value.interests)}
+                        className="rounded-md px-3 py-2 text-sm font-medium text-[#974B35] hover:bg-muted"
+                      >
+                        Save as my interests
+                      </button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
               <button
                 type="button"
-                onClick={() => setMoreOpen(true)}
-                aria-haspopup="dialog"
-                aria-label="More interests"
-                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-h-9 px-3.5 rounded-full text-sm font-semibold text-[#974B35] border border-[#974B35]/50 bg-background hover:bg-[#974B35]/10 transition-colors"
+                onClick={() => set({ interests: [], anyInterest: true })}
+                disabled={ticked.length === 0}
+                aria-label="Reset interests"
+                title="Reset interests"
+                className="inline-flex h-9 w-8 sm:w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                More
-              </button>
-              <button
-                type="button"
-                onClick={() => setSecondaryOpen(v => !v)}
-                aria-expanded={secondaryOpen}
-                aria-controls="feed-secondary-filters"
-                aria-label={secondaryCount > 0 ? `Filters, ${secondaryCount} on` : 'Filters'}
-                className={`relative shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-full border transition-colors ${
-                  secondaryOpen
-                    ? 'bg-[#974B35] border-[#974B35] text-white'
-                    : 'bg-background border-[#974B35]/50 text-[#974B35] hover:bg-[#974B35]/10'
-                }`}
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                {secondaryCount > 0 && !secondaryOpen && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold leading-4 text-center"
-                  >
-                    {secondaryCount}
-                  </span>
-                )}
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            {/* Row 2: when, group size and inclusivity, dropped down from the filter icon. Pinned with row 1. */}
-            <div
-              id="feed-secondary-filters"
-              className={`${secondaryOpen ? 'flex' : 'hidden'} min-w-0 items-center gap-2 overflow-x-auto -mt-1.5 pb-3 pr-8 animate-in fade-in slide-in-from-top-1 duration-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)]`}
-            >
-              <button
-                type="button"
-                className={smallChip(value.time === 'week')}
-                aria-pressed={value.time === 'week'}
-                onClick={() => set({ time: value.time === 'week' ? 'any' : 'week' })}
-              >
-                This week
-              </button>
-              <button
-                type="button"
-                className={smallChip(value.time === 'month')}
-                aria-pressed={value.time === 'month'}
-                onClick={() => set({ time: value.time === 'month' ? 'any' : 'month' })}
-              >
-                This month
-              </button>
 
-              <Divider />
+            {/* When: one choice. */}
+            <Popover open={timeOpen} onOpenChange={setTimeOpen}>
+              <PopoverTrigger asChild>
+                <button type="button" className={pill(value.time !== 'any')} aria-haspopup="menu">
+                  <span>{TIME_LABELS[value.time]}</span>
+                  <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="start" collisionPadding={8} className="w-48 p-1.5">
+                <div role="menu" aria-label="When">
+                  {TIMES.map(t => (
+                    <Row key={t} on={value.time === t} onClick={() => { set({ time: t }); setTimeOpen(false); }}>
+                      {TIME_LABELS[t]}
+                    </Row>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
 
-              {SIZES.map(s => (
-                <button
-                  key={s.value}
-                  type="button"
-                  className={smallChip(value.size.includes(s.value))}
-                  aria-pressed={value.size.includes(s.value)}
-                  onClick={() => toggleSize(s.value)}
-                >
-                  {s.label}
+            {/* Social vibe: any number. */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button type="button" className={pill(vibes.length > 0)} aria-haspopup="menu">
+                  <span>
+                    {vibes.length === 1 ? VIBES.find(v => v.value === vibes[0])!.label : (
+                      <>
+                        <span className="sm:hidden">Vibe</span>
+                        <span className="hidden sm:inline">Social vibe</span>
+                        {vibes.length > 1 && ` (${vibes.length})`}
+                      </>
+                    )}
+                  </span>
+                  <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 </button>
-              ))}
+              </PopoverTrigger>
+              <PopoverContent align="start" collisionPadding={8} className="w-48 p-1.5">
+                <div role="menu" aria-label="Social vibe">
+                  {VIBES.map(v => (
+                    <Row
+                      key={v.value}
+                      on={vibes.includes(v.value)}
+                      onClick={() => set({ vibes: vibes.includes(v.value) ? vibes.filter(x => x !== v.value) : [...vibes, v.value] })}
+                    >
+                      {v.label}
+                    </Row>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
 
-              <Divider />
-
-              <div ref={inclusivityRef} className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  className={smallChip(value.womenOnly)}
-                  aria-pressed={value.womenOnly}
-                  onClick={() => set({ womenOnly: !value.womenOnly })}
-                >
-                  Women only
-                </button>
-                <button
-                  type="button"
-                  className={smallChip(value.lgbtqFriendly)}
-                  aria-pressed={value.lgbtqFriendly}
-                  onClick={() => set({ lgbtqFriendly: !value.lgbtqFriendly })}
-                >
-                  LGBTQ+ friendly
-                </button>
-                <button
-                  type="button"
-                  className={smallChip(value.petFriendly)}
-                  aria-pressed={value.petFriendly}
-                  onClick={() => set({ petFriendly: !value.petFriendly })}
-                >
-                  Pet friendly
-                </button>
-              </div>
-
-              {activeFilterCount(value) >= 2 && (
-                <button
-                  type="button"
-                  onClick={() => onChange(DEFAULT_FEED_FILTERS)}
-                  className="shrink-0 whitespace-nowrap min-h-9 px-2 ml-1 text-sm font-semibold text-primary underline-offset-2 hover:underline"
-                >
-                  Clear filters
-                </button>
-              )}
+            {/* Other filters: any number. */}
+            <div ref={inclusivityRef} className="shrink-0">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" className={pill(otherCount > 0)} aria-haspopup="menu">
+                    <span>
+                      <span className="sm:hidden">Filters</span>
+                      <span className="hidden sm:inline">Other filters</span>
+                      {otherCount > 0 && ` (${otherCount})`}
+                    </span>
+                    <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" collisionPadding={8} className="w-56 p-1.5">
+                  <div role="menu" aria-label="Other filters">
+                    {OTHERS.map(o => (
+                      <Row key={o.key} on={value[o.key]} onClick={() => set({ [o.key]: !value[o.key] } as Partial<FeedFilters>)}>
+                        {o.label}
+                      </Row>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
         </div>
       </div>
-
-      <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Browse all interests</DialogTitle>
-            <DialogDescription>
-              Pick any to filter your feed. Your own interests are marked with a check.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap gap-2 py-2">
-            {ONBOARDING_INTERESTS.map(i => {
-              const on = value.interests.includes(i.id);
-              return (
-                <button
-                  key={i.id}
-                  type="button"
-                  className={chip(on)}
-                  aria-pressed={on}
-                  onClick={() => toggleInterest(i.id)}
-                >
-                  {profileInterests.includes(i.id) && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {i.label}
-                </button>
-              );
-            })}
-          </div>
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {extras.length > 0 ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  onSaveInterests(extras);
-                  setMoreOpen(false);
-                }}
-              >
-                {extras.length === 1
-                  ? `Save ${interestLabel(extras[0])} to my interests`
-                  : `Save ${extras.length} to my interests`}
-              </Button>
-            ) : (
-              <p className="text-sm text-muted-foreground">Change your saved interests anytime in your profile.</p>
-            )}
-            <Button onClick={() => setMoreOpen(false)}>Show results</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 };
