@@ -10,6 +10,8 @@ export interface Attendee {
   photo: string | null;
   registered_at: string;
   confirmed_at: string | null;
+  /** Said "I didn't go" after the event. */
+  did_not_go_at?: string | null;
 }
 
 export interface Review {
@@ -267,6 +269,8 @@ export default function AttendancePanel() {
                           <p className="text-xs text-muted-foreground">
                             {a.confirmed_at
                               ? `Checked in ${attendanceWhen(a.confirmed_at)}`
+                              : a.did_not_go_at
+                                ? `Registered ${attendanceWhen(a.registered_at)}, said they didn’t go`
                               : past
                                 ? `Registered ${attendanceWhen(a.registered_at)}, didn’t check in`
                                 : `Registered ${attendanceWhen(a.registered_at)}`}

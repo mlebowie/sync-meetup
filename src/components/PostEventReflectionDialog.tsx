@@ -13,7 +13,8 @@ import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
-import { confirmAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { cn } from '@/lib/utils';
+import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
   event: Event | null;
@@ -65,6 +66,8 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const [realOptions, setRealOptions] = useState<Participant[]>([]);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Checked in or confirmed already: they went, so "I didn't go" isn't offered.
+  const alreadyWent = realMode && !!event && !!db.attendance.get(event.id)?.confirmed;
   // Closing the matches screen without messaging anyone asks once: "Say hello before you go?"
   const [confirmLeave, setConfirmLeave] = useState(false);
 
@@ -147,6 +150,22 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const goToPick = async () => {
     if (realMode) await loadPick(event.id);
     setStep('pick');
+  };
+
+  // "I didn't go": no attendance, no more reminders about this event, and the window closes.
+  const didntGo = async () => {
+    if (realMode) {
+      setBusy(true);
+      const problem = await declineAttendanceDb(event.id);
+      setBusy(false);
+      if (problem) {
+        toast({ title: "That didn't save", description: problem, variant: 'destructive' });
+        return;
+      }
+    }
+    dismissTagReminder(event.id);
+    onOpenChange(false);
+    toast({ title: 'Thanks for letting us know', description: "We won't ask about this event again." });
   };
 
   const submitRating = () => {
@@ -282,6 +301,12 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
               <Button className="h-12 w-full text-base font-normal" disabled={!rating || busy} onClick={submitRating}>Next</Button>
               {/* Skipping the question moves on to tagging; only the close button ends the reflection. */}
               <button type="button" onClick={() => void goToPick()} className={secondaryLink}>Skip</button>
+              {/* Skip counts as going; this is the honest way out for someone who didn't make it. */}
+              {!alreadyWent && (
+                <button type="button" disabled={busy} onClick={() => void didntGo()} className={cn(secondaryLink, 'mt-0 text-sm font-normal text-muted-foreground hover:text-foreground')}>
+                  I didn't go
+                </button>
+              )}
             </div>
             <StepDots current={1} />
           </>
