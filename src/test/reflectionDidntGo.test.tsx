@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { Event } from '@/types/event';
 
-const declineAttendanceDb = vi.fn(async () => null);
-const confirmAttendanceDb = vi.fn(async () => null);
+const declineAttendanceDb = vi.fn(async (_id: string) => null);
+const confirmAttendanceDb = vi.fn(async (_id: string) => null);
 let confirmed = false;
 
 vi.mock('@/context/ActivityHistoryContext', () => ({
