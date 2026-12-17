@@ -81,6 +81,8 @@ export function buildEventReminderPush(r: EventReminder) {
     body: `Starts at ${r.starts_label}${where}.`,
     url,
   };
+}
+
 /** Fills {first_name} and {member_no} in a message from the Notify tab on /curate. */
 export function fillAdminPush(text: string, m: { first_name: string | null; founding_member_no: number | null }) {
   return text

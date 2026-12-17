@@ -392,6 +392,8 @@ async function sendEventReminders(db: ReturnType<typeof createClient>) {
     }
   }
   return { due: due.length, sent, failed };
+}
+
 /** Delivers one notification from the Notify tab, then records how many devices took it. */
 async function sendAdminPush(db: ReturnType<typeof createClient>, pushId: string) {
   const { data: row } = await db.from('admin_pushes').select('title, body, url, sent_at').eq('id', pushId).maybeSingle();
