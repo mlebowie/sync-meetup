@@ -286,6 +286,18 @@ export async function confirmAttendanceDb(eventId: string): Promise<string | nul
   return null;
 }
 
+/**
+ * "I didn't go": marks the registration so no more tag reminders come for this event.
+ * Returns a problem to show, or null.
+ */
+export async function declineAttendanceDb(eventId: string): Promise<string | null> {
+  if (!state.userId || !isDbId(eventId)) return null;
+  const { error } = await supabase.rpc('decline_attendance', { p_event_id: eventId });
+  if (error) return error.message;
+  set({ toTag: state.toTag.filter(t => t.eventId !== eventId) });
+  return null;
+}
+
 // ── Tagging ────────────────────────────────────────────────────────────────
 
 /** Other confirmed attendees you can tag (empty until you've confirmed, or outside the 72 hours). */
