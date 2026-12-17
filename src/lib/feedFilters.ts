@@ -1,4 +1,4 @@
-import { Event, GroupSize } from '@/types/event';
+import { Event, GroupSize, Vibe } from '@/types/event';
 import { ONBOARDING_INTERESTS, matchesInterests } from '@/lib/userProfile';
 
 /**
@@ -6,10 +6,14 @@ import { ONBOARDING_INTERESTS, matchesInterests } from '@/lib/userProfile';
  * and every section reads it, so a choice made once applies to the whole page.
  */
 export interface FeedFilters {
-  /** Selected interest ids. Empty means "All": every interest on the user's profile. */
+  /** Selected interest ids. Empty means the user's own interests (or every interest with anyInterest). */
   interests: string[];
-  time: 'any' | 'week' | 'month';
+  /** Reset in the interests list: nothing selected, so events of every interest show. */
+  anyInterest?: boolean;
+  time: 'any' | 'today' | 'week' | 'month' | 'next-month';
   size: GroupSize[];
+  /** Chill, Social, Lively. Empty means any vibe. */
+  vibes?: Vibe[];
   womenOnly: boolean;
   lgbtqFriendly: boolean;
   petFriendly: boolean;
@@ -17,34 +21,68 @@ export interface FeedFilters {
 
 export const DEFAULT_FEED_FILTERS: FeedFilters = {
   interests: [],
+  anyInterest: false,
   time: 'any',
   size: [],
+  vibes: [],
   womenOnly: false,
   lgbtqFriendly: false,
   petFriendly: false,
 };
 
 const DAY = 24 * 60 * 60 * 1000;
-const TIME_WINDOWS: Record<FeedFilters['time'], number> = { any: Infinity, week: 7 * DAY, month: 30 * DAY };
+
+// Porto's wall-clock date for a moment, and the moment a Porto date and hour begin.
+const portoParts = (t: number) => {
+  const [y, m, d] = new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' }).split('-').map(Number);
+  return { y, m, d };
+};
+const portoMidnight = (y: number, m: number, d: number) => {
+  // Lisbon is UTC+0 or UTC+1: start from UTC midnight and step back an hour if Porto was already past it.
+  const utc = Date.UTC(y, m - 1, d);
+  const hourThere = Number(new Date(utc).toLocaleString('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hour12: false }));
+  return utc - hourThere * 3600_000;
+};
+
+/** The start and end (exclusive) of a "When" choice, in Porto time. */
+export const timeRange = (time: FeedFilters['time'], now = Date.now()): [number, number] => {
+  const { y, m, d } = portoParts(now);
+  switch (time) {
+    case 'today': return [now, portoMidnight(y, m, d + 1)];
+    case 'week': return [now, now + 7 * DAY];
+    case 'month': return [now, portoMidnight(y, m + 1, 1)];
+    case 'next-month': return [portoMidnight(y, m + 1, 1), portoMidnight(y, m + 2, 1)];
+    default: return [-Infinity, Infinity];
+  }
+};
+
+export const TIME_LABELS: Record<FeedFilters['time'], string> = {
+  any: 'Any time',
+  today: 'Today',
+  week: 'This week',
+  month: 'This month',
+  'next-month': 'Next month',
+};
 
 /** How many chips are switched on; "Clear filters" appears from two. */
 export const activeFilterCount = (f: FeedFilters) =>
   f.interests.length +
   (f.time !== 'any' ? 1 : 0) +
   f.size.length +
+  (f.vibes?.length ?? 0) +
   (f.womenOnly ? 1 : 0) +
   (f.lgbtqFriendly ? 1 : 0) +
   (f.petFriendly ? 1 : 0);
 
 /** The interests a section should match: the selected ones, or all of the user's own. */
 export const interestScope = (f: FeedFilters, profileInterests: string[]) =>
-  f.interests.length ? f.interests : profileInterests;
+  f.interests.length ? f.interests : f.anyInterest ? [] : profileInterests;
 
 export const interestLabel = (id: string) => ONBOARDING_INTERESTS.find(i => i.id === id)?.label ?? id;
 
 /** "Sports", "Sports and Games", or "your interests" when All is on. */
 export const scopeName = (f: FeedFilters) =>
-  f.interests.length ? f.interests.map(interestLabel).join(' and ') : 'your interests';
+  f.interests.length ? f.interests.map(interestLabel).join(' and ') : f.anyInterest ? 'every interest' : 'your interests';
 
 /**
  * When exactly one interest is selected, every card on the page shares that
@@ -61,14 +99,13 @@ export const applyFeedFilters = (
   const anyInterest = opts.allInterestsByDefault && f.interests.length === 0;
   const scope = interestScope(f, profileInterests);
   const now = Date.now();
-  const window = opts.ignoreTime ? Infinity : TIME_WINDOWS[f.time];
+  const [from, to] = opts.ignoreTime ? [-Infinity, Infinity] : timeRange(f.time, now);
   return events.filter(e => {
     if (!anyInterest && !matchesInterests(e, scope)) return false;
-    if (window !== Infinity) {
-      const diff = e.date.getTime() - now;
-      if (diff < 0 || diff > window) return false;
-    }
+    const t = e.date.getTime();
+    if (t < from || t >= to) return false;
     if (f.size.length && !f.size.includes(e.groupSize)) return false;
+    if (f.vibes?.length && !f.vibes.includes(e.vibe)) return false;
     if (f.womenOnly && !e.womenOnly) return false;
     if (f.lgbtqFriendly && !e.lgbtqFriendly) return false;
     if (f.petFriendly && !e.petFriendly) return false;
