@@ -2,6 +2,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { Share, SquarePlus } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { installWay, promptInstall, subscribeInstall } from '@/lib/install';
+import { secondaryCta } from '@/lib/ctaStyles';
+import OpenInBrowserButton, { browserName } from './OpenInBrowserButton';
 
 interface Props {
   className?: string;
@@ -43,7 +45,22 @@ const InstallSyncButton = ({ className, label = 'Install SYNC', intro, wrapperCl
       ) : (
         button
       )}
-      <Dialog open={stepsOpen} onOpenChange={setStepsOpen}>
+      <Dialog open={stepsOpen && way === 'in-app'} onOpenChange={setStepsOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Open SYNC in {browserName()}</DialogTitle>
+            <DialogDescription>
+              You're in another app's browser, which can't add SYNC to your Home Screen or show notifications.
+              Open SYNC in {browserName()}, sign in there, then install it.
+            </DialogDescription>
+          </DialogHeader>
+          <OpenInBrowserButton className={`${secondaryCta} mt-1 inline-flex items-center gap-2`} />
+          <p className="text-center text-xs text-muted-foreground">
+            Or tap ⋯ in the top corner and choose Open in external browser.
+          </p>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={stepsOpen && way !== 'in-app'} onOpenChange={setStepsOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Add SYNC to your Home Screen</DialogTitle>
