@@ -28,6 +28,7 @@ export const RACE_READY: Spotlight = {
     '1c52030a-326b-4f2e-aae2-7d1e12672fa2', // Pre-race Carb Party, Sat 19 Dec
     'd331b735-8425-4021-aa2a-286234c5998e', // Porto Yule Run Gathering, Sun 20 Dec
     'f4c3ee4f-afac-4381-9256-86647d5473f9', // The Recovery Party, Sun 20 Dec
+    '8a7a0de4-1e37-4ab4-8a66-5ef23670edf7', // Can Run Club x SportZone pre and post-São Silvestre Race, Sun 20 Dec
   ],
 };
 
