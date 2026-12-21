@@ -507,6 +507,7 @@ export type Database = {
           nationality: string
           neighborhood: string
           onboarded_at: string | null
+          checkin_onboarding_at: string | null
           photo: string | null
           email_opt_out: boolean | null
           email_reminders: boolean
@@ -531,6 +532,7 @@ export type Database = {
           nationality?: string
           neighborhood?: string
           onboarded_at?: string | null
+          checkin_onboarding_at?: string | null
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
@@ -555,6 +557,7 @@ export type Database = {
           nationality?: string
           neighborhood?: string
           onboarded_at?: string | null
+          checkin_onboarding_at?: string | null
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
@@ -655,6 +658,24 @@ export type Database = {
       check_in: {
         Args: { p_code: string }
         Returns: string
+      }
+      pending_checkin_onboarding: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          event_id: string
+          checkin_code: string
+          title: string
+          organizer_name: string | null
+          venue_name: string | null
+          starts_at: string
+          ended_at: string
+          tag_until: string
+          checked_in_count: number
+        }[]
+      }
+      finish_checkin_onboarding: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       checkin_event: {
         Args: { p_code: string }

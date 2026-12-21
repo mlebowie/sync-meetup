@@ -21,6 +21,8 @@ import PartnerSubmit from "./pages/PartnerSubmit";
 import CheckIn from "./pages/CheckIn";
 import HostCheckIn from "./pages/HostCheckIn";
 import ReturnToRedirect from "./components/ReturnToRedirect";
+import CheckinOnboardingGate from "./components/CheckinOnboardingGate";
+import WelcomeBack from "./pages/WelcomeBack";
 import AuthProfileSync from "./components/AuthProfileSync";
 import RequireProfile from "./components/RequireProfile";
 
@@ -58,6 +60,7 @@ const App = () => (
                 <InterestNudge />
               <BrowserRouter>
                 <ReturnToRedirect />
+                <CheckinOnboardingGate />
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/onboarding" element={<Onboarding />} />
@@ -73,6 +76,7 @@ const App = () => (
                   <Route path="/curate" element={<CuratePage />} />
                   <Route path="/submit/:token" element={<PartnerSubmit />} />
                   <Route path="/checkin/:code" element={<CheckIn />} />
+                  <Route path="/welcome" element={<RequireProfile><WelcomeBack /></RequireProfile>} />
                   <Route path="/host/checkin/:eventId" element={<HostCheckIn />} />
 
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
