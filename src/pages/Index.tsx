@@ -12,7 +12,7 @@ import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
 import SpotlightSection from '@/components/SpotlightSection';
 import WeeklyEmailCard from '@/components/WeeklyEmailCard';
-import { RACE_READY } from '@/lib/spotlight';
+import { useHomeSections, sectionsAfter, type SectionAnchor } from '@/lib/homeSections';
 import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
@@ -60,6 +60,8 @@ const Index = () => {
   const profile = getUserProfile();
   const isGuest = !profile;
   const { allEvents: events } = useEvents();
+  // Sections added in /curate, each placed after one of the built-in sections below.
+  const { sections: homeSections } = useHomeSections();
   // Just signed up from an event? Pin it at the top so its card can finish the
   // action (register, tickets, waitlist), even if it isn't in the new feed.
   const [resumeEventId] = useState(() => getPendingIntent()?.eventId ?? null);
@@ -302,6 +304,18 @@ const Index = () => {
     setDmOpen(true);
   };
 
+  const addedSections = (anchor: SectionAnchor) =>
+    sectionsAfter(homeSections, anchor).map(section => (
+      <SpotlightSection
+        key={section.id}
+        spotlight={section}
+        profileInterests={profileInterests}
+        onAttend={handleAttend}
+        onParticipantClick={handleParticipantClick}
+        onOpenGroupChat={handleOpenGroupChat}
+      />
+    ));
+
   return (
     <div className="min-h-screen bg-background">
       <Header onOpenMessages={() => { setDmInitialId(null); setDmMetAt(null); setDmOpen(true); }} />
@@ -391,6 +405,9 @@ const Index = () => {
           {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
           <HomeTour />
 
+          {/* Sections added in /curate can sit before Happening today, or after any built-in section */}
+          {addedSections('start')}
+
           {/* 4) Happening today (or a first event for new members), with a random pick */}
           <MemberStartSection
             profileInterests={profileInterests}
@@ -398,6 +415,7 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
+          {addedSections('member-start')}
 
           {/* Filter bar for the whole feed, pinned under the header from the community partners down */}
           <HomeFilterBar
@@ -417,14 +435,8 @@ const Index = () => {
             onOpenGroupChat={handleOpenGroupChat}
           />
 
-          {/* 6) Get Race Ready!: this week's spotlight, for members with Sports in their interests */}
-          <SpotlightSection
-            spotlight={RACE_READY}
-            profileInterests={profileInterests}
-            onAttend={handleAttend}
-            onParticipantClick={handleParticipantClick}
-            onOpenGroupChat={handleOpenGroupChat}
-          />
+          {/* 6) Sections added in /curate (such as Get Race Ready!) after the community partners */}
+          {addedSections('partners')}
 
           {/* 7) Build a new habit: recurring events where the people you follow show up: about people, so not filtered */}
           <FriendsLoveSection
@@ -433,6 +445,7 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
+          {addedSections('friends-love')}
 
           {/* Thin week for these interests: the nearest interests that have events */}
           <RelatedCategoriesSection
@@ -452,6 +465,7 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
+          {addedSections('recommended')}
 
           {/* Just added: events published in the last 24 hours, for returning members */}
           <JustAddedSection
@@ -460,6 +474,7 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
+          {addedSections('just-added')}
 
           {/* 9) Popular & Trending: most popular within the filter */}
           <PopularTrendingSection
@@ -469,6 +484,7 @@ const Index = () => {
             onParticipantClick={handleParticipantClick}
             onOpenGroupChat={handleOpenGroupChat}
           />
+          {addedSections('popular')}
 
           {/* Bottom: suggest an event, momentum, activity, crews */}
           <SuggestEventSection />
