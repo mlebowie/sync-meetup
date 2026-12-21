@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Post-event onboarding (migration 20261221140000_checkin_onboarding).
+ * Post-event onboarding (migration 20261221134915_checkin_onboarding).
  * People who sign up at a live check-in skip the full onboarding. The first time they open SYNC
  * after that event ends, they see a short tour at /welcome: how SYNC works, their interests, the
  * profile details still missing, and a way back to tag the people they met.
