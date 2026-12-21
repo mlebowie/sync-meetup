@@ -3,6 +3,7 @@ import { Event, Participant } from '@/types/event';
 import { useEvents } from '@/context/EventsContext';
 import { FeedFilters, applyFeedFilters } from '@/lib/feedFilters';
 import { nextOfEachSeries } from '@/lib/series';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
   CommunityPartner,
   datesLine,
@@ -13,6 +14,9 @@ import {
   partnerPills,
 } from '@/lib/communityPartners';
 import PartnerHostCard from './PartnerHostCard';
+import PartnerSelect from './PartnerSelect';
+import PartnerCardDeck from './PartnerCardDeck';
+import EventCard from './EventCard';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
 
@@ -53,11 +57,13 @@ const chip = (active: boolean) =>
  * soonest first. Every partner shows while "My interests" is on; picking interest
  * chips, a time, a group size or the Women only, LGBTQ+ and Pet friendly toggles
  * narrows them like the rest of the feed. Partners chosen in /curate keep their pill with nothing coming up.
- * Picking a partner adds a host card about them. Hidden while the sample set is showing or when there is
+ * Picking a partner adds a host card about them: beside their events, or over the first one on phones,
+ * where the pills are a drop-down. Hidden while the sample set is showing or when there is
  * no partner at all.
  */
 const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: Props) => {
   const { events, isLive } = useEvents();
+  const isMobile = useIsMobile();
   const [showAll, setShowAll] = useState(false);
   const [partner, setPartner] = useState<string | null>(null);
 
@@ -99,6 +105,8 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
 
   const theirDates = selected ? eventsOfPartner(upcoming, selected, listed) : [];
   const profile = selected ? findPartner(selected, listed) : undefined;
+  // On phones the host card covers their event, which shows for a moment first.
+  const deck = isMobile && !!selected && partnerEvents.length > 0 && !(showAll && partnerEvents.length > 3);
   const hostCard = selected && (
     <PartnerHostCard
       key={selected}
@@ -106,10 +114,23 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
       bio={profile?.bio ?? theirDates.find(e => e.organizer?.bio)?.organizer?.bio}
       dates={datesLine(theirDates)}
       neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(theirDates)}
+      delay={deck ? 350 : 0}
     />
   );
   // Dates that exist but don't match the filter bar aren't "no events".
   const filteredOut = partnerEvents.length === 0 && (selected ? theirDates : upcoming).length > 0;
+
+  const card = (e: Event) => (
+    <div key={e.id} id={`event-${e.id}`} className="scroll-mt-24">
+      <EventCard
+        event={e}
+        onAttend={onAttend}
+        onParticipantClick={onParticipantClick}
+        onOpenGroupChat={onOpenGroupChat}
+        guest={guest}
+      />
+    </div>
+  );
 
   return (
     <section className="py-8 md:py-10">
@@ -132,11 +153,17 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
           )}
         </div>
         {partners.length > 1 && (
-          <div
-            role="group"
-            aria-label="Filter by partner"
-            className="-mx-4 px-4 mb-5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0 md:flex-wrap"
-          >
+          <div className="mb-5 md:hidden">
+            <PartnerSelect
+              withEvents={partners.filter(name => eventsOfPartner(upcoming, name, listed).length > 0)}
+              withoutEvents={partners.filter(name => eventsOfPartner(upcoming, name, listed).length === 0)}
+              value={selected}
+              onChange={setPartner}
+            />
+          </div>
+        )}
+        {partners.length > 1 && (
+          <div role="group" aria-label="Filter by partner" className="mb-5 hidden md:flex flex-wrap gap-2">
             <button type="button" aria-pressed={!selected} onClick={() => setPartner(null)} className={chip(!selected)}>
               All partners
             </button>
@@ -172,6 +199,13 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             guest={guest}
           />
           </>
+        ) : deck ? (
+          <PartnerCardDeck
+            key={selected}
+            first={card(partnerEvents[0])}
+            host={hostCard}
+            rest={partnerEvents.slice(1).map(card)}
+          />
         ) : (
           <EventCarousel
             key={selected ?? 'all'}
