@@ -16,6 +16,14 @@ describe('community partner pills', () => {
     ]);
   });
 
+  it('shares one pill and one event list between two names of the same organiser', () => {
+    const can = { ...p('Can Run Club'), other_names: ['Can Track Club'] };
+    const run = ev(5, { organizer: { name: 'Can Run Club' } as Event['organizer'] });
+    const track = ev(6, { organizer: { name: 'Can Track Club' } as Event['organizer'] });
+    expect(partnerPills(['Can Track Club', 'Can Run Club'], [can])).toEqual(['Can Run Club']);
+    expect(eventsOfPartner([run, track, ev(7)], 'Can Run Club', [can])).toEqual([run, track]);
+  });
+
   it('matches a partner to their events whatever the spelling', () => {
     const mine = ev(5, { organizer: { name: 'Can Track  club' } as Event['organizer'] });
     expect(eventsOfPartner([mine, ev(6)], 'Can Track Club')).toEqual([mine]);

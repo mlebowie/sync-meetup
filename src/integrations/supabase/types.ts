@@ -298,6 +298,7 @@ export type Database = {
           auto_merge: boolean
           private_events: boolean
           show_on_home: boolean
+          other_names: string[]
           neighbourhood: string | null
           created_at: string
         }
@@ -314,6 +315,7 @@ export type Database = {
           auto_merge?: boolean
           private_events?: boolean
           show_on_home?: boolean
+          other_names?: string[]
           neighbourhood?: string | null
           created_at?: string
         }
@@ -330,6 +332,7 @@ export type Database = {
           auto_merge?: boolean
           private_events?: boolean
           show_on_home?: boolean
+          other_names?: string[]
           neighbourhood?: string | null
           created_at?: string
         }
@@ -792,7 +795,7 @@ export type Database = {
       }
       community_partners: {
         Args: never
-        Returns: { name: string; bio: string | null; neighbourhood: string | null }[]
+        Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[] }[]
       }
       clear_upcoming_series_dates: {
         Args: { _after: string; _series_key: string }

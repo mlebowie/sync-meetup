@@ -7,11 +7,11 @@ import {
   CommunityPartner,
   datesLine,
   eventsOfPartner,
+  findPartner,
   loadCommunityPartners,
   neighbourhoodOf,
   partnerPills,
 } from '@/lib/communityPartners';
-import { organizerKey } from '@/lib/organizerProfiles';
 import PartnerHostCard from './PartnerHostCard';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
@@ -91,14 +91,14 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
 
   const partnerEvents = useMemo(
     () =>
-      (selected ? eventsOfPartner(allPartnerEvents, selected) : allPartnerEvents).slice(0, MAX_SHOWN),
-    [allPartnerEvents, selected],
+      (selected ? eventsOfPartner(allPartnerEvents, selected, listed) : allPartnerEvents).slice(0, MAX_SHOWN),
+    [allPartnerEvents, selected, listed],
   );
 
   if (!isLive || partners.length === 0) return null;
 
-  const theirDates = selected ? eventsOfPartner(upcoming, selected) : [];
-  const profile = selected ? listed.find(p => organizerKey(p.name) === organizerKey(selected)) : undefined;
+  const theirDates = selected ? eventsOfPartner(upcoming, selected, listed) : [];
+  const profile = selected ? findPartner(selected, listed) : undefined;
   const hostCard = selected && (
     <PartnerHostCard
       key={selected}

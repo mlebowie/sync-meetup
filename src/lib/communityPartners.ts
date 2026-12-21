@@ -8,6 +8,8 @@ export interface CommunityPartner {
   bio: string | null;
   /** Where they meet: one neighbourhood, or "Various locations". */
   neighbourhood: string | null;
+  /** Other names the same organiser runs events under (Can Track Club is Can Run Club). */
+  other_names?: string[];
 }
 
 /** Partners that always have a pill on the home page; none until the migration has run. */
@@ -17,21 +19,28 @@ export const loadCommunityPartners = async (): Promise<CommunityPartner[]> => {
   return (data ?? []) as CommunityPartner[];
 };
 
-const hostedBy = (name: string) => {
+/** The partner an organiser name belongs to, by its own name or one of its other names. */
+export const findPartner = (name: string, partners: CommunityPartner[]) => {
   const key = organizerKey(name);
-  return (e: Event) => organizerKey(e.organizer?.name ?? '') === key;
+  return partners.find(p => [p.name, ...(p.other_names ?? [])].some(n => organizerKey(n) === key));
 };
 
-export const eventsOfPartner = (events: Event[], name: string) => events.filter(hostedBy(name));
+/** A partner's events, including those under its other names. */
+export const eventsOfPartner = (events: Event[], name: string, partners: CommunityPartner[] = []) => {
+  const names = [name, ...(findPartner(name, partners)?.other_names ?? [])].map(organizerKey);
+  return events.filter(e => names.includes(organizerKey(e.organizer?.name ?? '')));
+};
 
 /** Partners with events first (most events, then by name), then the rest A to Z. */
 export const partnerPills = (withEvents: string[], partners: CommunityPartner[]): string[] => {
-  const listed = new Set(withEvents.map(organizerKey));
+  // Two names of one organiser share a pill.
+  const active = [...new Set(withEvents.map(name => findPartner(name, partners)?.name ?? name))];
+  const listed = new Set(active.map(organizerKey));
   const rest = partners
     .map(p => p.name)
     .filter(name => !listed.has(organizerKey(name)))
     .sort((a, b) => a.localeCompare(b));
-  return [...withEvents, ...rest];
+  return [...active, ...rest];
 };
 
 /** "6 upcoming dates · Every Saturday"; the day only when every date repeats weekly on it. */

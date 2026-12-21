@@ -12,6 +12,7 @@ interface Partner {
   /** Undefined until the community partners migration has run. */
   show_on_home?: boolean;
   neighbourhood?: string | null;
+  other_names?: string[];
 }
 
 interface Props {
@@ -59,7 +60,12 @@ export default function HomePartnersList({ profiles, onAddDescription }: Props) 
       <ul className="divide-y rounded-xl border border-border bg-card px-4">
         {sorted.map((p) => (
           <li key={p.id} className="py-3 flex flex-wrap items-center gap-3">
-            <span className="font-medium text-sm text-foreground mr-auto">{p.name}</span>
+            <span className="font-medium text-sm text-foreground mr-auto">
+              {p.name}
+              {!!p.other_names?.length && (
+                <span className="block text-xs font-normal text-muted-foreground">Also {p.other_names.join(', ')}</span>
+              )}
+            </span>
             {needsBio(p) && (
               <>
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
