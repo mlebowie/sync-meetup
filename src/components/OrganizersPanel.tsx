@@ -1,0 +1,125 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import {
+  OrganizerProfile,
+  loadOrganizerProfiles,
+  organizerKey,
+  saveOrganizerBio,
+} from '@/lib/organizerProfiles';
+
+const BIO_MAX = 200;
+
+const dayLabel = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Lisbon' });
+
+/**
+ * Organisers saved on SYNC and their "About the host" text. Each new event from an organiser
+ * gets this text, unless the platform shows a different description (the event is then flagged).
+ */
+export default function OrganizersPanel() {
+  const { toast } = useToast();
+  const [profiles, setProfiles] = useState<OrganizerProfile[] | null | undefined>(undefined);
+  const [query, setQuery] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadOrganizerProfiles().then(setProfiles);
+  }, []);
+
+  const shown = useMemo(() => {
+    const q = organizerKey(query);
+    const list = profiles ?? [];
+    return q ? list.filter((p) => p.organizer_key.includes(q)) : list;
+  }, [profiles, query]);
+  const withoutBio = (profiles ?? []).filter((p) => !p.bio?.trim()).length;
+
+  const save = async (p: OrganizerProfile) => {
+    const bio = (drafts[p.organizer_key] ?? p.bio ?? '').trim();
+    setBusy(p.organizer_key);
+    const error = await saveOrganizerBio(p.organizer_key, bio || null);
+    setBusy(null);
+    if (error) {
+      toast({ title: 'Could not save', description: error.message });
+      return;
+    }
+    setProfiles((prev) =>
+      prev?.map((x) => (x.organizer_key === p.organizer_key ? { ...x, bio: bio || null, updated_at: new Date().toISOString() } : x)),
+    );
+    setDrafts(({ [p.organizer_key]: _, ...rest }) => rest);
+    toast({ title: `Saved for ${p.organizer_name}`, description: 'Their next events get this text.' });
+  };
+
+  if (profiles === undefined) return <p className="py-16 text-center text-sm text-muted-foreground">Loading organisers…</p>;
+  if (profiles === null)
+    return (
+      <p className="py-16 text-center text-sm text-muted-foreground">
+        Organiser profiles aren't set up yet: the organiser profiles migration hasn't been run in Supabase.
+      </p>
+    );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground max-w-prose">
+          {profiles.length} organisers on SYNC{withoutBio ? `, ${withoutBio} without an About the host text` : ''}. Each new
+          event from an organiser gets their text here, unless the platform shows a different description: then the event
+          is flagged in Waiting for you to check.
+        </p>
+        <Input
+          className="w-full sm:w-64"
+          placeholder="Search organisers"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">No organiser matches that.</p>
+      ) : (
+        <ul className="space-y-3">
+          {shown.map((p) => {
+            const value = drafts[p.organizer_key] ?? p.bio ?? '';
+            const changed = value.trim() !== (p.bio ?? '').trim();
+            const platformDiffers =
+              !!p.platform_bio && organizerKey(p.platform_bio) !== organizerKey(p.bio ?? '');
+            return (
+              <li key={p.organizer_key} className="rounded-xl border border-border bg-card p-4 space-y-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="font-semibold text-foreground">{p.organizer_name}</h3>
+                  <span className="text-xs text-muted-foreground">Updated {dayLabel(p.updated_at)}</span>
+                </div>
+                <Textarea
+                  value={value}
+                  rows={2}
+                  maxLength={1500}
+                  placeholder={`About the host: 1–2 factual sentences about ${p.organizer_name}`}
+                  aria-invalid={value.length > BIO_MAX || undefined}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [p.organizer_key]: e.target.value }))}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={`text-[11px] ${value.length > BIO_MAX ? 'text-destructive' : 'text-muted-foreground'}`}>
+                    {value.length}/{BIO_MAX}
+                    {!value.trim() && ' · No About the host text yet'}
+                  </span>
+                  <Button size="sm" disabled={!changed || busy === p.organizer_key} onClick={() => save(p)}>
+                    Save
+                  </Button>
+                </div>
+                {platformDiffers && (
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Their description on the platform</summary>
+                    <p className="mt-1 whitespace-pre-line">{p.platform_bio}</p>
+                  </details>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -26,6 +26,7 @@ import RemoveEventDialog from '@/components/RemoveEventDialog';
 import PartnerSubmissionsPanel from '@/components/PartnerSubmissionsPanel';
 import EventSuggestionsPanel from '@/components/EventSuggestionsPanel';
 import AdminPushPanel from '@/components/AdminPushPanel';
+import OrganizersPanel from '@/components/OrganizersPanel';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
 import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
 import { sectionTag } from '@/lib/spotlight';
@@ -46,9 +47,9 @@ import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImageP
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
 /** The tabs: the three review states, plus partner submissions (pending, sent via /submit). */
-type CurateTab = ReviewStatus | 'partners' | 'suggestions' | 'attendance' | 'notify';
+type CurateTab = ReviewStatus | 'partners' | 'suggestions' | 'attendance' | 'notify' | 'organisers';
 // Tabs with their own panel: the event list, source filter and Publish all don't apply.
-const PANEL_TABS: CurateTab[] = ['partners', 'suggestions', 'attendance', 'notify'];
+const PANEL_TABS: CurateTab[] = ['partners', 'suggestions', 'attendance', 'notify', 'organisers'];
 
 interface Row {
   id: string;
@@ -722,6 +723,7 @@ const CuratePage = () => {
               </TabsTrigger>
               <TabsTrigger value="approved">Published</TabsTrigger>
               <TabsTrigger value="rejected">Hidden</TabsTrigger>
+              <TabsTrigger value="organisers">Organisers</TabsTrigger>
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
               <TabsTrigger value="notify">Notify</TabsTrigger>
             </TabsList>
@@ -768,6 +770,10 @@ const CuratePage = () => {
 
           <TabsContent value="suggestions" className="mt-5">
             {tab === 'suggestions' && <EventSuggestionsPanel onCount={setNewSuggestions} />}
+          </TabsContent>
+
+          <TabsContent value="organisers" className="mt-5">
+            {tab === 'organisers' && <OrganizersPanel />}
           </TabsContent>
 
           <TabsContent value="attendance" className="mt-5">
