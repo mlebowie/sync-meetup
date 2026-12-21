@@ -1,0 +1,97 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { OrganizerProfile, organizerKey } from '@/lib/organizerProfiles';
+
+interface Partner {
+  id: string;
+  name: string;
+  /** Undefined until the community partners migration has run. */
+  show_on_home?: boolean;
+  neighbourhood?: string | null;
+}
+
+interface Props {
+  profiles: OrganizerProfile[];
+  /** Opens the partner's description, creating their profile first if they have none. */
+  onAddDescription: (name: string) => void;
+}
+
+/** SYNC's partners: who has a pill on the home page, where they meet, and who still needs a description. */
+export default function HomePartnersList({ profiles, onAddDescription }: Props) {
+  const { toast } = useToast();
+  const [partners, setPartners] = useState<Partner[]>([]);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('partner_organisers').select('*').order('name');
+    setPartners((data ?? []) as Partner[]);
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const save = async (id: string, patch: Pick<Partner, 'show_on_home' | 'neighbourhood'>) => {
+    const { error } = await supabase.from('partner_organisers').update(patch).eq('id', id);
+    if (error) toast({ title: 'Could not save', description: error.message });
+    load();
+  };
+
+  if (!partners.some((p) => p.show_on_home !== undefined)) return null;
+
+  const hasBio = (name: string) => !!profiles.find((o) => o.organizer_key === organizerKey(name))?.bio?.trim();
+  const needsBio = (p: Partner) => !!p.show_on_home && !hasBio(p.name);
+  // Missing descriptions first, then the rest of the home page, then partners without a pill.
+  const rank = (p: Partner) => (needsBio(p) ? 0 : p.show_on_home ? 1 : 2);
+  const sorted = [...partners].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-lg font-semibold text-foreground">Community partners</h2>
+        <p className="text-sm text-muted-foreground max-w-prose">
+          Partners switched on always have a pill on the home page, even with nothing coming up. Their description and
+          where they meet show when someone picks them.
+        </p>
+      </div>
+      <ul className="divide-y rounded-xl border border-border bg-card px-4">
+        {sorted.map((p) => (
+          <li key={p.id} className="py-3 flex flex-wrap items-center gap-3">
+            <span className="font-medium text-sm text-foreground mr-auto">{p.name}</span>
+            {needsBio(p) && (
+              <>
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
+                  No organiser description
+                </span>
+                <Button size="sm" variant="outline" onClick={() => onAddDescription(p.name)}>
+                  Add description
+                </Button>
+              </>
+            )}
+            {p.show_on_home && (
+              <Input
+                key={p.neighbourhood ?? ''}
+                className="h-9 w-full sm:w-52"
+                aria-label={`Where ${p.name} meets`}
+                placeholder="Where (blank: from events)"
+                maxLength={80}
+                defaultValue={p.neighbourhood ?? ''}
+                onBlur={(e) => {
+                  const next = e.target.value.trim() || null;
+                  if (next !== (p.neighbourhood ?? null)) save(p.id, { neighbourhood: next });
+                }}
+              />
+            )}
+            <Switch
+              checked={!!p.show_on_home}
+              aria-label={`Show ${p.name} on the home page`}
+              onCheckedChange={(v) => save(p.id, { show_on_home: v })}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

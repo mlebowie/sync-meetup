@@ -84,6 +84,9 @@ export interface Event {
   endDate?: Date;
   time: string;
   location: string;
+  venueName?: string;
+  /** Part of the city the venue is in, such as Foz; shown after the venue on the card. */
+  neighbourhood?: string;
   imageUrl: string;
   source: 'meetup' | 'eventbrite' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'expat-girls-porto' | 'partner' | 'fisga' | 'ma-to';
   vibe: Vibe;

@@ -64,6 +64,8 @@ interface Row {
   time_label: string | null;
   venue_name: string | null;
   location: string | null;
+  /** Undefined until the column exists. */
+  neighbourhood?: string | null;
   lat?: number | null;
   lng?: number | null;
   image_url: string | null;
@@ -541,6 +543,8 @@ const CuratePage = () => {
       price_label: draft.price_label?.trim() || null,
       venue_name: draft.venue_name?.trim() || null,
       location: draft.location?.trim() || null,
+      // Only sent once the column exists (it then loads with the row as null or text).
+      ...(draft.neighbourhood !== undefined ? { neighbourhood: draft.neighbourhood?.trim() || null } : {}),
       // Coordinates are sent only when an address suggestion was picked in this edit.
       ...(typeof draft.lat === 'number' && typeof draft.lng === 'number' ? { lat: draft.lat, lng: draft.lng } : {}),
       tags: draft.tags ?? [],
@@ -981,6 +985,17 @@ const CuratePage = () => {
                                   )}
                                 </label>
                               ))}
+                              {draft.neighbourhood !== undefined && (
+                                <label className="space-y-1 text-xs text-muted-foreground">
+                                  <span>Neighbourhood (optional)</span>
+                                  <Input
+                                    value={draft.neighbourhood ?? ''}
+                                    maxLength={80}
+                                    onChange={(e) => setDraft((d) => ({ ...d, neighbourhood: e.target.value }))}
+                                    placeholder="e.g. Foz; shown after the venue"
+                                  />
+                                </label>
+                              )}
                             </div>
                           </div>
                           <RepeatFields

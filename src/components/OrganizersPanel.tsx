@@ -7,8 +7,10 @@ import {
   OrganizerProfile,
   loadOrganizerProfiles,
   organizerKey,
+  saveNewOrganizer,
   saveOrganizerBio,
 } from '@/lib/organizerProfiles';
+import HomePartnersList from './HomePartnersList';
 
 const BIO_MAX = 200;
 
@@ -53,6 +55,25 @@ export default function OrganizersPanel() {
     toast({ title: `Saved for ${p.organizer_name}`, description: 'Their next events get this text.' });
   };
 
+  const addDescription = async (name: string) => {
+    const key = organizerKey(name);
+    if (!profiles?.some((p) => p.organizer_key === key)) {
+      const error = await saveNewOrganizer(name, null);
+      if (error) {
+        toast({ title: 'Could not open their description', description: error.message });
+        return;
+      }
+      setProfiles(await loadOrganizerProfiles());
+    }
+    setQuery(name);
+    // Once the list has narrowed to them, put the cursor in their text box.
+    setTimeout(() => {
+      const box = document.getElementById(`bio-${key}`);
+      box?.scrollIntoView({ block: 'center' });
+      box?.focus({ preventScroll: true });
+    }, 50);
+  };
+
   if (profiles === undefined) return <p className="py-16 text-center text-sm text-muted-foreground">Loading organisers…</p>;
   if (profiles === null)
     return (
@@ -63,6 +84,8 @@ export default function OrganizersPanel() {
 
   return (
     <div className="space-y-4">
+      <HomePartnersList profiles={profiles} onAddDescription={addDescription} />
+      <h2 className="pt-4 text-lg font-semibold text-foreground">All organisers</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground max-w-prose">
           {profiles.length} organisers on SYNC{withoutBio ? `, ${withoutBio} without an About the host text` : ''}. Each new
@@ -93,6 +116,8 @@ export default function OrganizersPanel() {
                   <span className="text-xs text-muted-foreground">Updated {dayLabel(p.updated_at)}</span>
                 </div>
                 <Textarea
+                  id={`bio-${p.organizer_key}`}
+                  aria-label={`About ${p.organizer_name}`}
                   value={value}
                   rows={2}
                   maxLength={1500}
