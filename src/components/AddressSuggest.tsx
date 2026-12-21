@@ -7,8 +7,14 @@ export interface AddressPick {
   address: string;
   /** The place's own name when it is a venue (a café, a park), else null. */
   name: string | null;
-  lat: number;
-  lng: number;
+  /** Missing when only the street was found, so the point would not be the venue. */
+  lat?: number;
+  lng?: number;
+  /** The street or place line and the postcode and town, kept to add a typed house number. */
+  line: string;
+  place: string;
+  /** A street rather than a building or venue. */
+  isStreet?: boolean;
 }
 
 export interface PhotonFeature {
@@ -43,20 +49,77 @@ export const formatPick = (f: PhotonFeature): AddressPick | null => {
   const address = [first, place].filter(Boolean).join(', ');
   // Streets, towns and areas have names too; only a named place (a bar, a park) is a venue.
   const isVenue = !!p.name && !['highway', 'place', 'boundary'].includes(p.osm_key ?? '') && p.type !== 'street';
-  return { address, name: isVenue ? p.name! : null, lat, lng };
+  return { address, name: isVenue ? p.name! : null, lat, lng, line: first, place, isStreet: p.type === 'street' };
 };
 
-export const searchAddresses = async (query: string, signal?: AbortSignal): Promise<AddressPick[]> => {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${PORTO.lat}&lon=${PORTO.lon}&bbox=${BBOX}&limit=6`;
-  const res = await fetch(url, { signal });
-  if (!res.ok) return [];
-  const data = (await res.json()) as { features?: PhotonFeature[] };
-  const seen = new Set<string>();
-  return (data.features ?? [])
-    .map(formatPick)
-    .filter((p): p is AddressPick => !!p && !seen.has(p.address) && !!seen.add(p.address))
-    .slice(0, 5);
+// Words that say what kind of street it is, or that it is in Porto, carry no meaning for matching.
+const STOP = new Set(['rua', 'r', 'de', 'da', 'do', 'das', 'dos', 'e', 'avenida', 'av', 'praca', 'pc', 'travessa', 'tv', 'largo', 'lg', 'alameda', 'estrada', 'porto', 'portugal']);
+
+/** The meaningful words of a street or place name, without accents or house numbers. */
+export const coreWords = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(' ')
+    .filter((w) => w && !STOP.has(w) && !/^\d+[a-z]?$/.test(w));
+
+/** True when every typed word starts a word of the candidate ("cedof" matches "Rua de Cedofeita"). */
+export const matchesWords = (typed: string[], candidate: string) => {
+  const words = coreWords(candidate);
+  return typed.every((t) => words.some((w) => w.startsWith(t)));
 };
+
+/** "Rua de Cedofeita 6, Porto" → street "Rua de Cedofeita", number "6". */
+export const splitNumber = (q: string): { street: string; number: string | null } => {
+  const m = q.trim().match(/^(.*?[^\d\s,])[\s,]+(\d+[a-zA-Z]?)(?:\s*[,-].*)?$/);
+  return m ? { street: m[1].trim(), number: m[2] } : { street: q.trim(), number: null };
+};
+
+const photon = async (q: string, signal?: AbortSignal) => {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${PORTO.lat}&lon=${PORTO.lon}&bbox=${BBOX}&limit=8`;
+  const res = await fetch(url, { signal });
+  // Busy or down: an error, so the field shows nothing rather than "No match".
+  if (!res.ok) throw new Error(`Address lookup failed (${res.status})`);
+  const data = (await res.json()) as { features?: PhotonFeature[] };
+  return (data.features ?? []).map(formatPick).filter((p): p is AddressPick => !!p);
+};
+
+const unique = (picks: AddressPick[]) => {
+  const seen = new Set<string>();
+  return picks.filter((p) => !seen.has(p.address) && !!seen.add(p.address));
+};
+
+/**
+ * Suggestions for a typed address or a venue name. Typed addresses only keep results on the
+ * street that was typed: OpenStreetMap otherwise offers any street with the same house number.
+ * When that number isn't mapped, the street itself is offered with the typed number, without
+ * coordinates.
+ */
+export const searchAddresses = async (query: string, fromVenue: boolean, signal?: AbortSignal): Promise<AddressPick[]> => {
+  const found = await photon(query, signal);
+  if (fromVenue) return unique(found).slice(0, 5);
+  const { street, number } = splitNumber(query);
+  const words = coreWords(street);
+  if (!words.length) return [];
+  const onStreet = found.filter((p) => matchesWords(words, `${p.name ?? ''} ${p.address}`));
+  const exact = number ? onStreet.filter((p) => coreWordsWithNumbers(p.line).includes(number.toLowerCase())) : onStreet;
+  if (!number || exact.length) return unique(exact.length ? [...exact, ...onStreet] : onStreet).slice(0, 5);
+  // The number isn't mapped: offer the matching streets with the typed number added.
+  const streets = (await photon(street, signal))
+    .filter((p) => p.isStreet && matchesWords(words, p.line));
+  const seenStreet = new Set<string>();
+  const withNumber = streets
+    .filter((p) => {
+      const key = `${p.line}|${p.place.replace(/^[\d-]+\s*/, '')}`;
+      return !seenStreet.has(key) && !!seenStreet.add(key);
+    })
+    .map((p) => ({ ...p, address: [`${p.line} ${number}`, p.place].filter(Boolean).join(', '), line: `${p.line} ${number}`, lat: undefined, lng: undefined }));
+  return unique([...withNumber, ...onStreet]).slice(0, 5);
+};
+
+const coreWordsWithNumbers = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/);
 
 interface Props {
   value: string;
@@ -79,12 +142,15 @@ export default function AddressSuggest({ value, onChange, onPick, venue, placeho
   const [active, setActive] = useState(-1);
   const [typed, setTyped] = useState(false);
   const [loading, setLoading] = useState(false);
+  // A typed search finished with no results: say so instead of showing nothing.
+  const [searched, setSearched] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
   const fromVenue = !value.trim() && venue.trim().length >= 3;
   const query = typed && value.trim().length >= 3 ? value.trim() : fromVenue ? venue.trim() : '';
 
   useEffect(() => {
+    setSearched(false);
     if (!query) {
       setResults([]);
       return;
@@ -93,7 +159,8 @@ export default function AddressSuggest({ value, onChange, onPick, venue, placeho
     const t = setTimeout(async () => {
       setLoading(true);
       try {
-        const found = await searchAddresses(query, ctrl.signal);
+        const found = await searchAddresses(query, fromVenue, ctrl.signal);
+        setSearched(true);
         setResults(found);
         setActive(-1);
         if (fromVenue) setOpen(true);
@@ -127,6 +194,7 @@ export default function AddressSuggest({ value, onChange, onPick, venue, placeho
   };
 
   const show = open && results.length > 0;
+  const none = open && typed && searched && !loading && !!query && results.length === 0;
 
   return (
     <div ref={box} className="relative">
@@ -163,7 +231,7 @@ export default function AddressSuggest({ value, onChange, onPick, venue, placeho
       {show && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 top-full z-30 mt-1 rounded-md border border-border bg-popover shadow-md overflow-hidden"
+          className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-border bg-popover shadow-md overflow-hidden"
         >
           <p className="px-3 pt-2 pb-1 text-[11px] text-muted-foreground">
             {fromVenue && !typed ? `Suggested addresses for ${venue.trim()}` : 'Suggested addresses'}
@@ -186,6 +254,11 @@ export default function AddressSuggest({ value, onChange, onPick, venue, placeho
             Addresses from OpenStreetMap. Check them against the event page.
           </p>
         </div>
+      )}
+      {none && (
+        <p className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-border bg-popover shadow-md px-3 py-2 text-xs text-muted-foreground">
+          No match on OpenStreetMap. Type the full address from the event page.
+        </p>
       )}
       {loading && !show && query && <span className="sr-only">Looking up addresses</span>}
     </div>

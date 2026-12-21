@@ -1312,7 +1312,8 @@ const CuratePage = () => {
         </Tabs>
       </div>
 
-      {selectedRows.length > 0 && !PANEL_TABS.includes(tab) && (
+      {/* Hidden while an event is open in Edit, so it never covers the form. */}
+      {selectedRows.length > 0 && !PANEL_TABS.includes(tab) && !editing && (
         <div className="fixed inset-x-0 bottom-4 z-40 px-4" role="region" aria-label="Bulk actions">
           <div className="mx-auto max-w-4xl rounded-xl border border-border bg-card shadow-lg p-3 flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium text-foreground mr-1">{selectedRows.length} selected</span>
