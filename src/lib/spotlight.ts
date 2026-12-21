@@ -5,7 +5,7 @@ export interface Spotlight {
   id: string;
   headline: string;
   subheading: string;
-  /** Shown to members with any of these interests. */
+  /** Shown to members with any of these interests; empty shows it to every member. */
   interestIds: string[];
   /** Event ids, in any order: cards are shown soonest first. Events can also be added from /curate. */
   eventIds: string[];
@@ -42,12 +42,9 @@ export const RACE_READY: Spotlight = {
  * Empty when the member has none of its interests, so the section stays hidden.
  */
 export const spotlightEvents = (spotlight: Spotlight, events: Event[], profileInterests: string[], now = Date.now()) => {
-  if (!spotlight.interestIds.some(id => profileInterests.includes(id))) return [];
+  if (spotlight.interestIds.length && !spotlight.interestIds.some(id => profileInterests.includes(id))) return [];
   const wanted = new Set(spotlight.eventIds);
   return events
     .filter(e => (wanted.has(e.id) || (e.sections ?? []).includes(spotlight.id)) && e.date.getTime() >= now - 30 * 60 * 1000)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 };
-
-/** Every homefeed section that /curate can add events to. */
-export const SPOTLIGHTS: Spotlight[] = [RACE_READY];

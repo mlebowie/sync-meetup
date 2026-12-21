@@ -28,7 +28,9 @@ import EventSuggestionsPanel from '@/components/EventSuggestionsPanel';
 import AdminPushPanel from '@/components/AdminPushPanel';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
 import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
-import { SPOTLIGHTS, sectionTag } from '@/lib/spotlight';
+import { sectionTag } from '@/lib/spotlight';
+import { useHomeSections, type HomeSection } from '@/lib/homeSections';
+import AddSectionDialog from '@/components/AddSectionDialog';
 import AddressSuggest from '@/components/AddressSuggest';
 import {
   AlertDialog,
@@ -158,7 +160,10 @@ const CuratePage = () => {
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   // Events ticked for a bulk action. Cleared whenever the list reloads (for example on a new tab).
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [sectionPick, setSectionPick] = useState<string>(SPOTLIGHTS[0]?.id ?? '');
+  const { sections: SPOTLIGHTS } = useHomeSections();
+  const [sectionPick, setSectionPick] = useState<string>('');
+  const [sectionDialog, setSectionDialog] = useState(false);
+  const [editingSection, setEditingSection] = useState<HomeSection | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // The event just added with Add event, highlighted once the list loads.
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -325,7 +330,7 @@ const CuratePage = () => {
     );
 
   const bulkSection = (add: boolean) => {
-    const spotlight = SPOTLIGHTS.find((s) => s.id === sectionPick);
+    const spotlight = SPOTLIGHTS.find((s) => s.id === sectionPick) ?? SPOTLIGHTS[0];
     if (!spotlight) return;
     const tag = sectionTag(spotlight);
     return bulkTags(
@@ -671,6 +676,16 @@ const CuratePage = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setEditingSection(null);
+                setSectionDialog(true);
+              }}
+            >
+              Add section
+            </Button>
             <PartnerLinksDialog />
             <AddPartnerEventDialog
               onAdded={(id, status) => {
@@ -1344,7 +1359,7 @@ const CuratePage = () => {
             )}
             {SPOTLIGHTS.length > 0 && (
               <div className="flex items-center gap-2">
-                <Select value={sectionPick} onValueChange={setSectionPick}>
+                <Select value={SPOTLIGHTS.some((sp) => sp.id === sectionPick) ? sectionPick : SPOTLIGHTS[0].id} onValueChange={setSectionPick}>
                   <SelectTrigger className="h-9 w-[170px]" aria-label="Homefeed section">
                     <SelectValue placeholder="Section" />
                   </SelectTrigger>
@@ -1370,6 +1385,13 @@ const CuratePage = () => {
           </div>
         </div>
       )}
+
+      <AddSectionDialog
+        open={sectionDialog}
+        onOpenChange={setSectionDialog}
+        editing={editingSection}
+        onEdit={setEditingSection}
+      />
 
       <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
         <AlertDialogContent>
