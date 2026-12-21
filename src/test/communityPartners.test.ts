@@ -8,8 +8,8 @@ const ev = (day: number, over: Partial<Event> = {}) =>
   ({ id: `${day}`, date: new Date(Date.UTC(2030, 0, day, 11)), recurrence: 'weekly', ...over }) as Event;
 
 describe('community partner pills', () => {
-  it('keeps partners with no events, after those with events and never twice', () => {
-    expect(partnerPills(['Healing House'], [p('Fisga'), p('healing house'), p('Art Picnic')])).toEqual([
+  it('keeps partners with no events, after those with events, never twice, spelled as in the partner list', () => {
+    expect(partnerPills(['healing house'], [p('Fisga'), p('Healing House'), p('Art Picnic')])).toEqual([
       'Healing House',
       'Art Picnic',
       'Fisga',
