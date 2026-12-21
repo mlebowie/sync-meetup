@@ -15,7 +15,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { OrganizerProfile, loadOrganizerProfiles, organizerKey, saveNewOrganizer } from '@/lib/organizerProfiles';
 import { endsAtIso, lisbonToIso } from '@/lib/lisbonTime';
 import { privateEventLink } from '@/lib/privateEvents';
 import EventFlagToggles from '@/components/EventFlagToggles';
@@ -85,9 +86,21 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
   const [repeat, setRepeat] = useState<RepeatValue>({ recurrence: 'one-off', until: '' });
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null);
 
-  const chosen = PARTNERS.find((p) => p.value === partner) ?? PARTNERS[0];
+  // Organisers already on SYNC, offered under the partners (saved when an event is published or added here).
+  const [saved, setSaved] = useState<OrganizerProfile[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const partnerKeys = new Set(PARTNERS.map((p) => organizerKey(p.label)));
+    loadOrganizerProfiles().then((list) => setSaved((list ?? []).filter((o) => !partnerKeys.has(o.organizer_key))));
+  }, [open]);
+  const savedPick = partner.startsWith('saved:') ? saved.find((o) => `saved:${o.organizer_key}` === partner) ?? null : null;
+  const chosen = savedPick
+    ? { value: partner, label: savedPick.organizer_name, source: 'partner' as const, partner: false }
+    : PARTNERS.find((p) => p.value === partner) ?? PARTNERS[0];
   const isOther = chosen.value === 'other';
   const organizer = isOther ? partnerName.trim() : chosen.label;
+  // A typed name that is already saved counts as that organiser (no duplicate, and its bio is reused).
+  const profile = savedPick ?? saved.find((o) => o.organizer_key === organizerKey(organizer)) ?? null;
   const [featured, setFeatured] = useState(false);
   // Only SYNC partners get the SYNC Partner badge; set from the organiser chosen.
   const [isPartner, setIsPartner] = useState(chosen.partner);
@@ -131,6 +144,8 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
       lgbtq_friendly: !!parsed.lgbtq_friendly,
       pet_friendly: !!parsed.pet_friendly,
     };
+    // The organiser's saved About the host text, unless the pasted text has its own.
+    if (!next.organizer_bio?.trim() && profile?.bio) next.organizer_bio = profile.bio;
     setDraft(next);
     if (next.image_url && !imageUrl.trim()) setImageUrl(next.image_url);
   };
@@ -241,6 +256,11 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
         description: moreDates || undefined,
       });
     }
+    // A new organiser joins the Organiser list for next time.
+    if (isOther && !profile) {
+      const saveError = await saveNewOrganizer(organizer, draft.organizer_bio ?? null);
+      if (saveError) toast({ title: `${organizer} wasn't saved to the organiser list`, description: saveError.message });
+    }
     reset();
     setOpen(false);
     onAdded(inserted?.id ?? null, status);
@@ -284,12 +304,30 @@ const AddPartnerEventDialog = ({ onAdded }: Props) => {
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    {PARTNERS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
+                  <SelectContent className="max-h-80">
+                    <SelectGroup>
+                      <SelectLabel>SYNC partners</SelectLabel>
+                      {PARTNERS.filter((p) => p.value !== 'other').map((p) => (
+                        <SelectItem key={p.value} value={p.value}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                    {saved.length > 0 && (
+                      <>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectLabel>Organisers on SYNC</SelectLabel>
+                          {saved.map((o) => (
+                            <SelectItem key={o.organizer_key} value={`saved:${o.organizer_key}`}>
+                              {o.organizer_name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </>
+                    )}
+                    <SelectSeparator />
+                    <SelectItem value="other">Another organiser…</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

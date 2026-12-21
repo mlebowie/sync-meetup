@@ -1737,6 +1737,9 @@ Deno.serve(async (req) => {
             location: portoLocation(raw),
             image_url: raw.image_url?.startsWith('http') ? raw.image_url : (t?.image_url ?? null),
             organizer_name: organizerName,
+            // The platform's own text, kept apart: the database gives the event the organiser's
+            // saved bio unless this text changed (organizer_profiles).
+            ...(raw.organizer_bio ? { source_organizer_bio: raw.organizer_bio } : {}),
             ...(t?.organizer_bio
               ? { organizer_bio: t.organizer_bio }
               : raw.organizer_bio
