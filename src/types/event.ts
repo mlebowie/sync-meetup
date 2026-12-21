@@ -93,6 +93,8 @@ export interface Event {
   participants: Participant[];
   category: string;
   tags: string[];
+  /** Homefeed sections chosen in /curate (from `section:<id>` tags). */
+  sections?: string[];
   isAttending?: boolean;
   icebreaker?: string;
   /** Recurring series identifier — events in the same series repeat. */
