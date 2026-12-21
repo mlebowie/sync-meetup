@@ -18,6 +18,14 @@ describe('spotlight section', () => {
   });
 });
 
+describe('adding events to a section from /curate', () => {
+  it('includes events tagged with the section, alongside its listed ids', async () => {
+    const { sectionsFromTags, sectionTag } = await import('@/lib/spotlight');
+    const tagged = { ...ev('d', '2026-12-18T10:00:00Z'), sections: sectionsFromTags(['featured', sectionTag(spot)]) } as Event;
+    expect(spotlightEvents(spot, [...events, tagged], ['sports'], now).map(e => e.id)).toEqual(['b', 'd', 'c']);
+  });
+});
+
 describe('Get Race Ready!', () => {
   it('is only for members with Sports in their interests', async () => {
     const { RACE_READY } = await import('@/lib/spotlight');

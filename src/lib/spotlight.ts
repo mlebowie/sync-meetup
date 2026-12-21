@@ -7,9 +7,15 @@ export interface Spotlight {
   subheading: string;
   /** Shown to members with any of these interests. */
   interestIds: string[];
-  /** Event ids, in any order: cards are shown soonest first. */
+  /** Event ids, in any order: cards are shown soonest first. Events can also be added from /curate. */
   eventIds: string[];
 }
+
+/** An event joins a section in /curate by getting the tag `section:<spotlight id>`. */
+export const SECTION_TAG_PREFIX = 'section:';
+export const sectionTag = (spotlight: Spotlight) => `${SECTION_TAG_PREFIX}${spotlight.id}`;
+export const sectionsFromTags = (tags: string[]) =>
+  tags.filter(t => t.startsWith(SECTION_TAG_PREFIX)).map(t => t.slice(SECTION_TAG_PREFIX.length));
 
 /** São Silvestre build-up, 15 to 20 December 2026. Hides itself once these events are over. */
 export const RACE_READY: Spotlight = {
@@ -39,6 +45,9 @@ export const spotlightEvents = (spotlight: Spotlight, events: Event[], profileIn
   if (!spotlight.interestIds.some(id => profileInterests.includes(id))) return [];
   const wanted = new Set(spotlight.eventIds);
   return events
-    .filter(e => wanted.has(e.id) && e.date.getTime() >= now - 30 * 60 * 1000)
+    .filter(e => (wanted.has(e.id) || (e.sections ?? []).includes(spotlight.id)) && e.date.getTime() >= now - 30 * 60 * 1000)
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 };
+
+/** Every homefeed section that /curate can add events to. */
+export const SPOTLIGHTS: Spotlight[] = [RACE_READY];

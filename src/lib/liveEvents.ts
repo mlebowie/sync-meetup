@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { SECTION_TAG_PREFIX, sectionsFromTags } from '@/lib/spotlight';
 import { Event, Participant, GroupSize, Recurrence } from '@/types/event';
 import { toVibe } from '@/lib/vibe';
 import { normalizeCategory } from '@/lib/categories';
@@ -77,7 +78,7 @@ export function rowToEvent(row: EventRow): Event {
   const soldOut = (row.tags ?? []).includes('sold-out');
   // Control tags change how the event behaves; they aren't shown as topics.
   const visibleTags = (row.tags ?? []).filter(
-    t => t !== 'sold-out' && t !== 'platform-waitlist' && t !== 'sync-partner' && t !== 'featured' && t !== 'no-link' && t !== 'unlisted',
+    t => t !== 'sold-out' && t !== 'platform-waitlist' && t !== 'sync-partner' && t !== 'featured' && t !== 'no-link' && t !== 'unlisted' && !t.startsWith(SECTION_TAG_PREFIX),
   );
   // Shared only in the organiser's own channels: no outside link, even if the
   // partner's usual sign-up page has been applied to it.
@@ -117,6 +118,7 @@ export function rowToEvent(row: EventRow): Event {
     tags: visibleTags.length ? visibleTags : [row.category || 'social'],
     partner: (row.tags ?? []).includes('sync-partner'),
     featured: (row.tags ?? []).includes('featured'),
+    sections: sectionsFromTags(row.tags ?? []),
     unlisted: (row.tags ?? []).includes('unlisted'),
     // When it went into the feed: published in Curate, else when it was collected.
     addedAt: row.reviewed_at || row.created_at ? new Date((row.reviewed_at || row.created_at) as string) : undefined,

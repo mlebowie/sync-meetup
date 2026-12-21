@@ -28,6 +28,18 @@ import EventSuggestionsPanel from '@/components/EventSuggestionsPanel';
 import AdminPushPanel from '@/components/AdminPushPanel';
 import EventFlagToggles, { type EventFlags } from '@/components/EventFlagToggles';
 import { isMultiDay, isoToLisbon, lisbonToIso, timeLabelFor } from '@/lib/lisbonTime';
+import { SPOTLIGHTS, sectionTag } from '@/lib/spotlight';
+import AddressSuggest from '@/components/AddressSuggest';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Check, X, Pencil, ExternalLink, RotateCcw, Clock, Loader2, Star, ImagePlus, Link2, QrCode } from 'lucide-react';
 
 type ReviewStatus = 'pending' | 'approved' | 'rejected';
@@ -49,6 +61,8 @@ interface Row {
   time_label: string | null;
   venue_name: string | null;
   location: string | null;
+  lat?: number | null;
+  lng?: number | null;
   image_url: string | null;
   organizer_name: string | null;
   organizer_bio: string | null;
@@ -142,6 +156,10 @@ const CuratePage = () => {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [sourceFilter, setSourceFilter] = useState<string>('all');
+  // Events ticked for a bulk action. Cleared whenever the list reloads (for example on a new tab).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [sectionPick, setSectionPick] = useState<string>(SPOTLIGHTS[0]?.id ?? '');
+  const [confirmRemove, setConfirmRemove] = useState(false);
   // The event just added with Add event, highlighted once the list loads.
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -161,6 +179,7 @@ const CuratePage = () => {
     // Partner submissions load in their own panel.
     if (PANEL_TABS.includes(tab)) return;
     setLoading(true);
+    setSelected(new Set());
     let query = supabase.from('events').select('*').eq('review_status', tab);
     // Partner submissions are reviewed in the Partner submissions tab, not here.
     if (tab === 'pending') query = query.is('submitted_by', null);
@@ -242,7 +261,7 @@ const CuratePage = () => {
     setBusy(null);
     if (error) {
       toast({ title: 'Update failed', description: error.message });
-      return;
+      return false;
     }
     setRows((prev) => prev.filter((r) => !ids.includes(r.id)));
     toast({
@@ -253,6 +272,88 @@ const CuratePage = () => {
             ? `${ids.length} event${ids.length > 1 ? 's' : ''} hidden`
             : 'Moved back to review',
     });
+    return true;
+  };
+
+  // Bulk actions work on the ticked events that are still in view (the source filter can hide some).
+  const selectedRows = useMemo(() => visible.filter((r) => selected.has(r.id)), [visible, selected]);
+  const allInViewSelected = visible.length > 0 && selectedRows.length === visible.length;
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const selectAllInView = (on: boolean) => setSelected(on ? new Set(visible.map((r) => r.id)) : new Set());
+  const eventsLabel = (n: number) => `${n} event${n === 1 ? '' : 's'}`;
+
+  const bulkStatus = async (status: ReviewStatus) => {
+    if (await setStatus(selectedRows.map((r) => r.id), status)) setSelected(new Set());
+  };
+
+  /** Changes the tags of every ticked event; each event keeps its own other tags. */
+  const bulkTags = async (change: (tags: string[]) => string[], done: string) => {
+    const targets = selectedRows;
+    setBusy('bulk');
+    const results = await Promise.all(
+      targets.map(async (r) => {
+        const next = change(r.tags ?? []);
+        const { error } = await supabase.from('events').update({ tags: next }).eq('id', r.id);
+        return { id: r.id, next, error };
+      }),
+    );
+    setBusy(null);
+    const saved = new Map(results.filter((r) => !r.error).map((r) => [r.id, r.next]));
+    setRows((prev) => prev.map((r) => (saved.has(r.id) ? { ...r, tags: saved.get(r.id)! } : r)));
+    const failed = results.filter((r) => r.error);
+    if (failed.length) {
+      toast({ title: `${failed.length} of ${targets.length} not updated`, description: failed[0].error!.message });
+      return;
+    }
+    toast({ title: done });
+    setSelected(new Set());
+  };
+
+  const bulkFeature = (on: boolean) =>
+    bulkTags(
+      (tags) =>
+        on
+          ? tags.includes('unlisted') ? tags : Array.from(new Set([...tags, 'featured']))
+          : tags.filter((t) => t !== 'featured'),
+      on ? `${eventsLabel(selectedRows.length)} featured` : `${eventsLabel(selectedRows.length)} no longer featured`,
+    );
+
+  const bulkSection = (add: boolean) => {
+    const spotlight = SPOTLIGHTS.find((s) => s.id === sectionPick);
+    if (!spotlight) return;
+    const tag = sectionTag(spotlight);
+    return bulkTags(
+      (tags) => (add ? Array.from(new Set([...tags, tag])) : tags.filter((t) => t !== tag)),
+      add
+        ? `${eventsLabel(selectedRows.length)} added to ${spotlight.headline}`
+        : `${eventsLabel(selectedRows.length)} taken out of ${spotlight.headline}`,
+    );
+  };
+
+  /** Same as Remove → Only this event, for every ticked event. */
+  const bulkRemove = async () => {
+    const targets = selectedRows;
+    setConfirmRemove(false);
+    setBusy('bulk');
+    const results = await Promise.all(
+      targets.map((r) =>
+        supabase.rpc('remove_from_collection', { _event_id: r.id, _kind: 'event', _words: null, _reason: null }),
+      ),
+    );
+    setBusy(null);
+    const failed = results.filter((r) => r.error);
+    if (failed.length) {
+      toast({ title: `${failed.length} of ${targets.length} not removed`, description: failed[0].error!.message });
+    } else {
+      toast({ title: `${eventsLabel(targets.length)} removed from SYNC`, description: "The collector won't bring them back." });
+    }
+    load();
   };
 
   const copyPrivateLink = async (id: string) => {
@@ -434,6 +535,8 @@ const CuratePage = () => {
       price_label: draft.price_label?.trim() || null,
       venue_name: draft.venue_name?.trim() || null,
       location: draft.location?.trim() || null,
+      // Coordinates are sent only when an address suggestion was picked in this edit.
+      ...(typeof draft.lat === 'number' && typeof draft.lng === 'number' ? { lat: draft.lat, lng: draft.lng } : {}),
       tags: draft.tags ?? [],
       // Saving an edit means the curator has looked at it; the collector then
       // keeps these details instead of rewriting them from the listing.
@@ -608,6 +711,15 @@ const CuratePage = () => {
               <TabsTrigger value="notify">Notify</TabsTrigger>
             </TabsList>
             <div className={`flex items-center gap-2 ${PANEL_TABS.includes(tab) ? 'hidden' : ''}`}>
+              {visible.length > 0 && (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground whitespace-nowrap">
+                  <Checkbox
+                    checked={allInViewSelected ? true : selectedRows.length > 0 ? 'indeterminate' : false}
+                    onCheckedChange={(v) => selectAllInView(v === true)}
+                  />
+                  Select all in view
+                </label>
+              )}
               <Select value={sourceFilter} onValueChange={setSourceFilter}>
                 <SelectTrigger className="w-[180px]">
                   <SelectValue placeholder="All sources" />
@@ -688,6 +800,11 @@ const CuratePage = () => {
                     )}
                     <div className="p-4 flex-1 space-y-3">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <Checkbox
+                          checked={selected.has(row.id)}
+                          onCheckedChange={() => toggleSelected(row.id)}
+                          aria-label={`Select ${row.title}`}
+                        />
                         <Badge variant="secondary">
                           {row.source === 'partner' && row.organizer_name
                             ? row.organizer_name
@@ -714,6 +831,11 @@ const CuratePage = () => {
                             Missing: {missingInfo(row).join(', ')}
                           </Badge>
                         )}
+                        {SPOTLIGHTS.filter((sp) => (row.tags ?? []).includes(sectionTag(sp))).map((sp) => (
+                          <Badge key={sp.id} variant="outline">
+                            In {sp.headline}
+                          </Badge>
+                        ))}
                         {(row.tags ?? []).includes('sold-out') && (
                           <Badge variant="outline">
                             {(row.tags ?? []).includes('platform-waitlist') ? 'Full · waitlist link' : 'Full'}
@@ -809,13 +931,33 @@ const CuratePage = () => {
                                     {label}
                                     {missing && <span className="ml-1 text-destructive font-medium">Missing</span>}
                                   </span>
-                                  <Input
-                                    value={(draft[field] as string | null) ?? ''}
-                                    onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
-                                    placeholder={placeholder}
-                                    aria-invalid={missing || undefined}
-                                    className={missing ? 'border-destructive' : undefined}
-                                  />
+                                  {field === 'location' ? (
+                                    <AddressSuggest
+                                      value={draft.location ?? ''}
+                                      venue={draft.venue_name ?? ''}
+                                      placeholder={placeholder}
+                                      invalid={missing}
+                                      // A typed address drops coordinates from an earlier pick.
+                                      onChange={(v) => setDraft((d) => ({ ...d, location: v, lat: undefined, lng: undefined }))}
+                                      onPick={(p) =>
+                                        setDraft((d) => ({
+                                          ...d,
+                                          location: p.address,
+                                          venue_name: d.venue_name?.trim() ? d.venue_name : p.name ?? d.venue_name,
+                                          lat: p.lat,
+                                          lng: p.lng,
+                                        }))
+                                      }
+                                    />
+                                  ) : (
+                                    <Input
+                                      value={(draft[field] as string | null) ?? ''}
+                                      onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
+                                      placeholder={placeholder}
+                                      aria-invalid={missing || undefined}
+                                      className={missing ? 'border-destructive' : undefined}
+                                    />
+                                  )}
                                 </label>
                               ))}
                             </div>
@@ -1165,9 +1307,84 @@ const CuratePage = () => {
                 );
               })
             )}
+            {selectedRows.length > 0 && <div className="h-28" aria-hidden />}
           </TabsContent>
         </Tabs>
       </div>
+
+      {selectedRows.length > 0 && !PANEL_TABS.includes(tab) && (
+        <div className="fixed inset-x-0 bottom-4 z-40 px-4" role="region" aria-label="Bulk actions">
+          <div className="mx-auto max-w-4xl rounded-xl border border-border bg-card shadow-lg p-3 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-foreground mr-1">{selectedRows.length} selected</span>
+            {tab !== 'approved' && (
+              <Button size="sm" disabled={busy === 'bulk'} onClick={() => bulkStatus('approved')}>
+                Publish
+              </Button>
+            )}
+            {tab !== 'rejected' && (
+              <Button size="sm" variant="outline" disabled={busy === 'bulk'} onClick={() => bulkStatus('rejected')}>
+                Hide
+              </Button>
+            )}
+            {tab !== 'rejected' && (
+              <Button size="sm" variant="outline" disabled={busy === 'bulk'} onClick={() => setConfirmRemove(true)}>
+                Remove
+              </Button>
+            )}
+            {tab !== 'rejected' && (
+              <>
+                <Button size="sm" variant="ghost" disabled={busy === 'bulk'} onClick={() => bulkFeature(true)}>
+                  Feature
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy === 'bulk'} onClick={() => bulkFeature(false)}>
+                  Unfeature
+                </Button>
+              </>
+            )}
+            {SPOTLIGHTS.length > 0 && (
+              <div className="flex items-center gap-2">
+                <Select value={sectionPick} onValueChange={setSectionPick}>
+                  <SelectTrigger className="h-9 w-[170px]" aria-label="Homefeed section">
+                    <SelectValue placeholder="Section" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SPOTLIGHTS.map((sp) => (
+                      <SelectItem key={sp.id} value={sp.id}>
+                        {sp.headline}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button size="sm" variant="outline" disabled={busy === 'bulk'} onClick={() => bulkSection(true)}>
+                  Add to section
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy === 'bulk'} onClick={() => bulkSection(false)}>
+                  Take out
+                </Button>
+              </div>
+            )}
+            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {eventsLabel(selectedRows.length)} from SYNC?</AlertDialogTitle>
+            <AlertDialogDescription>
+              They are hidden and the collector won't add these listings again. To skip a whole series, organiser or
+              title instead, use Remove on a single event. You can undo this in the Hidden tab.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={bulkRemove}>Remove</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
