@@ -1,8 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Event, Participant } from '@/types/event';
 import { useEvents } from '@/context/EventsContext';
 import { FeedFilters, applyFeedFilters } from '@/lib/feedFilters';
 import { nextOfEachSeries } from '@/lib/series';
+import {
+  CommunityPartner,
+  datesLine,
+  eventsOfPartner,
+  findPartner,
+  loadCommunityPartners,
+  neighbourhoodOf,
+  partnerPills,
+} from '@/lib/communityPartners';
+import PartnerHostCard from './PartnerHostCard';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
 
@@ -42,35 +52,64 @@ const chip = (active: boolean) =>
  * Upcoming events from SYNC's community partners (the `sync-partner` tag),
  * soonest first. Every partner shows while "My interests" is on; picking interest
  * chips, a time, a group size or the Women only, LGBTQ+ and Pet friendly toggles
- * narrows them like the rest of the feed. Hidden while the sample set is showing or when no partner event is
- * coming up.
+ * narrows them like the rest of the feed. Partners chosen in /curate keep their pill with nothing coming up.
+ * Picking a partner adds a host card about them. Hidden while the sample set is showing or when there is
+ * no partner at all.
  */
 const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: Props) => {
   const { events, isLive } = useEvents();
   const [showAll, setShowAll] = useState(false);
   const [partner, setPartner] = useState<string | null>(null);
 
-  const allPartnerEvents = useMemo(() => {
+  const [listed, setListed] = useState<CommunityPartner[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    loadCommunityPartners().then(list => active && setListed(list));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /** Every coming partner date, before the filter bar. */
+  const upcoming = useMemo(() => {
     if (!isLive) return [];
     const now = Date.now();
-    const upcoming = events.filter(e => e.partner && e.date.getTime() >= now - 30 * 60 * 1000);
+    return events.filter(e => e.partner && e.date.getTime() >= now - 30 * 60 * 1000);
+  }, [events, isLive]);
+
+  const allPartnerEvents = useMemo(() => {
     return (filters ? applyFeedFilters(upcoming, filters, [], { allInterestsByDefault: true }) : upcoming)
       // A recurring event shows once: its next date (the card says how often it repeats).
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .filter(nextOfEachSeries());
-  }, [events, isLive, filters]);
+  }, [upcoming, filters]);
 
-  const partners = useMemo(() => partnerNames(allPartnerEvents), [allPartnerEvents]);
-  // A partner whose events have all gone (or been filtered out) falls back to every partner.
+  // Pills stay put while the filter bar changes: the order comes from the unfiltered dates.
+  const partners = useMemo(() => partnerPills(partnerNames(upcoming), listed), [upcoming, listed]);
   const selected = partner && partners.includes(partner) ? partner : null;
 
   const partnerEvents = useMemo(
     () =>
-      (selected ? allPartnerEvents.filter(e => e.organizer?.name?.trim() === selected) : allPartnerEvents).slice(0, MAX_SHOWN),
-    [allPartnerEvents, selected],
+      (selected ? eventsOfPartner(allPartnerEvents, selected, listed) : allPartnerEvents).slice(0, MAX_SHOWN),
+    [allPartnerEvents, selected, listed],
   );
 
-  if (allPartnerEvents.length === 0) return null;
+  if (!isLive || partners.length === 0) return null;
+
+  const theirDates = selected ? eventsOfPartner(upcoming, selected, listed) : [];
+  const profile = selected ? findPartner(selected, listed) : undefined;
+  const hostCard = selected && (
+    <PartnerHostCard
+      key={selected}
+      name={selected}
+      bio={profile?.bio ?? theirDates.find(e => e.organizer?.bio)?.organizer?.bio}
+      dates={datesLine(theirDates)}
+      neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(theirDates)}
+    />
+  );
+  // Dates that exist but don't match the filter bar aren't "no events".
+  const filteredOut = partnerEvents.length === 0 && (selected ? theirDates : upcoming).length > 0;
 
   return (
     <section className="py-8 md:py-10">
@@ -114,7 +153,16 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             ))}
           </div>
         )}
-        {showAll ? (
+        {partnerEvents.length === 0 && (filteredOut || !selected) && (
+          <p className="mb-4 text-sm text-muted-foreground">
+            {filteredOut
+              ? `${selected ? `${selected}'s events don't` : 'No partner events'} match your filters.`
+              : 'No partner events coming up right now.'}
+          </p>
+        )}
+        {showAll && partnerEvents.length > 3 ? (
+          <>
+          {hostCard && <div className="mb-6 max-w-xl">{hostCard}</div>}
           <ExpandableEventGrid
             key={selected ?? 'all'}
             events={partnerEvents}
@@ -123,6 +171,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             onOpenGroupChat={onOpenGroupChat}
             guest={guest}
           />
+          </>
         ) : (
           <EventCarousel
             key={selected ?? 'all'}
@@ -131,6 +180,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             onParticipantClick={onParticipantClick}
             onOpenGroupChat={onOpenGroupChat}
             guest={guest}
+            trailing={hostCard || undefined}
           />
         )}
       </div>

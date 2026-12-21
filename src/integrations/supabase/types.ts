@@ -297,6 +297,9 @@ export type Database = {
           submit_enabled: boolean
           auto_merge: boolean
           private_events: boolean
+          show_on_home: boolean
+          other_names: string[]
+          neighbourhood: string | null
           created_at: string
         }
         Insert: {
@@ -311,6 +314,9 @@ export type Database = {
           submit_enabled?: boolean
           auto_merge?: boolean
           private_events?: boolean
+          show_on_home?: boolean
+          other_names?: string[]
+          neighbourhood?: string | null
           created_at?: string
         }
         Update: {
@@ -325,6 +331,9 @@ export type Database = {
           submit_enabled?: boolean
           auto_merge?: boolean
           private_events?: boolean
+          show_on_home?: boolean
+          other_names?: string[]
+          neighbourhood?: string | null
           created_at?: string
         }
         Relationships: []
@@ -379,6 +388,7 @@ export type Database = {
           updated_at: string
           vibe: string
           venue_name: string | null
+          neighbourhood: string | null
           whatsapp_url: string | null
           women_only: boolean
           good_first_event: boolean
@@ -433,6 +443,7 @@ export type Database = {
           updated_at?: string
           vibe?: string
           venue_name?: string | null
+          neighbourhood?: string | null
           whatsapp_url?: string | null
           women_only?: boolean
           good_first_event?: boolean
@@ -487,6 +498,7 @@ export type Database = {
           updated_at?: string
           vibe?: string
           venue_name?: string | null
+          neighbourhood?: string | null
           whatsapp_url?: string | null
           women_only?: boolean
           good_first_event?: boolean
@@ -780,6 +792,10 @@ export type Database = {
       apply_partner_organisers: {
         Args: never
         Returns: number
+      }
+      community_partners: {
+        Args: never
+        Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[] }[]
       }
       clear_upcoming_series_dates: {
         Args: { _after: string; _series_key: string }

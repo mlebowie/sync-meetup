@@ -34,6 +34,7 @@ import TicketSheet from './TicketSheet';
 import SignupSheet from './SignupSheet';
 import { takePendingIntent, IntentAction } from '@/lib/pendingIntent';
 import { recordTicketClickDb, registerAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { venueLine } from '@/lib/venueLine';
 import { startTime24 } from '@/lib/startTime';
 
 /** The pill above the title on recurring events. */
@@ -375,7 +376,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       </div>
       <div className="flex items-center gap-2 min-w-0">
         <Marker02 className={cn('h-4 w-4 shrink-0', tone.icon)} />
-        <span className="truncate">{event.location}</span>
+        <span className="truncate">{venueLine(event)}</span>
       </div>
     </div>
   );

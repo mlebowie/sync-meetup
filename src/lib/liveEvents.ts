@@ -18,6 +18,8 @@ export interface EventRow {
   time_label: string | null;
   venue_name: string | null;
   location: string | null;
+  /** Missing until its migration has run. */
+  neighbourhood?: string | null;
   image_url: string | null;
   organizer_name: string | null;
   organizer_bio?: string | null;
@@ -106,6 +108,8 @@ export function rowToEvent(row: EventRow): Event {
     endDate: row.ends_at && isMultiDay(row.starts_at, row.ends_at) ? new Date(row.ends_at) : undefined,
     time: timeLabel(date, row.time_label),
     location: row.location || row.venue_name || 'Porto, Portugal',
+    venueName: row.venue_name?.trim() || undefined,
+    neighbourhood: row.neighbourhood?.trim() || undefined,
     imageUrl: row.image_url || FALLBACK_IMAGE,
     source,
     vibe: toVibe(row.vibe ?? row.intensity),

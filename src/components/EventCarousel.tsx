@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { ReactNode, useRef } from 'react';
 import { Event, Participant } from '@/types/event';
 import EventCard from './EventCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -9,11 +9,12 @@ interface Props {
   onParticipantClick?: (p: Participant) => void;
   onOpenGroupChat?: (e: Event) => void;
   guest?: boolean;
-  /** Passed to every card: leave out the category pill. */
+  /** A last item that isn't an event (the partner's host card), wider than a card on desktop. */
+  trailing?: ReactNode;
 }
 
 /** Horizontal snap-scrolling row of event cards with arrow controls. */
-const EventCarousel = ({ events, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: Props) => {
+const EventCarousel = ({ events, onAttend, onParticipantClick, onOpenGroupChat, guest = false, trailing }: Props) => {
   const trackRef = useRef<HTMLDivElement>(null);
 
   const scrollBy = (dir: 1 | -1) => {
@@ -22,7 +23,7 @@ const EventCarousel = ({ events, onAttend, onParticipantClick, onOpenGroupChat, 
     el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.8, 280), behavior: 'smooth' });
   };
 
-  if (events.length === 0) return null;
+  if (events.length === 0 && !trailing) return null;
 
   return (
     <div className="relative">
@@ -45,6 +46,9 @@ const EventCarousel = ({ events, onAttend, onParticipantClick, onOpenGroupChat, 
             />
           </div>
         ))}
+        {trailing && (
+          <div className={`snap-start shrink-0 ${events.length ? 'w-[85%]' : 'w-full'} sm:w-[48%] scroll-mt-24`}>{trailing}</div>
+        )}
       </div>
 
       {events.length > 1 && (
