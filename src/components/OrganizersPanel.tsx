@@ -18,8 +18,8 @@ const dayLabel = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Lisbon' });
 
 /**
- * Organisers saved on SYNC and their "About the host" text. Each new event from an organiser
- * gets this text, unless the platform shows a different description (the event is then flagged).
+ * Organisers saved on SYNC and their "About the host" text. Saving it updates their upcoming events
+ * (a database trigger), and each new event gets it, unless the platform shows a different description (the event is then flagged).
  */
 export default function OrganizersPanel() {
   const { toast } = useToast();
@@ -52,7 +52,7 @@ export default function OrganizersPanel() {
       prev?.map((x) => (x.organizer_key === p.organizer_key ? { ...x, bio: bio || null, updated_at: new Date().toISOString() } : x)),
     );
     setDrafts(({ [p.organizer_key]: _, ...rest }) => rest);
-    toast({ title: `Saved for ${p.organizer_name}`, description: 'Their next events get this text.' });
+    toast({ title: `Saved for ${p.organizer_name}`, description: bio ? 'Their upcoming events now show this text.' : 'Events that already have a text keep it.' });
   };
 
   const addDescription = async (name: string) => {
@@ -88,8 +88,8 @@ export default function OrganizersPanel() {
       <h2 className="pt-4 text-lg font-semibold text-foreground">All organisers</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground max-w-prose">
-          {profiles.length} organisers on SYNC{withoutBio ? `, ${withoutBio} without an About the host text` : ''}. Each new
-          event from an organiser gets their text here, unless the platform shows a different description: then the event
+          {profiles.length} organisers on SYNC{withoutBio ? `, ${withoutBio} without an About the host text` : ''}. Saving
+          a text updates the organiser's upcoming events, and each new event gets it, unless the platform shows a different description: then the event
           is flagged in Waiting for you to check.
         </p>
         <Input
