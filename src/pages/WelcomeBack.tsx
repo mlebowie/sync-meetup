@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { TypeaheadSelect } from '@/components/TypeaheadSelect';
@@ -15,7 +15,6 @@ import {
   finishCheckinOnboarding,
   hoursLeftToTag,
   missingDetails,
-  snoozeCheckinOnboarding,
   whenLabel,
 } from '@/lib/checkinOnboarding';
 
@@ -30,12 +29,15 @@ const ORDER: Step[] = ['welcome', 'discover', 'showUp', 'connect', 'interests', 
  * Post-event onboarding (/welcome) for people who joined SYNC at a live check-in and so skipped
  * the full onboarding. Shown the first time they open SYNC after that event ends: how SYNC works,
  * their interests, the profile details still missing, then back to tag the people they met.
+ * /welcome?step=details opens only the missing-details step, from the Home banner.
  */
 const WelcomeBack = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
+  const detailsOnly = searchParams.get('step') === 'details';
   const [ev, setEv] = useState<CheckinOnboardingEvent | null | undefined>(undefined);
-  const [step, setStep] = useState<Step>('welcome');
+  const [step, setStep] = useState<Step>(detailsOnly ? 'details' : 'welcome');
 
   const profile = getUserProfile();
   const [interests, setInterests] = useState<string[]>(() => profile?.interests ?? []);
@@ -48,8 +50,17 @@ const WelcomeBack = () => {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    if (detailsOnly) return;
     void fetchPendingCheckinOnboarding().then(setEv);
-  }, []);
+  }, [detailsOnly]);
+
+  // Reaching the last step finishes the tour, even if they close the app there.
+  const finishedRef = useRef(false);
+  useEffect(() => {
+    if (step !== 'done' || finishedRef.current) return;
+    finishedRef.current = true;
+    void finishCheckinOnboarding();
+  }, [step]);
 
   // Each step starts at the top, with focus on its heading for screen readers.
   useEffect(() => {
@@ -57,16 +68,19 @@ const WelcomeBack = () => {
     if (step !== 'welcome') headingRef.current?.focus();
   }, [step]);
 
-  if (ev === undefined) return <main className="min-h-screen bg-background" aria-busy="true" />;
-  if (ev === null || !profile) return <Navigate to="/" replace />;
+  if (!profile) return <Navigate to="/" replace />;
+  if (detailsOnly && !(needs.photo || needs.nationality || needs.neighborhood)) return <Navigate to="/" replace />;
+  if (!detailsOnly && ev === undefined) return <main className="min-h-screen bg-background" aria-busy="true" />;
+  if (!detailsOnly && !ev) return <Navigate to="/" replace />;
 
   const go = (to: Step) => setStep(to);
   const next = () => go(ORDER[ORDER.indexOf(step) + 1]);
   const back = () => go(ORDER[Math.max(0, ORDER.indexOf(step) - 1)]);
   const stepNumber = ORDER.indexOf(step); // welcome = 0, done = 6
 
-  const later = () => {
-    snoozeCheckinOnboarding();
+  // The tour won't come back; any missing details are left to the Home banner.
+  const later = async () => {
+    await finishCheckinOnboarding();
     navigate('/', { replace: true });
   };
 
@@ -99,8 +113,12 @@ const WelcomeBack = () => {
       nationality: nationality.trim().slice(0, 60),
       neighborhood: neighborhood.trim().slice(0, 80),
     });
-    next();
+    if (detailsOnly) {
+      toast({ title: 'Profile updated' });
+      navigate('/', { replace: true });
+    } else next();
   };
+  const skipDetails = () => (detailsOnly ? navigate('/', { replace: true }) : next());
 
   const handlePhoto = async (file?: File) => {
     if (!file) return;
@@ -111,14 +129,11 @@ const WelcomeBack = () => {
     }
   };
 
-  const finish = async (to: string) => {
-    await finishCheckinOnboarding();
-    navigate(to, { replace: true });
-  };
+  const finish = (to: string) => navigate(to, { replace: true });
 
-  const hoursLeft = hoursLeftToTag(ev.tagUntil);
+  const hoursLeft = ev ? hoursLeftToTag(ev.tagUntil) : 0;
   const firstName = profile.firstName && profile.firstName !== 'Friend' ? profile.firstName : '';
-  const shortTitle = ev.title.length > 40 ? 'the event' : ev.title;
+  const shortTitle = ev && ev.title.length <= 40 ? ev.title : 'the event';
   const needsAnyDetail = needs.photo || needs.nationality || needs.neighborhood;
   const interestNames = ONBOARDING_INTERESTS.filter((i) => interests.includes(i.id)).map((i) => i.label);
 
@@ -132,7 +147,7 @@ const WelcomeBack = () => {
     </h1>
   );
 
-  if (step === 'welcome') {
+  if (step === 'welcome' && ev) {
     return (
       <Shell>
         <section className="flex flex-col gap-2 rounded-[20px] bg-event-card p-5 shadow-card" aria-label="Your check-in">
@@ -168,7 +183,13 @@ const WelcomeBack = () => {
     );
   }
 
-  const topBar = (
+  const topBar = detailsOnly ? (
+    <div className="flex min-h-11 items-center">
+      <button type="button" onClick={skipDetails} className="min-h-11 text-[15px] font-semibold text-[#974B35]">
+        Back
+      </button>
+    </div>
+  ) : (
     <>
       <div className="flex min-h-11 items-center justify-between">
         {step !== 'done' ? (
@@ -410,8 +431,8 @@ const WelcomeBack = () => {
           <button type="button" onClick={saveDetails} className={cn(primaryCta, 'items-center justify-center rounded-full font-bold')}>
             Save and continue
           </button>
-          <button type="button" onClick={next} className={secondaryLink}>
-            Skip for now
+          <button type="button" onClick={skipDetails} className={secondaryLink}>
+            {detailsOnly ? 'Not now' : 'Skip for now'}
           </button>
         </Footer>
       </Shell>
@@ -432,7 +453,7 @@ const WelcomeBack = () => {
         {hoursLeft > 0 ? ' Before anything else, there’s one thing worth doing.' : ''}
       </p>
 
-      {hoursLeft > 0 && (
+      {hoursLeft > 0 && ev && (
         <section className="flex flex-col gap-3 rounded-[20px] bg-event-card p-5 shadow-card">
           <div>
             <h2 className="text-[19px] font-bold leading-[26px] text-[#974B35]">Who did you meet there?</h2>
@@ -448,7 +469,7 @@ const WelcomeBack = () => {
       )}
 
       <Footer>
-        {hoursLeft > 0 ? (
+        {hoursLeft > 0 && ev ? (
           <>
             <button
               type="button"

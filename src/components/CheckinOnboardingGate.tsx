@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { peekReturnTo } from '@/lib/returnTo';
-import { fetchPendingCheckinOnboarding, isCheckinOnboardingSnoozed } from '@/lib/checkinOnboarding';
+import { fetchPendingCheckinOnboarding } from '@/lib/checkinOnboarding';
 
 // Asked once per page load: the tour is for the first visit after the event, not every navigation.
 let checked = false;
@@ -18,7 +18,7 @@ const CheckinOnboardingGate = () => {
   useEffect(() => {
     if (checked || location.pathname !== '/') return;
     // Still on the way back to a live check-in page: let that finish first.
-    if (peekReturnTo() || isCheckinOnboardingSnoozed()) return;
+    if (peekReturnTo()) return;
     let cancelled = false;
     supabase.auth.getSession().then(async ({ data }) => {
       if (cancelled || !data.session || checked) return;
