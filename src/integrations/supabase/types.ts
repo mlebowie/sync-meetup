@@ -520,6 +520,7 @@ export type Database = {
           neighborhood: string
           onboarded_at: string | null
           checkin_onboarding_at: string | null
+          profile_nudge_dismissed_at: string | null
           photo: string | null
           email_opt_out: boolean | null
           email_reminders: boolean
@@ -545,6 +546,7 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           checkin_onboarding_at?: string | null
+          profile_nudge_dismissed_at?: string | null
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
@@ -570,6 +572,7 @@ export type Database = {
           neighborhood?: string
           onboarded_at?: string | null
           checkin_onboarding_at?: string | null
+          profile_nudge_dismissed_at?: string | null
           photo?: string | null
           email_opt_out?: boolean | null
           email_reminders?: boolean
@@ -686,6 +689,14 @@ export type Database = {
         }[]
       }
       finish_checkin_onboarding: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      checkin_profile_nudge: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      dismiss_profile_nudge: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

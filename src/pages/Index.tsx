@@ -17,6 +17,7 @@ import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectio
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
 import FeedSetupBanner from '@/components/FeedSetupBanner';
+import ProfileNudgeBanner from '@/components/ProfileNudgeBanner';
 import HomeTour from '@/components/HomeTour';
 import MemberStartSection from '@/components/MemberStartSection';
 import RecommendedSection from '@/components/RecommendedSection';
@@ -400,6 +401,9 @@ const Index = () => {
               </div>
             </section>
           )}
+
+          {/* Joined at a live check-in and still missing profile details */}
+          <ProfileNudgeBanner />
 
           {/* 0) First-run tutorial banner: only until the member's first event */}
           {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
