@@ -755,6 +755,10 @@ export type Database = {
         Args: { p_other_id: string; p_no_rematch?: boolean }
         Returns: undefined
       }
+      shared_plan_events: {
+        Args: { p_other_id: string }
+        Returns: { event_id: string }[]
+      }
       my_match_blocks: {
         Args: never
         Returns: { user_id: string; first_name: string | null; photo: string | null; created_at: string }[]
