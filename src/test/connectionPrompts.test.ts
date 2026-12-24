@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft } from '@/lib/connectionPrompts';
+import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, withinWeek } from '@/lib/connectionPrompts';
 
 describe('conversationPrompts', () => {
   it('follows the interest of the event where they met', () => {
@@ -57,5 +57,23 @@ describe('reach out within the week', () => {
     expect(daysLeftLabel(reachOutDaysLeft(daysAgo(5), now))).toBe('2 days left');
     expect(daysLeftLabel(reachOutDaysLeft(daysAgo(6), now))).toBe('Last day');
     expect(daysLeftLabel(reachOutDaysLeft(daysAgo(7), now))).toBeNull();
+  });
+});
+
+describe('hasGoneQuiet', () => {
+  const now = new Date('2026-12-24T12:00:00Z');
+  const msg = (authorId: string, daysAgo: number) => ({ authorId, timestamp: new Date(now.getTime() - daysAgo * 86_400_000) });
+
+  it('needs both people to have written and three days of silence', () => {
+    expect(hasGoneQuiet([msg('me', 5), msg('ana', 3)], 'me', now)).toBe(true);
+    expect(hasGoneQuiet([msg('me', 5), msg('ana', 2)], 'me', now)).toBe(false);
+    expect(hasGoneQuiet([msg('ana', 5)], 'me', now)).toBe(false);
+    expect(hasGoneQuiet([msg('me', 5)], 'me', now)).toBe(false);
+    expect(hasGoneQuiet([], 'me', now)).toBe(false);
+  });
+
+  it('keeps only events in the next seven days', () => {
+    const at = (d: number) => ({ date: new Date(now.getTime() + d * 86_400_000) });
+    expect(withinWeek([at(2), at(8)], now)).toEqual([at(2)]);
   });
 });

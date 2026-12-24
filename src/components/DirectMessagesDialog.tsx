@@ -15,7 +15,7 @@ import { Group } from '@/types/event';
 import ParticipantProfileDialog from './ParticipantProfileDialog';
 import SocialLinkIcons from './SocialLinkIcons';
 import { format, formatDistanceToNowStrict } from 'date-fns';
-import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft } from '@/lib/connectionPrompts';
+import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, withinWeek } from '@/lib/connectionPrompts';
 import { revealDelay, revealItem } from '@/lib/ctaStyles';
 import { getUserProfile } from '@/lib/userProfile';
 import { TaggedConnection } from '@/types/event';
@@ -43,6 +43,44 @@ const latestTagFor = (tags: TaggedConnection[], id: string | null) =>
         .filter(t => t.participantId === id)
         .sort((a, b) => new Date(b.taggedAt).getTime() - new Date(a.taggedAt).getTime())[0] ?? null
     : null;
+
+/** Plans to suggest: events to go to together (another of the same first), or a simple meet-up. */
+const PlanIdeas = ({
+  events,
+  plan,
+  onPick,
+}: {
+  events: { id: string; title: string; imageUrl: string; date: Date; time: string }[];
+  plan: string;
+  onPick: (text: string) => void;
+}) => (
+  <>
+    {events.map(ev => (
+      <div key={ev.id} className="flex items-center gap-3 rounded-2xl border border-border bg-white p-2.5">
+        <img src={ev.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm text-foreground">{ev.title}</p>
+          <p className="text-xs text-muted-foreground">{format(ev.date, 'EEE d MMM')} · {ev.time}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onPick(planInvite(ev))}
+          className="min-h-11 shrink-0 rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Suggest
+        </button>
+      </div>
+    ))}
+    {/* Or simply the same again, informally: "Up for another run this week?" */}
+    <button
+      type="button"
+      onClick={() => onPick(plan)}
+      className="rounded-2xl border border-border bg-white px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-[#9EAFAB]/30"
+    >
+      {plan}
+    </button>
+  </>
+);
 
 const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEventTitle }: Props) => {
   const { events: mockEvents, allEvents } = useEvents();
@@ -175,6 +213,10 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const showStarters = !!partner && !!metTag && !reachedOut(activeId);
   const prompts = showStarters
     ? conversationPrompts({ firstName, eventTitle: metTag.eventTitle, category: metCategory })
+    : null;
+  // A conversation that has gone quiet: suggest making plans this week (as the reminder email does).
+  const quietPlan = !showStarters && !!partner && hasGoneQuiet(thread, currentUser.id)
+    ? conversationPrompts({ firstName, eventTitle: metTag?.eventTitle ?? '', category: metCategory }).plan
     : null;
   // What you share: the event (with its date when we know it), your neighbourhood, your private note.
   const me = getUserProfile();
@@ -464,31 +506,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                           ? `Within the week, while it's fresh. ${daysLeft}.`
                           : "It's been over a week. A quick hello still works."}
                       </p>
-                      {/* Events to go to together: another of the same first, then the same category. */}
-                      {suggestions.map(ev => (
-                        <div key={ev.id} className="flex items-center gap-3 rounded-2xl border border-border bg-white p-2.5">
-                          <img src={ev.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm text-foreground">{ev.title}</p>
-                            <p className="text-xs text-muted-foreground">{format(ev.date, 'EEE d MMM')} · {ev.time}</p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => fillDraft(planInvite(ev))}
-                            className="min-h-11 shrink-0 rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            Suggest
-                          </button>
-                        </div>
-                      ))}
-                      {/* Or simply the same again, informally: "Up for another run this week?" */}
-                      <button
-                        type="button"
-                        onClick={() => fillDraft(prompts.plan)}
-                        className="rounded-2xl border border-border bg-white px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-[#9EAFAB]/30"
-                      >
-                        {prompts.plan}
-                      </button>
+                      <PlanIdeas events={suggestions} plan={prompts.plan} onPick={fillDraft} />
                     </div>
                   </div>
                 ) : thread.length === 0 && (
@@ -506,6 +524,12 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                     </div>
                   );
                 })}
+                {quietPlan && (
+                  <div key={`quiet-${activeId}`} className={`mx-auto flex max-w-sm flex-col gap-2 pt-6 ${revealItem}`} style={revealDelay(0)}>
+                    <p className="text-xs font-semibold text-muted-foreground">Make a plan with {firstName} this week</p>
+                    <PlanIdeas events={withinWeek(suggestions)} plan={quietPlan} onPick={fillDraft} />
+                  </div>
+                )}
               </div>
               <form onSubmit={handleSend} className="p-3 border-t flex gap-2">
                 <Input

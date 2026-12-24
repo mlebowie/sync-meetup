@@ -58,6 +58,19 @@ describe('connection emails', () => {
     expect(m.text).toContain(`Reply to Ana: ${chat}`);
   });
 
+  it('no reply mid-conversation: suggests a plan this week, not a first hello', () => {
+    const n = { ...base, kind: 'no_reply' as const, event_category: 'Games', both_wrote: true };
+    const m = buildConnectionEmail(
+      { ...n, plan_event_title: 'Board games night!', plan_event_at: '2027-01-08T19:00:00Z' }, opts);
+    expect(m.subject).toBe('Ana is waiting for your reply');
+    expect(m.text).toContain('make a plan this week');
+    expect(m.text).toContain('- Up for a rematch this week?');
+    expect(m.text).toContain("- Want to go to Board games night together? It's on Friday 8 Jan.");
+    expect(m.text).not.toContain('great to meet you');
+    // No event to suggest: the simple plan on its own.
+    expect(buildConnectionEmail(n, opts).text).not.toContain('Want to go to');
+  });
+
   it('copes with a missing name or event', () => {
     const m = buildConnectionEmail({ ...base, kind: 'tagged_back', first_name: null, other_first_name: null, event_title: null }, opts);
     expect(m.subject).toBe('You and Someone you met tagged each other');
