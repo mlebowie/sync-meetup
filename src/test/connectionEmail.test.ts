@@ -67,6 +67,13 @@ describe('connection emails', () => {
     expect(m.text).toContain('- Up for a rematch this week?');
     expect(m.text).toContain("- Want to go to Board games night together? It's on Friday 8 Jan.");
     expect(m.text).not.toContain('great to meet you');
+    // And one from the interests they share, without saying which.
+    const both = buildConnectionEmail({
+      ...n, plan_event_title: 'Board games night!', plan_event_at: '2027-01-08T19:00:00Z',
+      shared_event_title: 'Salsa social', shared_event_at: '2027-01-09T20:00:00Z',
+    }, opts).text;
+    expect(both).toContain('- Want to go to Board games night together?');
+    expect(both).toContain("- Want to go to Salsa social together? It's on Saturday 9 Jan.");
     // No event to suggest: the simple plan on its own.
     expect(buildConnectionEmail(n, opts).text).not.toContain('Want to go to');
   });

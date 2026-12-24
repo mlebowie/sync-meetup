@@ -364,6 +364,16 @@ export async function allowRematchDb(otherId: string): Promise<string | null> {
   return error ? error.message : null;
 }
 
+/**
+ * Events this week from the interests you and a connection share, soonest first. The database
+ * compares them and returns events only, so neither of you sees what the other picked.
+ */
+export async function loadSharedPlanEventIds(otherId: string): Promise<string[]> {
+  if (!state.userId || !isDbId(otherId)) return [];
+  const { data, error } = await supabase.rpc('shared_plan_events', { p_other_id: otherId });
+  return error || !data ? [] : data.map(r => r.event_id);
+}
+
 // ── Chat ───────────────────────────────────────────────────────────────────
 
 export async function loadMessagesDb(otherId: string): Promise<void> {

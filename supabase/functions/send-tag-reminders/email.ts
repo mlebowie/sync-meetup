@@ -126,6 +126,9 @@ export interface ConnectionNote {
   /** An event in the next 7 days to suggest going to together. */
   plan_event_title?: string | null;
   plan_event_at?: string | null;
+  /** Another one, from the interests they share. The email never says which interest. */
+  shared_event_title?: string | null;
+  shared_event_at?: string | null;
 }
 
 /** "Want to go to Sunset Hike together? It's on Sunday 6 Dec." Always the date: emails get read late. */
@@ -189,7 +192,11 @@ export function buildConnectionEmail(n: ConnectionNote, opts: { appUrl: string; 
         : 'A short reply keeps things going. If you\'re not sure what to say, try one of these:',
     ];
     ideas = n.both_wrote
-      ? [p.plan, ...(n.plan_event_title && n.plan_event_at ? [planEventInvite(n.plan_event_title, n.plan_event_at)] : [])]
+      ? [
+          p.plan,
+          ...(n.plan_event_title && n.plan_event_at ? [planEventInvite(n.plan_event_title, n.plan_event_at)] : []),
+          ...(n.shared_event_title && n.shared_event_at ? [planEventInvite(n.shared_event_title, n.shared_event_at)] : []),
+        ]
       : [...p.hello, p.plan];
     button = otherName ? `Reply to ${otherName}` : 'Reply';
   } else {

@@ -79,6 +79,17 @@ export const hasGoneQuiet = (
   return now.getTime() - last >= QUIET_DAYS * DAY_MS;
 };
 
+/**
+ * What to suggest when a conversation has gone quiet: the best match for where you met, then one
+ * from the interests you share. Without a shared one, up to two from where you met.
+ */
+export const quietPlanEvents = <E extends PlanCandidate>(fromWhereYouMet: E[], shared: E[], now = new Date()): E[] => {
+  const met = withinWeek(fromWhereYouMet, now);
+  const title = met[0]?.title.trim().toLowerCase();
+  const other = withinWeek(shared, now).find(e => e.title.trim().toLowerCase() !== title);
+  return other ? [...met.slice(0, 1), other] : met;
+};
+
 /** Events close enough to plan for this week. */
 export const withinWeek = <E extends { date: Date }>(events: E[], now = new Date()): E[] =>
   events.filter(e => e.date.getTime() - now.getTime() < 7 * DAY_MS);
