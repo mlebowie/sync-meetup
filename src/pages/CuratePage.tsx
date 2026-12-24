@@ -199,6 +199,8 @@ const CuratePage = () => {
       const now = new Date().toISOString();
       query = query.or(`starts_at.gte.${now},ends_at.gte.${now}`);
     }
+    // Hidden shows the last two days onwards; older ones are only kept for their attendance.
+    if (tab === 'rejected') query = query.gte('starts_at', new Date(Date.now() - 2 * 86400_000).toISOString());
     const { data, error } = await query.order('starts_at', { ascending: true }).limit(300);
     if (error) {
       toast({ title: 'Could not load events', description: error.message });
