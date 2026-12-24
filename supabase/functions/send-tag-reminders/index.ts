@@ -2,7 +2,7 @@
 // connection emails: "You and Ana tagged each other" and "Ana sent you a message"
 // "Still time to say hello to Ana" when neither has written after two days, and
 // "Ana is waiting for your reply" after 5 days without an answer
-// (public.due_connection_emails(), supabase/migrations/20261214170000_quiet_connection_reminder.sql).
+// (public.due_connection_emails(), supabase/migrations/20261224150000_plan_this_week_prompt.sql).
 // On Mondays, the opt-in "This week in Porto for you" email
 // (public.due_weekly_emails(), supabase/migrations/20261216190000_weekly_porto_email.sql), and
 // scheduled one-off event emails (public.due_campaign_emails(), 20261217150000_email_campaigns.sql).

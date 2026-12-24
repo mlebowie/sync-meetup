@@ -121,12 +121,26 @@ export interface ConnectionNote {
   event_title: string | null;
   event_category?: string | null;
   unsubscribe_token: string;
+  /** "no_reply" only: both have written, so the conversation is under way and has gone quiet. */
+  both_wrote?: boolean | null;
+  /** An event in the next 7 days to suggest going to together. */
+  plan_event_title?: string | null;
+  plan_event_at?: string | null;
 }
+
+/** "Want to go to Sunset Hike together? It's on Sunday 6 Dec." Always the date: emails get read late. */
+const planEventInvite = (title: string, at: string) => {
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Lisbon', weekday: 'long', day: 'numeric', month: 'short',
+  }).format(new Date(at)).replace(',', '');
+  return `Want to go to ${title.trim().replace(/[\s!.?:]+$/, '')} together? It's on ${day}.`;
+};
 
 /**
  * "You and Ana tagged each other", "Ana sent you a message", and two with the first chat's
  * conversation ideas: "Still time to say hello to Ana" when neither has written after two days,
- * and "Ana is waiting for your reply" after 5 days without an answer. Never includes what a
+ * and "Ana is waiting for your reply" after 5 days without an answer (with plans for this week
+ * instead of first hellos once both have written). Never includes what a
  * message says: chats stay private to the two members.
  */
 export function buildConnectionEmail(n: ConnectionNote, opts: { appUrl: string; unsubscribeUrl: string }) {
@@ -167,12 +181,16 @@ export function buildConnectionEmail(n: ConnectionNote, opts: { appUrl: string; 
   } else if (n.kind === 'no_reply') {
     const who = otherName || 'Someone you met';
     subject = otherName ? `${otherName} is waiting for your reply` : 'Someone you met is waiting for your reply';
+    const p = conversationPrompts({ firstName: otherName || 'there', eventTitle: event, category: n.event_category });
     lines = [
       `${who} sent you a message on SYNC a few days ago and hasn't heard back yet.`,
-      'A short reply keeps things going. If you\'re not sure what to say, try one of these:',
+      n.both_wrote
+        ? 'You\'ve already got talking, so why not make a plan this week? You could suggest:'
+        : 'A short reply keeps things going. If you\'re not sure what to say, try one of these:',
     ];
-    const p = conversationPrompts({ firstName: otherName || 'there', eventTitle: event, category: n.event_category });
-    ideas = [...p.hello, p.plan];
+    ideas = n.both_wrote
+      ? [p.plan, ...(n.plan_event_title && n.plan_event_at ? [planEventInvite(n.plan_event_title, n.plan_event_at)] : [])]
+      : [...p.hello, p.plan];
     button = otherName ? `Reply to ${otherName}` : 'Reply';
   } else {
     subject = `${other} sent you a message`;

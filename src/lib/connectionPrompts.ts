@@ -64,3 +64,21 @@ export const daysLeftLabel = (daysLeft: number): string | null => {
   if (daysLeft === 1) return 'Last day';
   return null;
 };
+
+/** Days without a message before a conversation counts as gone quiet. */
+export const QUIET_DAYS = 3;
+
+/** Both people have written, and nobody has for a few days: time to suggest a plan. */
+export const hasGoneQuiet = (
+  messages: { authorId: string; timestamp: Date }[],
+  myId: string,
+  now = new Date(),
+): boolean => {
+  if (!messages.some(m => m.authorId === myId) || !messages.some(m => m.authorId !== myId)) return false;
+  const last = Math.max(...messages.map(m => new Date(m.timestamp).getTime()));
+  return now.getTime() - last >= QUIET_DAYS * DAY_MS;
+};
+
+/** Events close enough to plan for this week. */
+export const withinWeek = <E extends { date: Date }>(events: E[], now = new Date()): E[] =>
+  events.filter(e => e.date.getTime() - now.getTime() < 7 * DAY_MS);
