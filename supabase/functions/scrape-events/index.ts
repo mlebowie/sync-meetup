@@ -1830,10 +1830,12 @@ Deno.serve(async (req) => {
     errors.push(`partners: ${(e as Error).message}`);
   }
 
-  // Drop events that are well past and therefore no longer useful.
+  // Clear out past listings that were never published. Published events stay, hidden from the
+  // feed by their date: deleting one also deletes its Attends, check-ins, tags and reviews.
   await supabase
     .from('events')
     .delete()
+    .neq('review_status', 'approved')
     .lt('starts_at', new Date(Date.now() - 2 * 86400_000).toISOString());
 
   await supabase
