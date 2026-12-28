@@ -114,7 +114,7 @@ const SignupSheet = ({ event, action, priceLabel, open, onOpenChange }: SignupSh
           </div>
           <Button
             variant="outline"
-            className="h-11 text-[15px] font-medium bg-peach border-primary-text text-primary-text hover:bg-peach hover:brightness-95 hover:text-primary-text"
+            className="h-11 text-[15px] font-medium bg-blush border-primary-text text-primary-text hover:bg-blush hover:brightness-95 hover:text-primary-text"
             onClick={() => go('/signup')}
           >
             Sign up with email

@@ -128,7 +128,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
                       <button
                         type="button"
                         onClick={() => onSaveInterests(value.interests)}
-                        className="rounded-md px-3 py-2 text-sm font-medium text-[#974B35] hover:bg-muted"
+                        className="rounded-md px-3 py-2 text-sm font-medium text-primary-text hover:bg-muted"
                       >
                         Save as my interests
                       </button>

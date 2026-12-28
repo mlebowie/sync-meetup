@@ -33,7 +33,7 @@ import { Event, Participant } from '@/types/event';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Instagram, Linkedin, Mail, MessageCircle } from 'lucide-react';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { getUserProfile, saveUserProfile } from '@/lib/userProfile';
 import { DEFAULT_FEED_FILTERS, FeedFilters } from '@/lib/feedFilters';
@@ -340,14 +340,14 @@ const Index = () => {
           {cardEvent && !alreadyTagged && (
             <section className="py-6">
               <div className="container px-4 md:px-6">
-                <div className="max-w-5xl mx-auto rounded-2xl bg-[#F6E2CF]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="max-w-5xl mx-auto rounded-2xl bg-event-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-light tracking-[0.015em] text-foreground">
                       How was {cardEvent.title}?
                     </h3>
                     <p className="text-sm text-muted-foreground mt-1">
                       Rate it and tag up to 3 people you'd like to see again.
-                      {cardWindow && <span className="font-medium text-[#974B35]"> {timeLeftLabel(cardWindow.closesAt)}.</span>}
+                      {cardWindow && <span className="font-medium text-primary-text"> {timeLeftLabel(cardWindow.closesAt)}.</span>}
                     </p>
                   </div>
                   <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflectionOpen(true)}>
@@ -555,7 +555,7 @@ const Index = () => {
                 {...(href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
                 aria-label={label}
                 title={label}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#974B35] hover:bg-[#974B35]/10 hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-primary-text hover:bg-primary-text/10 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Icon className="h-5 w-5" strokeWidth={1.75} />
               </a>
@@ -564,13 +564,13 @@ const Index = () => {
           <button
             type="button"
             onClick={() => setFeedbackOpen(true)}
-            className="mx-auto mt-1 inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mx-auto mt-1 inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-primary-text hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Send feedback
           </button>
           <Link
             to="/privacy"
-            className="mx-auto inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mx-auto inline-flex min-h-11 items-center rounded px-3 text-sm font-medium text-primary-text hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Privacy policy
           </Link>

@@ -36,7 +36,12 @@ export default {
           DEFAULT: "hsl(var(--sage))",
           deep: "hsl(var(--sage-deep))",
         },
-        peach: "hsl(var(--peach))",
+        blush: "hsl(var(--blush))",
+        espresso: "hsl(var(--espresso))",
+        "ruby-bright": {
+          DEFAULT: "hsl(var(--ruby-bright))",
+          hover: "hsl(var(--ruby-bright-hover))",
+        },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",

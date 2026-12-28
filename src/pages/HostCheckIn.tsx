@@ -56,7 +56,7 @@ async function drawCard(ev: CheckinEvent, qrDataUrl: string): Promise<string> {
   };
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#C1694F';
+  ctx.fillStyle = '#701C30';
   ctx.font = '700 104px "Open Sauce One", system-ui, sans-serif';
   ctx.fillText('Scan to check in', W / 2, 200);
 
@@ -81,7 +81,7 @@ async function drawCard(ev: CheckinEvent, qrDataUrl: string): Promise<string> {
   ctx.font = '400 44px Inter, system-ui, sans-serif';
   wrap('See who’s here and connect before you leave.', W / 2, qrY + qrSize + 140, W - 200, 58);
 
-  ctx.fillStyle = '#974B35';
+  ctx.fillStyle = '#701C30';
   ctx.font = '700 40px Inter, system-ui, sans-serif';
   ctx.fillText(`Open until ${formatTime(ev.closesAt)} · SYNC`, W / 2, H - 110);
 
@@ -164,7 +164,7 @@ const HostCheckIn = () => {
     return (
       <main className="min-h-screen bg-background">
         <div className="mx-auto flex max-w-md flex-col gap-4 px-4 py-12">
-          <h1 className="font-display text-[28px] font-bold leading-9 text-[#C1694F]">Hosts only</h1>
+          <h1 className="font-display text-[28px] font-bold leading-9 text-primary-text">Hosts only</h1>
           <p className="text-muted-foreground">Log in with the SYNC admin account to open an event’s check-in QR code.</p>
           <Link to="/login" className={secondaryLink}>Log in</Link>
         </div>
@@ -175,10 +175,10 @@ const HostCheckIn = () => {
   return (
     <main className="min-h-screen bg-background">
       <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 pb-10 pt-10">
-        <Link to="/curate" className="text-sm font-semibold text-[#974B35]">Back to Curate</Link>
+        <Link to="/curate" className="text-sm font-semibold text-primary-text">Back to Curate</Link>
         <div className="flex flex-col gap-2 text-center">
           <p className="text-xs text-muted-foreground">Host view{ev?.organizerName ? ` · ${ev.organizerName}` : ''}</p>
-          <h1 className="font-display text-[32px] font-bold leading-10 text-[#C1694F]">Scan to check in</h1>
+          <h1 className="font-display text-[32px] font-bold leading-10 text-primary-text">Scan to check in</h1>
           {ev && (
             <p className="text-base text-muted-foreground">
               {ev.title} · {formatDay(ev.startsAt)}, {formatTime(ev.startsAt)}
@@ -199,7 +199,7 @@ const HostCheckIn = () => {
         {ev && (
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-[20px] bg-event-card px-5 py-4">
-              <p className="font-display text-[32px] font-bold leading-10 text-[#C1694F]">{ev.checkedInCount}</p>
+              <p className="font-display text-[32px] font-bold leading-10 text-primary-text">{ev.checkedInCount}</p>
               <p className="text-sm text-[#586A66]">checked in</p>
             </div>
             <div className="rounded-[20px] bg-event-card px-5 py-4">
@@ -231,7 +231,7 @@ const HostCheckIn = () => {
             type="button"
             onClick={card}
             disabled={!qr || !ev}
-            className="mx-auto flex h-12 w-full max-w-md items-center justify-center rounded-full border border-[#974B35] bg-[#FCEBCA] px-6 text-base font-bold text-[#974B35] disabled:opacity-40"
+            className="mx-auto flex h-12 w-full max-w-md items-center justify-center rounded-full border border-primary-text bg-blush px-6 text-base font-bold text-primary-text disabled:opacity-40"
           >
             Download printable card (A6)
           </button>

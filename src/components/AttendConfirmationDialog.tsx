@@ -115,9 +115,9 @@ const AttendConfirmationDialog = ({ event, open, onOpenChange, onEngage }: Props
             Add to calendar
           </button>
           {calendarOpen && (
-            <div className="flex justify-center gap-6 text-sm font-medium text-[#974B35]">
-              <a href={gcalUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#7A3C2A]">Google</a>
-              <button type="button" onClick={downloadIcs} className="hover:text-[#7A3C2A]">Apple</button>
+            <div className="flex justify-center gap-6 text-sm font-medium text-primary-text">
+              <a href={gcalUrl} target="_blank" rel="noopener noreferrer" className="hover:text-primary-hover">Google</a>
+              <button type="button" onClick={downloadIcs} className="hover:text-primary-hover">Apple</button>
             </div>
           )}
         </div>

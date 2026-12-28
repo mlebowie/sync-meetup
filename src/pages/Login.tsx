@@ -8,7 +8,7 @@ import { getUserProfile, saveUserProfile, getBackedUpProfile, UserProfile } from
 import { syncProfileWithAccount } from '@/lib/authProfile';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { RESET_PASSWORD_REDIRECT } from '@/lib/passwordReset';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { supabase } from '@/integrations/supabase/client';
 import { takeReturnTo } from '@/lib/returnTo';
 
@@ -259,7 +259,7 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={() => setResetMode(true)}
-                  className="rounded text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded text-sm font-medium text-primary-text hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Forgot password?
                 </button>

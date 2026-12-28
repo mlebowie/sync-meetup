@@ -31,7 +31,7 @@ const ConsentFields = ({ idPrefix, privacyAccepted, onPrivacyAccepted, emailOptI
           href="/privacy"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#974B35] underline underline-offset-2 hover:text-[#7A3C2A]"
+          className="text-primary-text underline underline-offset-2 hover:text-primary-hover"
         >
           privacy policy
         </a>{' '}

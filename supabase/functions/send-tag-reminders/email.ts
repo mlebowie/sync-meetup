@@ -40,7 +40,7 @@ const whoHtml = (people: { first_name: string; photo: string | null }[], more: n
   const face = (p: { first_name: string; photo: string | null }) =>
     p.photo
       ? `<img src="${escapeHtml(p.photo)}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border-radius:20px;object-fit:cover;margin:0 auto">`
-      : `<div style="width:40px;height:40px;border-radius:20px;background:#E8DCCB;color:#586964;font-size:16px;line-height:40px;text-align:center;margin:0 auto">${escapeHtml(p.first_name.charAt(0).toUpperCase())}</div>`;
+      : `<div style="width:40px;height:40px;border-radius:20px;background:#EBD3D3;color:#701C30;font-size:16px;line-height:40px;text-align:center;margin:0 auto">${escapeHtml(p.first_name.charAt(0).toUpperCase())}</div>`;
   const cells = people.map(p =>
     `<td style="padding:0 8px 12px 0;vertical-align:top;width:64px;text-align:center">${face(p)}<div style="font-size:13px;line-height:18px;color:#1F110C;margin-top:4px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.first_name)}</div></td>`);
   const rows: string[] = [];
@@ -104,9 +104,9 @@ export function buildReminderEmail(r: Reminder, opts: { appUrl: string; unsubscr
 ${lines.map(l => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(l)}</p>`).join('\n')}
 ${whoHeading ? whoHtml(named, more) : ''}
 ${whoLine ? `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(whoLine)}</p>` : ''}
-<p style="margin:24px 0"><a href="${escapeHtml(tagUrl)}" style="display:inline-block;background:#C1694F;color:#ffffff;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">Tag people</a></p>
+<p style="margin:24px 0"><a href="${escapeHtml(tagUrl)}" style="display:inline-block;background:#701C30;color:#FFF5E8;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">Tag people</a></p>
 <p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}<br>
-<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#974B35">Stop reminder emails</a></p>
+<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#701C30">Stop reminder emails</a></p>
 </div></body></html>`;
 
   return { subject, text, html };
@@ -218,7 +218,7 @@ export function buildConnectionEmail(n: ConnectionNote, opts: { appUrl: string; 
 
   const ideasHtml = ideas.length
     ? `<div style="margin:0 0 16px">${ideas
-        .map(i => `<p style="font-size:15px;line-height:22px;margin:0 0 8px;padding:10px 16px;background:#ffffff;border:1px solid #E8DDD3;border-radius:16px">${escapeHtml(i)}</p>`)
+        .map(i => `<p style="font-size:15px;line-height:22px;margin:0 0 8px;padding:10px 16px;background:#ffffff;border:1px solid #E2D5D1;border-radius:16px">${escapeHtml(i)}</p>`)
         .join('\n')}</div>`
     : '';
 
@@ -227,9 +227,9 @@ export function buildConnectionEmail(n: ConnectionNote, opts: { appUrl: string; 
 <p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(greeting)}</p>
 ${lines.map(l => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(l)}</p>`).join('\n')}
 ${ideasHtml}
-<p style="margin:24px 0"><a href="${escapeHtml(chatUrl)}" style="display:inline-block;background:#C1694F;color:#ffffff;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button)}</a></p>
+<p style="margin:24px 0"><a href="${escapeHtml(chatUrl)}" style="display:inline-block;background:#701C30;color:#FFF5E8;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button)}</a></p>
 <p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}<br>
-<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#974B35">Stop reminder emails</a></p>
+<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#701C30">Stop reminder emails</a></p>
 </div></body></html>`;
 
   return { subject, text, html };
@@ -244,7 +244,7 @@ export interface WeeklyEvent {
   place: string | null;
   price_label: string | null;
   for_you: boolean;
-  /** The card photo (https only); a plain cream tile when there is none. */
+  /** The card photo (https only); a plain grey-pink tile when there is none. */
   image_url?: string | null;
 }
 
@@ -303,11 +303,11 @@ export function buildWeeklyEmail(w: WeeklyDigest, opts: { appUrl: string; unsubs
     const img = /^https:\/\//.test(src)
       ? `<img src="${escapeHtml(src)}" width="96" alt="" style="display:block;width:96px;height:auto;border:0">`
       : '';
-    return `<a href="${escapeHtml(link(e))}" style="display:block;width:96px;height:54px;overflow:hidden;border-radius:10px;background:#E8DCCB">${img}</a>`;
+    return `<a href="${escapeHtml(link(e))}" style="display:block;width:96px;height:54px;overflow:hidden;border-radius:10px;background:#F0E7E4">${img}</a>`;
   };
   const items = w.events.map(e => `<tr>
-<td width="96" valign="top" style="padding:14px 14px 14px 0;border-top:1px solid #E8DCCB;width:96px">${photo(e)}</td>
-<td valign="top" style="padding:14px 0;border-top:1px solid #E8DCCB">
+<td width="96" valign="top" style="padding:14px 14px 14px 0;border-top:1px solid #E2D5D1;width:96px">${photo(e)}</td>
+<td valign="top" style="padding:14px 0;border-top:1px solid #E2D5D1">
 <a href="${escapeHtml(link(e))}" style="font-size:16px;line-height:22px;color:#1F110C;text-decoration:none;font-weight:bold">${escapeHtml(e.title)}</a>
 <div style="font-size:14px;line-height:20px;color:#6B5E57;margin-top:4px">${escapeHtml(details(e))}</div>
 </td></tr>`).join('\n');
@@ -316,12 +316,12 @@ export function buildWeeklyEmail(w: WeeklyDigest, opts: { appUrl: string; unsubs
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 <p style="${p}">${escapeHtml(greeting)}</p>
 <p style="${p}">${escapeHtml(intro)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-bottom:1px solid #E8DCCB">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border-bottom:1px solid #E2D5D1">
 ${items}
 </table>
 <p style="margin:28px 0"><a href="${escapeHtml(allUrl)}" style="display:inline-block;background:#586964;color:#FFF5E8;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">See everything on this week</a></p>
 <p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}<br>
-<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#974B35">Stop weekly emails</a></p>
+<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#701C30">Stop weekly emails</a></p>
 </div></body></html>`;
 
   return { subject, text, html };
@@ -377,9 +377,9 @@ export function buildTicketReminderEmail(t: TicketReminder, opts: { appUrl: stri
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 <p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(greeting)}</p>
 ${lines.map(l => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(l)}</p>`).join('\n')}
-<p style="margin:24px 0"><a href="${escapeHtml(goingUrl)}" style="display:inline-block;background:#C1694F;color:#ffffff;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button)}</a></p>
+<p style="margin:24px 0"><a href="${escapeHtml(goingUrl)}" style="display:inline-block;background:#701C30;color:#FFF5E8;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button)}</a></p>
 <p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}<br>
-<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#974B35">Stop reminder emails</a></p>
+<a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#701C30">Stop reminder emails</a></p>
 </div></body></html>`;
 
   return { subject, text, html };

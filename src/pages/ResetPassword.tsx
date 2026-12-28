@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { MIN_PASSWORD_LENGTH, newPasswordProblem, recoveryLinkError } from '@/lib/passwordReset';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { supabase } from '@/integrations/supabase/client';
 
 type Stage = 'checking' | 'ready' | 'invalid' | 'done';

@@ -206,7 +206,7 @@ const EventDetailsModal = ({
           {org && (
             <section>
               <h3 className="text-base md:text-lg font-bold leading-snug text-foreground mb-2">Hosted by</h3>
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-peach/60 border border-sage/40">
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-blush/60 border border-sage/40">
                 {org.avatar && (
                   <button onClick={() => setOrgOpen(true)} className="shrink-0">
                     <img src={org.avatar} alt={org.name} className="w-12 h-12 rounded-full object-cover hover:ring-2 hover:ring-primary transition" />
