@@ -29,6 +29,7 @@ import Onboarding from '@/pages/Onboarding';
 import OnboardingGate from '@/components/OnboardingGate';
 import AboutYouBanner from '@/components/AboutYouBanner';
 import { getDraftInterests, hasAboutYouReminder, missingAboutYou, needsOnboarding, saveDraftInterests, setAboutYouReminder } from '@/lib/onboarding';
+import { takeReturnTo } from '@/lib/returnTo';
 import { UserProfile, getUserProfile, saveUserProfile } from '@/lib/userProfile';
 
 // jsdom has no ResizeObserver; the checkboxes use it.
@@ -41,6 +42,7 @@ const show = (path = '/onboarding') =>
       <Routes>
         <Route path="/" element={<p>Home page</p>} />
         <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/login" element={<p>Log-in page</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -163,7 +165,7 @@ describe('onboarding with Google', () => {
 describe('about you reminder', () => {
   it('names what is missing, opens only that step, and ends when it is complete', async () => {
     auth.user = { id: 'u1', email: 'ana@sync.test', user_metadata: { privacy_accepted_at: 'x' } };
-    saveUserProfile(starter({ interests: ['sports', 'dance', 'games'], photo: 'data:x', neighborhood: 'Bonfim', nationality: 'Portuguese' }), { fromAccount: true });
+    saveUserProfile(starter({ interests: ['sports', 'dance', 'games'], photo: 'data:x', neighborhood: 'Bonfim', nationality: 'Portuguese', dateOfBirth: '1995-05-05' }), { fromAccount: true });
     setAboutYouReminder(true);
     show('/onboarding?step=about');
     await screen.findByRole('heading', { name: 'About you' });
@@ -173,15 +175,63 @@ describe('about you reminder', () => {
   });
 
   it('waits for the feed banner, and Dismiss ends it', () => {
-    saveUserProfile(starter({ photo: 'data:x' }), { fromAccount: true });
-    setAboutYouReminder(true);
+    saveUserProfile(starter({ photo: 'data:x', dateOfBirth: '1995-05-05', interests: ['sports', 'dance', 'games'] }), { fromAccount: true });
     const first = render(<MemoryRouter><AboutYouBanner feedBannerPossible /></MemoryRouter>);
     expect(screen.queryByText('Finish your profile')).toBeNull();
     first.unmount();
     render(<MemoryRouter><AboutYouBanner feedBannerPossible={false} /></MemoryRouter>);
-    expect(screen.getByText(/Add your nationality and neighbourhood so/)).toBeTruthy();
+    expect(screen.getByText(/Add your nationality and neighbourhood, so/)).toBeTruthy();
     click('Dismiss');
     expect(hasAboutYouReminder()).toBe(false);
+  });
+});
+
+describe('about you for older accounts', () => {
+  const member = (extra: Partial<UserProfile> = {}) => {
+    auth.user = { id: 'u1', email: 'ana@sync.test', user_metadata: { privacy_accepted_at: 'x' } };
+    saveUserProfile(starter({ photo: 'data:x', neighborhood: 'Bonfim', nationality: 'Portuguese', ...extra }), { fromAccount: true });
+  };
+
+  it('asks for a missing date of birth and interests, and saves both', async () => {
+    member();
+    show('/onboarding?step=about');
+    await screen.findByRole('heading', { name: 'About you' });
+    type('Date of birth', '1995-05-05');
+    pick(/Sports/, /Dance/, /Games/);
+    click('Save');
+    expect(await screen.findByText('Home page')).toBeTruthy();
+    expect(getUserProfile()).toMatchObject({ dateOfBirth: '1995-05-05', neighborhood: 'Bonfim', photo: 'data:x' });
+    expect(getUserProfile()?.interests).toHaveLength(3);
+  });
+
+  it('refuses an under-18 date of birth or fewer than three interests, but both can be left empty', async () => {
+    member();
+    show('/onboarding?step=about');
+    await screen.findByRole('heading', { name: 'About you' });
+    type('Date of birth', `${new Date().getFullYear() - 10}-01-01`);
+    click('Save');
+    type('Date of birth', '');
+    pick(/Sports/);
+    click('Save');
+    expect(screen.getByRole('heading', { name: 'About you' })).toBeTruthy();
+    expect(getUserProfile()).toMatchObject({ dateOfBirth: '', interests: [] });
+    pick(/Sports/);
+    click('Save');
+    expect(await screen.findByText('Home page')).toBeTruthy();
+  });
+
+  it('does not ask again for what is already there', async () => {
+    member({ dateOfBirth: '1995-05-05', interests: ['sports', 'dance', 'games'] });
+    show('/onboarding?step=about');
+    await screen.findByRole('heading', { name: 'About you' });
+    expect(screen.queryByLabelText('Date of birth')).toBeNull();
+    expect(screen.queryByText('Choose 3–5 interests')).toBeNull();
+  });
+
+  it('signed out, goes to log-in and remembers to come back', async () => {
+    show('/onboarding?step=about');
+    expect(await screen.findByText('Log-in page')).toBeTruthy();
+    expect(takeReturnTo()).toBe('/onboarding?step=about');
   });
 });
 
@@ -198,7 +248,11 @@ describe('onboarding rules', () => {
     expect(getDraftInterests(61 * 60_000)).toEqual([]);
   });
   it('lists missing details in words', () => {
-    expect(missingAboutYou({ nationality: '', neighborhood: '' })).toBe('photo, nationality and neighbourhood');
-    expect(missingAboutYou({ photo: 'x', nationality: 'Dutch', neighborhood: 'Foz' })).toBe('');
+    const rest = { dateOfBirth: '1995-05-05', interests: ['sports'] };
+    expect(missingAboutYou({ nationality: '', neighborhood: '', ...rest })).toBe('photo, nationality and neighbourhood');
+    expect(missingAboutYou({ photo: 'x', nationality: 'Dutch', neighborhood: 'Foz', ...rest })).toBe('');
+    expect(missingAboutYou({ photo: 'x', nationality: 'Dutch', neighborhood: '', dateOfBirth: '', interests: [] })).toBe(
+      'neighbourhood, date of birth and interests',
+    );
   });
 });

@@ -48,14 +48,18 @@ export const clearDraftInterests = () => {
   }
 };
 
-// ── "About you" skipped: remind them on Home ───────────────────────────────
+// ── Details missing: remind them on Home ───────────────────────────────────
+// Every member with something missing sees the reminder, so only closing it is stored (on this device).
 
-const ABOUT_KEY = 'sync.aboutYouReminder.v1';
+/** Opens only the "About you" step. Used by the reminder on Home and by emails. */
+export const ABOUT_YOU_PATH = '/onboarding?step=about';
+
+const ABOUT_CLOSED_KEY = 'sync.aboutYouClosed.v1';
 
 export const setAboutYouReminder = (on: boolean) => {
   try {
-    if (on) localStorage.setItem(ABOUT_KEY, '1');
-    else localStorage.removeItem(ABOUT_KEY);
+    if (on) localStorage.removeItem(ABOUT_CLOSED_KEY);
+    else localStorage.setItem(ABOUT_CLOSED_KEY, '1');
   } catch {
     /* storage unavailable: no reminder */
   }
@@ -63,18 +67,22 @@ export const setAboutYouReminder = (on: boolean) => {
 
 export const hasAboutYouReminder = (): boolean => {
   try {
-    return localStorage.getItem(ABOUT_KEY) === '1';
+    return localStorage.getItem(ABOUT_CLOSED_KEY) !== '1';
   } catch {
     return false;
   }
 };
 
 /** The details still missing, in words: "photo, nationality and neighbourhood". Empty when complete. */
-export const missingAboutYou = (p: Pick<UserProfile, 'photo' | 'nationality' | 'neighborhood'>): string => {
+export const missingAboutYou = (
+  p: Pick<UserProfile, 'photo' | 'nationality' | 'neighborhood' | 'dateOfBirth' | 'interests'>,
+): string => {
   const parts = [
     !p.photo && 'photo',
     !p.nationality?.trim() && 'nationality',
     !p.neighborhood?.trim() && 'neighbourhood',
+    !p.dateOfBirth && 'date of birth',
+    !p.interests?.length && 'interests',
   ].filter((x): x is string => !!x);
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 };

@@ -1,14 +1,15 @@
 /**
  * Where to send someone after they sign up or log in, when they started somewhere other than the
- * home feed (today: a live check-in page). Kept in this browser for an hour, so it also survives the
- * Google sign-in redirect and the email confirmation link. Only app paths under /checkin/ are kept.
+ * home feed: a live check-in page, or the "About you" form opened from an email. Kept in this browser
+ * for an hour, so it also survives the Google sign-in redirect and the email confirmation link.
+ * Only those two app paths are kept.
  */
 const KEY = 'sync.returnTo.v1';
 const MAX_AGE_MS = 60 * 60 * 1000;
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-const ALLOWED = /^\/checkin\/[a-z0-9-]{6,40}(\?[A-Za-z0-9=&._-]*)?$/;
+const ALLOWED = /^(\/checkin\/[a-z0-9-]{6,40}(\?[A-Za-z0-9=&._-]*)?|\/onboarding\?step=about)$/;
 
 export const isAllowedReturnTo = (path: string | null | undefined): path is string => !!path && ALLOWED.test(path);
 
