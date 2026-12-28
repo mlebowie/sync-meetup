@@ -57,7 +57,7 @@ const chip = (active: boolean) =>
 /**
  * SYNC's community partners. "All partners" shows a host card for each, in one row (on phones with their
  * events peeking out behind). Picking one, by its pill or the name on its card, shows its host card and then
- * its upcoming events (the `sync-partner` tag), soonest first; on phones the host card lies over the first one
+ * its upcoming events (the `sync-partner` tag), soonest first; on phones they are swiped over the host card
  * and the pills are a drop-down. The home filter bar narrows those events. Partners chosen in /curate keep
  * their pill and card with nothing coming up. Hidden while the sample set is showing or when there is
  * no partner at all.
@@ -105,10 +105,10 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
   if (!isLive || partners.length === 0) return null;
 
   const theirDates = selected ? eventsOfPartner(upcoming, selected, listed) : [];
-  // On phones the host card covers their event, which shows for a moment first.
+  // On phones their events are swiped over the host card.
   const deck = isMobile && !!selected && partnerEvents.length > 0 && !(showAll && partnerEvents.length > 3);
 
-  const hostCardOf = (name: string, more: { delay?: number; onOpen?: () => void }) => {
+  const hostCardOf = (name: string, onOpen?: () => void) => {
     const dates = eventsOfPartner(upcoming, name, listed);
     const profile = findPartner(name, listed);
     return (
@@ -120,11 +120,11 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
         neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(dates)}
         logoUrl={profile?.logo_url}
         photoUrl={profile?.photo_url}
-        {...more}
+        onOpen={onOpen}
       />
     );
   };
-  const hostCard = selected && hostCardOf(selected, { delay: deck ? 350 : 0 });
+  const hostCard = selected && hostCardOf(selected);
 
   /** From the name on a card: the same as its pill. Focus stays here, as the button it was on goes away. */
   const open = (name: string) => {
@@ -208,7 +208,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
                     .slice(0, 2)
                     .map(e => e.imageUrl)}
                 >
-                  {hostCardOf(name, { onOpen: () => open(name) })}
+                  {hostCardOf(name, () => open(name))}
                 </PartnerStack>
               </div>
             ))}
@@ -228,9 +228,8 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
         ) : deck ? (
           <PartnerCardDeck
             key={selected}
-            first={card(partnerEvents[0])}
             host={hostCard}
-            rest={partnerEvents.slice(1).map(card)}
+            events={partnerEvents.map(card)}
           />
         ) : (
           <EventCarousel

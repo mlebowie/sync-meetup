@@ -10,25 +10,21 @@ interface Props {
   /** Each is left out of the card until it has been added in /curate. */
   logoUrl?: string | null;
   photoUrl?: string | null;
-  /** Milliseconds before it wipes in, so the card it covers is seen first. */
-  delay?: number;
   /** Among all the partners: no wipe, and the name opens the partner with their events. */
   onOpen?: () => void;
 }
 
 /** About the partner picked in "Our community partners": wipes in from left to right beside their events. */
-const PartnerHostCard = ({ name, bio, dates, neighbourhood, logoUrl, photoUrl, delay = 0, onOpen }: Props) => (
+const PartnerHostCard = ({ name, bio, dates, neighbourhood, logoUrl, photoUrl, onOpen }: Props) => (
   <aside
     aria-label={`About ${name}`}
     className={`h-full rounded-2xl bg-[#586A66] overflow-hidden text-[#FFF5E8] ${onOpen ? '' : 'animate-wipe-right motion-reduce:animate-none'}`}
-    style={delay ? { animationDelay: `${delay}ms` } : undefined}
   >
     {photoUrl && (
       <img src={photoUrl} alt={`${name}: the host or a gathering`} className="block h-48 w-full object-cover" />
     )}
     <div
       className={`flex flex-col gap-3 p-6 md:p-8 ${onOpen ? '' : 'animate-host-text motion-reduce:animate-none'}`}
-      style={delay ? { animationDelay: `${delay + 300}ms` } : undefined}
     >
       <p className="text-xs font-semibold text-[#ECE7DC]">About the host</p>
       <div className="flex items-center gap-3">
