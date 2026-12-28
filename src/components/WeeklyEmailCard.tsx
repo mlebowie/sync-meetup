@@ -52,7 +52,7 @@ const WeeklyEmailCard = () => {
   return (
     <section className="py-6" aria-labelledby="weekly-email-card-title">
       <div className="container px-4 md:px-6">
-        <div className="max-w-5xl mx-auto rounded-2xl bg-[#F6E2CF]/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto rounded-2xl bg-event-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 id="weekly-email-card-title" className="text-lg font-light tracking-[0.015em] text-foreground">
               Event picks for your week

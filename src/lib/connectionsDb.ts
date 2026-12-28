@@ -86,7 +86,7 @@ export const unreadChatCount = (s: ConnectionsDbState): number =>
 /** A placeholder face for members without a photo: their initial on a warm background. */
 const initialAvatar = (name: string) => {
   const letter = (name.trim()[0] ?? '?').toUpperCase();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#F6E2CF"/><text x="48" y="60" font-family="sans-serif" font-size="40" fill="#974B35" text-anchor="middle">${letter}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#EBD3D3"/><text x="48" y="60" font-family="sans-serif" font-size="40" fill="#701C30" text-anchor="middle">${letter}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 

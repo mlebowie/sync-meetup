@@ -39,7 +39,7 @@ const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
     {[1, 2, 3].map(n => (
       <span
         key={n}
-        className={`h-1.5 w-1.5 rounded-full ${n === current ? 'bg-[#C1694F]' : 'bg-border'}`}
+        className={`h-1.5 w-1.5 rounded-full ${n === current ? 'bg-primary' : 'bg-border'}`}
       />
     ))}
   </div>
@@ -267,7 +267,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
 
 <div className="py-2">
               {/* Answers: one per line, the same pill shape as the primary button, label only.
-                  Selected: sage at 80%; terracotta stays for the Next button. */}
+                  Selected: sage at 80%; ruby stays for the Next button. */}
               <div className="flex flex-col gap-3">
                 {RATING_OPTIONS.map(opt => {
                   const selected = rating === opt.value;
@@ -317,7 +317,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
             {/* Centred; progress is shown by the dots under the buttons. */}
             <DialogHeader className="items-center text-center sm:text-center">
               {/* The instruction is the heading: the notification that opens this already asks "Who did you click with?" */}
-              <DialogTitle className="text-xl font-semibold leading-7 text-[#C1694F]">Tag up to 3 people</DialogTitle>
+              <DialogTitle className="text-xl font-semibold leading-7 text-primary-text">Tag up to 3 people</DialogTitle>
               <DialogDescription className="text-center">
                 <span className="block">from {event.title} you'd like to see again.</span>
                 <span className="mt-3 block">If they tag you back, your conversation unlocks.</span>
@@ -330,7 +330,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
               {options.map(p => {
                 const selected = picked.includes(p.id);
                 return (
-                  // Selected: sage at 80% (as on every selection), no tick, no outline; terracotta stays for the Tag button.
+                  // Selected: sage at 80% (as on every selection), no tick, no outline; ruby stays for the Tag button.
                   <button
                     key={p.id}
                     type="button"

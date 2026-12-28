@@ -47,7 +47,7 @@ const RelatedCategoriesSection = ({ filters, profileInterests, onChange, onAtten
               type="button"
               onClick={() => add(r.id)}
               aria-label={`Add ${interestLabel(r.id)} to your feed, ${r.count} ${r.count === 1 ? 'event' : 'events'} this week`}
-              className="inline-flex items-center gap-1 min-h-9 px-3.5 rounded-full text-sm font-semibold text-[#974B35] border border-[#974B35]/50 bg-background hover:bg-[#974B35]/10 transition-colors"
+              className="inline-flex items-center gap-1 min-h-9 px-3.5 rounded-full text-sm font-semibold text-primary-text border border-primary-text/50 bg-background hover:bg-primary-text/10 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {interestLabel(r.id)}

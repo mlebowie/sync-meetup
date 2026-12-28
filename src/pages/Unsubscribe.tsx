@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { primaryCta } from '@/lib/ctaStyles';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { supabase } from '@/integrations/supabase/client';
 
 type Stage = 'working' | 'done' | 'invalid';

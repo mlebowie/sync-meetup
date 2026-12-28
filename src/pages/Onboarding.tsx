@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { pillField, primaryCta, revealDelay, revealItem, secondaryLink } from '@/lib/ctaStyles';
 import ConsentFields from '@/components/ConsentFields';
 import { prepareProfilePhoto } from '@/lib/profilePhoto';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { useNavigate } from 'react-router-dom';
 import { Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -244,7 +244,7 @@ const Onboarding = () => {
         aria-valuenow={flowProgress}
       >
         <div
-          className="h-full rounded-full bg-[#C1694F] transition-[width] duration-300 motion-reduce:transition-none"
+          className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
           style={{ width: `${flowProgress}%` }}
         />
       </div>
@@ -304,8 +304,8 @@ const Onboarding = () => {
           <section aria-live="polite">
             {currentQuestion && (
               <div key={currentQuestion.key} className="animate-fade-in">
-                <p className="text-center text-sm leading-5 text-[#974B35]">Question {step + 1} of 3</p>
-                <h1 id="flow-question" className="mt-2 text-center font-display text-[22px] font-light tracking-[0.015em] leading-7 sm:text-[44px] sm:leading-[52px] text-[#A25139]">
+                <p className="text-center text-sm leading-5 text-primary-text">Question {step + 1} of 3</p>
+                <h1 id="flow-question" className="mt-2 text-center font-display text-[22px] font-light tracking-[0.015em] leading-7 sm:text-[44px] sm:leading-[52px] text-primary-text">
                   {currentQuestion.prompt}
                 </h1>
                 <div role="radiogroup" aria-labelledby="flow-question" className="mt-8 flex flex-col gap-3">
@@ -355,8 +355,8 @@ const Onboarding = () => {
 
             {step === 3 && styleDetails && (
               <div className="animate-fade-in text-center">
-                <p className="text-sm leading-5 text-[#974B35]">Your starting point</p>
-                <h1 className="mt-2 font-display text-[22px] font-light tracking-[0.015em] leading-7 sm:text-[44px] sm:leading-[52px] text-[#A25139]">{styleDetails.name}</h1>
+                <p className="text-sm leading-5 text-primary-text">Your starting point</p>
+                <h1 className="mt-2 font-display text-[22px] font-light tracking-[0.015em] leading-7 sm:text-[44px] sm:leading-[52px] text-primary-text">{styleDetails.name}</h1>
                 <p className="mx-auto mt-6 max-w-md text-base leading-6 text-[#57514D]">{styleDetails.description}</p>
                 <div className="mt-8 flex w-full flex-col items-center">
                   <Button type="button" onClick={next} className={primaryCta}>
@@ -438,7 +438,7 @@ const Onboarding = () => {
                 ].map((line, i) => (
                   // Gentle reveal: the lines arrive one after another.
                   <li key={line} className={`flex gap-4 ${revealItem}`} style={revealDelay(i)}>
-                    <span className="w-6 shrink-0 text-right text-2xl font-light leading-7 text-[#C1694F]">{i + 1}</span>
+                    <span className="w-6 shrink-0 text-right text-2xl font-light leading-7 text-primary-text">{i + 1}</span>
                     <span className="text-base leading-7 text-foreground">{line}</span>
                   </li>
                 ))}

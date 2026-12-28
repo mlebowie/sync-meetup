@@ -35,7 +35,7 @@ const SeriesDatesDialog = ({ event, dates, pattern, open, onOpenChange }: Props)
                   <Calendar06 className="h-4 w-4 shrink-0 text-primary-text" />
                   {eventDayLabel(d)}
                   {i === 0 && (
-                    <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-[#974B35]">Next</span>
+                    <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary-text">Next</span>
                   )}
                 </span>
                 <span className="flex items-center gap-2">

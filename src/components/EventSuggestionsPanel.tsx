@@ -96,7 +96,7 @@ export default function EventSuggestionsPanel({ onCount }: Props) {
                   href={row.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex max-w-full items-center gap-1.5 break-all font-medium text-[#974B35] hover:underline"
+                  className="inline-flex max-w-full items-center gap-1.5 break-all font-medium text-primary-text hover:underline"
                 >
                   {row.url}
                   <ExternalLink className="h-3.5 w-3.5 shrink-0" />
