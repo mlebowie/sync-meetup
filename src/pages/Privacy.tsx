@@ -112,7 +112,7 @@ const Privacy = () => (
             'Vercel: hosting and anonymous usage statistics.',
             'Resend: sends the reminder emails.',
             'Google Fonts and Unsplash: the typeface and some images, loaded from their servers.',
-            'Google, Apple or Microsoft, only if you choose to sign in with them.',
+            'Google, only if you choose to sign in with it.',
           ]}
         />
         <P>
