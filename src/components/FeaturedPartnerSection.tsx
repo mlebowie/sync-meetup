@@ -32,6 +32,8 @@ interface Props {
 }
 
 const MAX_SHOWN = 15;
+/** Below the header, filter bar and drop-down on phones: matches scroll-mt on the cards. */
+const STUCK = 192;
 
 export { nextOfEachSeries } from '@/lib/series';
 
@@ -56,7 +58,7 @@ const chip = (active: boolean) =>
 
 /**
  * SYNC's community partners. "All partners" shows a host card for each, in one row (on phones with their
- * events peeking out behind). Picking one, by its pill or the name on its card, shows its host card and then
+ * events peeking out behind). Picking one, by its pill or the photo or name on its card, shows its host card and then
  * its upcoming events (the `sync-partner` tag), soonest first; on phones they are swiped over the host card
  * and the pills are a drop-down. The home filter bar narrows those events. Partners chosen in /curate keep
  * their pill and card with nothing coming up. Hidden while the sample set is showing or when there is
@@ -120,15 +122,24 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
         neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(dates)}
         logoUrl={profile?.logo_url}
         photoUrl={profile?.photo_url}
+        websiteUrl={profile?.website_url}
+        instagram={profile?.instagram}
         onOpen={onOpen}
       />
     );
   };
   const hostCard = selected && hostCardOf(selected);
 
-  /** From the name on a card: the same as its pill. Focus stays here, as the button it was on goes away. */
-  const open = (name: string) => {
+  /** Picks a partner, or all of them. On phones, further down the section, brings the start of the new cards back into view. */
+  const pick = (name: string | null) => {
     setPartner(name);
+    const content = contentRef.current;
+    if (isMobile && content && content.getBoundingClientRect().top < STUCK) content.scrollIntoView({ block: 'start' });
+  };
+
+  /** From the photo or name on a card: the same as its pill. Focus stays here, as the button it was on goes away. */
+  const open = (name: string) => {
+    pick(name);
     contentRef.current?.focus({ preventScroll: true });
   };
 
@@ -165,12 +176,13 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
           )}
         </div>
         {partners.length > 1 && (
-          <div className="mb-5 md:hidden">
+          /* Stays under the filter bar (its bottom edge is 125px down) while the section is on screen. */
+          <div className="sticky top-[124px] z-30 -mx-4 mb-3 bg-background px-4 py-2 md:hidden">
             <PartnerSelect
               withEvents={partners.filter(name => eventsOfPartner(upcoming, name, listed).length > 0)}
               withoutEvents={partners.filter(name => eventsOfPartner(upcoming, name, listed).length === 0)}
               value={selected}
-              onChange={setPartner}
+              onChange={pick}
             />
           </div>
         )}
@@ -196,7 +208,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
         {selected && partnerEvents.length === 0 && theirDates.length > 0 && (
           <p className="mb-4 text-sm text-muted-foreground">{selected}'s events don't match your filters.</p>
         )}
-        <div ref={contentRef} tabIndex={-1} className="outline-none">
+        <div ref={contentRef} tabIndex={-1} className="scroll-mt-[192px] outline-none">
         {!selected ? (
           <CardCarousel arrows={partners.length > 1} hideBackAtStart>
             {partners.map(name => (
