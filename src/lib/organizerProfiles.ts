@@ -50,6 +50,13 @@ export const saveOrganizerBio = async (key: string, bio: string | null) => {
   return error;
 };
 
+/** Each organiser's picture by organizerKey, for events; empty until the migration has run. */
+export const loadOrganizerAvatars = async (): Promise<Map<string, string>> => {
+  const { data, error } = await supabase.rpc('organizer_avatars');
+  if (error) return new Map();
+  return new Map((data ?? []).map(o => [organizerKey(o.name), o.avatar_url]));
+};
+
 const BUCKET = 'event-images';
 const FOLDER = 'organisers';
 

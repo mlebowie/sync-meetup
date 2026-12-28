@@ -799,6 +799,10 @@ export type Database = {
         Args: never
         Returns: number
       }
+      organizer_avatars: {
+        Args: never
+        Returns: { name: string; avatar_url: string }[]
+      }
       community_partners: {
         Args: never
         Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[]; logo_url: string | null; photo_url: string | null; website_url: string | null; instagram: string | null }[]

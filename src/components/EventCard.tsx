@@ -531,6 +531,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       <EventDetailsModal
         event={event}
         open={detailsOpen}
+        onInvite={() => setInviteOpen(true)}
         onOpenChange={(o) => { setDetailsOpen(o); if (!o) { disarmCancel(); onDetailsClosed?.(); } }}
         isAttending={isAttending}
         cancelArmed={cancelArmed}
