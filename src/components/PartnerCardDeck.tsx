@@ -1,4 +1,4 @@
-import { ReactNode, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 
 interface Props {
   host: ReactNode;
@@ -9,19 +9,41 @@ interface Props {
 /** Width of the previous card's edge left showing, so there is visibly a card to go back to. */
 const EDGE = 20;
 const GAP = 8;
+/** Page scroll that counts as moving down to read, not a small wobble. */
+const READING = 12;
 
 /**
  * A partner on a phone: the host card comes first, flush left, with their next event showing at the
- * right edge. That event nudges to the left twice, until the first swipe, which lays it over the host card.
+ * right edge. Once someone scrolls down the page to read the host card, that event nudges to the left twice.
+ * Swiping left lays it over the host card.
  *
  * It scrolls natively: every card is sticky, so it stops at the left and the next one slides over it.
  */
 const PartnerCardDeck = ({ host, events }: Props) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [reading, setReading] = useState(false);
   const [swiped, setSwiped] = useState(false);
   const cards = [host, ...events];
   const labels = ['Show about the host', ...events.map((_, i) => `Show event ${i + 1}`)];
+
+  useEffect(() => {
+    if (reading) return;
+    // Where the current scroll down began: any move up starts it again.
+    let from = window.scrollY;
+    let last = from;
+    const onPageScroll = () => {
+      const y = window.scrollY;
+      if (y < last) from = y;
+      last = y;
+      const box = trackRef.current?.getBoundingClientRect();
+      if (!box || y - from < READING) return;
+      const middle = box.top + box.height / 2;
+      if (middle > 0 && middle < window.innerHeight) setReading(true);
+    };
+    window.addEventListener('scroll', onPageScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onPageScroll);
+  }, [reading]);
 
   /** Scroll position where card i is on top. */
   const positionOf = (i: number) => {
@@ -61,7 +83,7 @@ const PartnerCardDeck = ({ host, events }: Props) => {
               key={i}
               data-card
               className={`sticky shrink-0 rounded-2xl ${i > 0 ? 'bg-background' : ''} ${
-                i === 1 && !swiped ? 'animate-swipe-nudge motion-reduce:animate-none' : ''
+                i === 1 && reading && !swiped ? 'animate-swipe-nudge motion-reduce:animate-none' : ''
               }`}
               style={{ width, left: i === 0 ? 0 : EDGE, zIndex: i }}
             >
