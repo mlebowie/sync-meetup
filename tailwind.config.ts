@@ -120,6 +120,10 @@ export default {
           from: { clipPath: "inset(0 100% 0 0)" },
           to: { clipPath: "inset(0 0 0 0)" },
         },
+        "swipe-nudge": {
+          "0%, 100%": { transform: "translateX(0)" },
+          "45%": { transform: "translateX(-22px)" },
+        },
         "slide-in-right": {
           from: { opacity: "0", transform: "translateX(20px)" },
           to: { opacity: "1", transform: "translateX(0)" },
@@ -141,6 +145,8 @@ export default {
         "scale-in": "scale-in 0.3s ease-out forwards",
         "wipe-right": "wipe-right 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both",
         "host-text": "fade-in 0.25s ease-out 0.3s both",
+        // Starts once the host card has wiped in.
+        "swipe-nudge": "swipe-nudge 0.9s ease-in-out 0.8s 2",
         "slide-in-right": "slide-in-right 0.4s ease-out forwards",
         "pulse-soft": "pulse-soft 2s ease-in-out infinite",
         "float": "float 3s ease-in-out infinite",
