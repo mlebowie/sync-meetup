@@ -10,6 +10,9 @@ export interface CommunityPartner {
   neighbourhood: string | null;
   /** Other names the same organiser runs events under (Can Track Club is Can Run Club). */
   other_names?: string[];
+  /** Added in /curate; the host card leaves out whichever is missing. */
+  logo_url?: string | null;
+  photo_url?: string | null;
 }
 
 /** Partners that always have a pill on the home page; none until the migration has run. */

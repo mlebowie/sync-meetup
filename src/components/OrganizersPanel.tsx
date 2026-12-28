@@ -84,7 +84,7 @@ export default function OrganizersPanel() {
 
   return (
     <div className="space-y-4">
-      <HomePartnersList profiles={profiles} onAddDescription={addDescription} />
+      <HomePartnersList profiles={profiles} onAddDescription={addDescription} onPictureSaved={async () => setProfiles(await loadOrganizerProfiles())} />
       <h2 className="pt-4 text-lg font-semibold text-foreground">All organisers</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground max-w-prose">

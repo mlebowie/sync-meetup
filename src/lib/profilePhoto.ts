@@ -27,7 +27,8 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
 /** Thrown when a photo can't be read in this browser, so the page can say so instead of saving it. */
 export class UnreadablePhotoError extends Error {}
 
-export const prepareProfilePhoto = async (file: File, maxSize = 600): Promise<string> => {
+/** The picture drawn at most `maxSize` px on its longest side. Drawing it again also drops its location data. */
+const drawPicture = async (file: File, maxSize: number): Promise<HTMLCanvasElement> => {
   let blob: Blob = file;
   if (isHeic(file)) {
     try {
@@ -53,5 +54,20 @@ export const prepareProfilePhoto = async (file: File, maxSize = 600): Promise<st
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new UnreadablePhotoError('This photo could not be prepared.');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.82);
+  return canvas;
+};
+
+export const prepareProfilePhoto = async (file: File, maxSize = 600): Promise<string> =>
+  (await drawPicture(file, maxSize)).toDataURL('image/jpeg', 0.82);
+
+/** A picture ready to upload: JPEG for photos, PNG for logos so a clear background stays clear. */
+export const preparePicture = async (file: File, maxSize: number, type: 'image/jpeg' | 'image/png'): Promise<Blob> => {
+  const canvas = await drawPicture(file, maxSize);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new UnreadablePhotoError('This picture could not be prepared.'))),
+      type,
+      0.85,
+    ),
+  );
 };
