@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Event, Participant } from '@/types/event';
 import { useEvents } from '@/context/EventsContext';
 import { FeedFilters, applyFeedFilters } from '@/lib/feedFilters';
@@ -16,7 +16,9 @@ import {
 import PartnerHostCard from './PartnerHostCard';
 import PartnerSelect from './PartnerSelect';
 import PartnerCardDeck from './PartnerCardDeck';
+import PartnerStack from './PartnerStack';
 import EventCard from './EventCard';
+import CardCarousel from './CardCarousel';
 import EventCarousel from './EventCarousel';
 import ExpandableEventGrid from './ExpandableEventGrid';
 
@@ -53,12 +55,11 @@ const chip = (active: boolean) =>
   }`;
 
 /**
- * Upcoming events from SYNC's community partners (the `sync-partner` tag),
- * soonest first. Every partner shows while "My interests" is on; picking interest
- * chips, a time, a group size or the Women only, LGBTQ+ and Pet friendly toggles
- * narrows them like the rest of the feed. Partners chosen in /curate keep their pill with nothing coming up.
- * Picking a partner adds a host card about them: beside their events, or over the first one on phones,
- * where the pills are a drop-down. Hidden while the sample set is showing or when there is
+ * SYNC's community partners. "All partners" shows a host card for each, in one row (on phones with their
+ * events peeking out behind). Picking one, by its pill or the name on its card, shows its host card and then
+ * its upcoming events (the `sync-partner` tag), soonest first; on phones the host card lies over the first one
+ * and the pills are a drop-down. The home filter bar narrows those events. Partners chosen in /curate keep
+ * their pill and card with nothing coming up. Hidden while the sample set is showing or when there is
  * no partner at all.
  */
 const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenGroupChat, guest = false }: Props) => {
@@ -67,6 +68,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
   const [showAll, setShowAll] = useState(false);
   const [partner, setPartner] = useState<string | null>(null);
 
+  const contentRef = useRef<HTMLDivElement>(null);
   const [listed, setListed] = useState<CommunityPartner[]>([]);
 
   useEffect(() => {
@@ -96,31 +98,39 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
   const selected = partner && partners.includes(partner) ? partner : null;
 
   const partnerEvents = useMemo(
-    () =>
-      (selected ? eventsOfPartner(allPartnerEvents, selected, listed) : allPartnerEvents).slice(0, MAX_SHOWN),
+    () => (selected ? eventsOfPartner(allPartnerEvents, selected, listed).slice(0, MAX_SHOWN) : []),
     [allPartnerEvents, selected, listed],
   );
 
   if (!isLive || partners.length === 0) return null;
 
   const theirDates = selected ? eventsOfPartner(upcoming, selected, listed) : [];
-  const profile = selected ? findPartner(selected, listed) : undefined;
   // On phones the host card covers their event, which shows for a moment first.
   const deck = isMobile && !!selected && partnerEvents.length > 0 && !(showAll && partnerEvents.length > 3);
-  const hostCard = selected && (
-    <PartnerHostCard
-      key={selected}
-      name={selected}
-      bio={profile?.bio ?? theirDates.find(e => e.organizer?.bio)?.organizer?.bio}
-      dates={datesLine(theirDates)}
-      neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(theirDates)}
-      logoUrl={profile?.logo_url}
-      photoUrl={profile?.photo_url}
-      delay={deck ? 350 : 0}
-    />
-  );
-  // Dates that exist but don't match the filter bar aren't "no events".
-  const filteredOut = partnerEvents.length === 0 && (selected ? theirDates : upcoming).length > 0;
+
+  const hostCardOf = (name: string, more: { delay?: number; onOpen?: () => void }) => {
+    const dates = eventsOfPartner(upcoming, name, listed);
+    const profile = findPartner(name, listed);
+    return (
+      <PartnerHostCard
+        key={name}
+        name={name}
+        bio={profile?.bio ?? dates.find(e => e.organizer?.bio)?.organizer?.bio}
+        dates={datesLine(dates)}
+        neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(dates)}
+        logoUrl={profile?.logo_url}
+        photoUrl={profile?.photo_url}
+        {...more}
+      />
+    );
+  };
+  const hostCard = selected && hostCardOf(selected, { delay: deck ? 350 : 0 });
+
+  /** From the name on a card: the same as its pill. Focus stays here, as the button it was on goes away. */
+  const open = (name: string) => {
+    setPartner(name);
+    contentRef.current?.focus({ preventScroll: true });
+  };
 
   const card = (e: Event) => (
     <div key={e.id} id={`event-${e.id}`} className="scroll-mt-24">
@@ -182,14 +192,28 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             ))}
           </div>
         )}
-        {partnerEvents.length === 0 && (filteredOut || !selected) && (
-          <p className="mb-4 text-sm text-muted-foreground">
-            {filteredOut
-              ? `${selected ? `${selected}'s events don't` : 'No partner events'} match your filters.`
-              : 'No partner events coming up right now.'}
-          </p>
+        {/* Dates that exist but don't match the filter bar aren't "no events". */}
+        {selected && partnerEvents.length === 0 && theirDates.length > 0 && (
+          <p className="mb-4 text-sm text-muted-foreground">{selected}'s events don't match your filters.</p>
         )}
-        {showAll && partnerEvents.length > 3 ? (
+        <div ref={contentRef} tabIndex={-1} className="outline-none">
+        {!selected ? (
+          <CardCarousel arrows={partners.length > 1} hideBackAtStart>
+            {partners.map(name => (
+              <div key={name} className="snap-start shrink-0 w-[85%] sm:w-[48%] lg:w-[31.5%]">
+                <PartnerStack
+                  images={eventsOfPartner(upcoming, name, listed)
+                    .sort((a, b) => a.date.getTime() - b.date.getTime())
+                    .filter(nextOfEachSeries())
+                    .slice(0, 2)
+                    .map(e => e.imageUrl)}
+                >
+                  {hostCardOf(name, { onOpen: () => open(name) })}
+                </PartnerStack>
+              </div>
+            ))}
+          </CardCarousel>
+        ) : showAll && partnerEvents.length > 3 ? (
           <>
           {hostCard && <div className="mb-6 max-w-xl">{hostCard}</div>}
           <ExpandableEventGrid
@@ -216,9 +240,10 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             onParticipantClick={onParticipantClick}
             onOpenGroupChat={onOpenGroupChat}
             guest={guest}
-            trailing={hostCard || undefined}
+            leading={hostCard || undefined}
           />
         )}
+        </div>
       </div>
     </section>
   );

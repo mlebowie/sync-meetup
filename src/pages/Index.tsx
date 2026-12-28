@@ -427,7 +427,7 @@ const Index = () => {
             inclusivityRef={barInclusivityRef}
           />
 
-          {/* 5) Community partner events: every partner with "My interests"; the bar's chips narrow them */}
+          {/* 5) Community partners: a card for each; the bar narrows the events of the one picked */}
           <FeaturedPartnerSection
             filters={feedFilters}
             onAttend={handleAttend}

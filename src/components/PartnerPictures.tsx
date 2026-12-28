@@ -45,7 +45,7 @@ export default function PartnerPictures({ name, profile, onSaved }: Props) {
               <img
                 src={url}
                 alt={`${name} ${LABEL[kind]}`}
-                className={`mr-1 h-10 rounded-md ${kind === 'logo' ? 'max-w-24 bg-event-card object-contain p-1' : 'w-16 object-cover'}`}
+                className={`mr-1 h-10 object-cover ${kind === 'logo' ? 'w-10 rounded-full bg-event-card' : 'w-16 rounded-md'}`}
               />
             )}
             <input
