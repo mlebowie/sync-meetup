@@ -9,9 +9,12 @@ import {
   organizerKey,
   saveNewOrganizer,
   saveOrganizerBio,
+  saveOrganizerLinks,
 } from '@/lib/organizerProfiles';
 import HomePartnersList from './HomePartnersList';
+import OrganizerLinkFields from './OrganizerLinkFields';
 import PartnerPictures from './PartnerPictures';
+import { supabase } from '@/integrations/supabase/client';
 
 const BIO_MAX = 200;
 
@@ -28,9 +31,16 @@ export default function OrganizersPanel() {
   const [query, setQuery] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  /** Partners' links are edited in their own list above. */
+  const [partnerKeys, setPartnerKeys] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadOrganizerProfiles().then(setProfiles);
+    supabase
+      .from('partner_organisers')
+      .select('name')
+      .eq('show_on_home', true)
+      .then(({ data }) => setPartnerKeys(new Set((data ?? []).map((p) => organizerKey(p.name)))));
   }, []);
 
   const shown = useMemo(() => {
@@ -85,6 +95,12 @@ export default function OrganizersPanel() {
 
   const reload = async () => setProfiles(await loadOrganizerProfiles());
 
+  const saveLinks = async (key: string, patch: Pick<OrganizerProfile, 'website_url' | 'instagram'>) => {
+    const error = await saveOrganizerLinks(key, patch);
+    if (error) toast({ title: 'Could not save', description: error.message });
+    reload();
+  };
+
   return (
     <div className="space-y-4">
       <HomePartnersList profiles={profiles} onAddDescription={addDescription} onPictureSaved={reload} />
@@ -93,7 +109,7 @@ export default function OrganizersPanel() {
         <p className="text-sm text-muted-foreground max-w-prose">
           {profiles.length} organisers on SYNC{withoutBio ? `, ${withoutBio} without an About the host text` : ''}. Saving
           a text updates the organiser's upcoming events, and each new event gets it, unless the platform shows a different description: then the event
-          is flagged in Waiting for you to check. Their profile picture shows beside their name in the event details.
+          is flagged in Waiting for you to check. Their profile picture shows beside their name in the event details, and their links on their profile.
         </p>
         <Input
           className="w-full sm:w-64"
@@ -119,6 +135,14 @@ export default function OrganizersPanel() {
                   <span className="text-xs text-muted-foreground">Updated {dayLabel(p.updated_at)}</span>
                 </div>
                 <PartnerPictures name={p.organizer_name} profile={p} onSaved={reload} profileOnly />
+                {p.website_url !== undefined && !partnerKeys.has(p.organizer_key) && (
+                  <OrganizerLinkFields
+                    name={p.organizer_name}
+                    website_url={p.website_url}
+                    instagram={p.instagram}
+                    onSave={(patch) => saveLinks(p.organizer_key, patch)}
+                  />
+                )}
                 <Textarea
                   id={`bio-${p.organizer_key}`}
                   aria-label={`About ${p.organizer_name}`}

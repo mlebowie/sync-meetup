@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Organizer } from '@/types/event';
 import { Star, MapPin, Calendar } from 'lucide-react';
 import { format } from 'date-fns';
+import OrganizerDetailsDialog from './OrganizerDetailsDialog';
 
 interface OrganizerPopoverProps {
   organizer: Organizer;
@@ -29,8 +31,12 @@ function StarRating({ rating, size = 14 }: { rating: number; size?: number }) {
 }
 
 const OrganizerPopover = ({ organizer, className }: OrganizerPopoverProps) => {
+  const [open, setOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
   return (
-    <Popover>
+    <>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -40,7 +46,7 @@ const OrganizerPopover = ({ organizer, className }: OrganizerPopoverProps) => {
           by <span className={className ? undefined : "font-medium"}>{organizer.name}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="start" onClick={(e) => e.stopPropagation()}>
+      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="start" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-border">
           <div className="flex items-center gap-3">
             {organizer.avatar && (
@@ -51,9 +57,20 @@ const OrganizerPopover = ({ organizer, className }: OrganizerPopoverProps) => {
               />
             )}
             <div className="min-w-0 flex-1">
-              <h4 className="font-semibold text-foreground truncate">{organizer.name}</h4>
+              <h4 className="font-semibold text-foreground line-clamp-2">{organizer.name}</h4>
               <p className="text-xs text-muted-foreground capitalize">{organizer.type === 'company' ? 'Organisation' : 'Host'}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setProfileOpen(true);
+              }}
+              aria-label={`Learn more about ${organizer.name}`}
+              className="h-10 shrink-0 rounded-full border border-primary px-4 text-sm font-semibold text-primary-text transition-colors hover:bg-blush"
+            >
+              Learn more
+            </button>
           </div>
 
           {organizer.reviewCount > 0 && (
@@ -92,6 +109,13 @@ const OrganizerPopover = ({ organizer, className }: OrganizerPopoverProps) => {
         )}
       </PopoverContent>
     </Popover>
+    {/* Clicks inside the profile stay there: the card behind it opens its own details. */}
+    {profileOpen && (
+      <span className="contents" onClick={(e) => e.stopPropagation()}>
+        <OrganizerDetailsDialog organizer={organizer} open onOpenChange={setProfileOpen} />
+      </span>
+    )}
+    </>
   );
 };
 

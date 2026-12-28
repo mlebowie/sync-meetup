@@ -12,6 +12,9 @@ export interface OrganizerProfile {
   /** Shown on a partner's host card on the home page; missing until the organiser pictures migration has run. */
   logo_url?: string | null;
   photo_url?: string | null;
+  /** Undefined until the organiser links migration has run. */
+  website_url?: string | null;
+  instagram?: string | null;
 }
 
 export type OrganizerPicture = 'logo' | 'photo';
@@ -55,6 +58,28 @@ export const loadOrganizerAvatars = async (): Promise<Map<string, string>> => {
   const { data, error } = await supabase.rpc('organizer_avatars');
   if (error) return new Map();
   return new Map((data ?? []).map(o => [organizerKey(o.name), o.avatar_url]));
+};
+
+export interface OrganizerLinks {
+  website?: string;
+  instagram?: string;
+}
+
+/** Each organiser's website and Instagram by organizerKey; empty until the migration has run. */
+export const loadOrganizerLinks = async (): Promise<Map<string, OrganizerLinks>> => {
+  const { data, error } = await supabase.rpc('organizer_links');
+  if (error) return new Map();
+  return new Map(
+    (data ?? []).map(o => [
+      organizerKey(o.name),
+      { website: o.website_url ?? undefined, instagram: o.instagram ?? undefined },
+    ]),
+  );
+};
+
+export const saveOrganizerLinks = async (key: string, patch: Pick<OrganizerProfile, 'website_url' | 'instagram'>) => {
+  const { error } = await table().update(patch as never).eq('organizer_key', key);
+  return error;
 };
 
 const BUCKET = 'event-images';

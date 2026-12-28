@@ -3,6 +3,7 @@ import { Heart, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { useEventMedia } from '@/context/EventMediaContext';
 import { cn } from '@/lib/utils';
+import { standInPhoto } from '@/lib/liveEvents';
 
 interface Props {
   eventId: string;
@@ -40,6 +41,7 @@ const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: 
         <img
           src={current?.url ?? fallbackUrl}
           alt={current?.caption || alt}
+          onError={current ? undefined : standInPhoto}
           onClick={current ? () => setLightbox(true) : undefined}
           className={cn(
             'w-full h-full object-cover transition-transform duration-500 group-hover:scale-105',

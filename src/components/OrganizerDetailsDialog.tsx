@@ -1,11 +1,13 @@
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { Organizer } from '@/types/event';
-import { Star, MapPin, Calendar, Instagram, Linkedin, Mail, Quote } from 'lucide-react';
+import { Star, Calendar, Globe, Linkedin, Mail, Quote } from 'lucide-react';
 import { format } from 'date-fns';
 import { useMemo } from 'react';
 import { useEvents } from '@/context/EventsContext';
 import { hostProfileFromEvents } from '@/lib/hostProfile';
+import { standInPhoto } from '@/lib/liveEvents';
+import { InstagramIcon } from './SocialLinkIcons';
 
 interface Props {
   organizer: Organizer;
@@ -24,11 +26,16 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
   const bio = organizer.bio?.trim();
   const eventTypes = organizer.eventTypes?.length ? organizer.eventTypes : fromEvents.types;
   const social = organizer.social;
-  const hasSocial = !!(social?.instagram || social?.linkedin || social?.email);
+  const links = [
+    social?.website && { href: social.website, label: `${organizer.name}'s website`, Icon: Globe },
+    social?.instagram && { href: `https://www.instagram.com/${social.instagram}/`, label: `${organizer.name} on Instagram`, Icon: InstagramIcon },
+    social?.linkedin && { href: `https://linkedin.com/in/${social.linkedin}`, label: `${organizer.name} on LinkedIn`, Icon: Linkedin },
+    social?.email && { href: `mailto:${social.email}`, label: `Email ${organizer.name}`, Icon: Mail },
+  ].filter(Boolean) as { href: string; label: string; Icon: typeof InstagramIcon }[];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
+      <DialogContent aria-describedby={undefined} className="max-w-2xl p-0 overflow-hidden max-h-[90vh] flex flex-col">
         <div className="overflow-y-auto">
           {/* Carousel: the host's own event photos only */}
           {photos.length > 0 && (
@@ -37,7 +44,7 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
               {photos.map((src, i) => (
                 <CarouselItem key={i}>
                   <div className="h-56 sm:h-64 w-full overflow-hidden">
-                    <img src={src} alt={`${organizer.name} photo ${i + 1}`} className="w-full h-full object-cover" />
+                    <img src={src} alt={`${organizer.name} photo ${i + 1}`} className="w-full h-full object-cover" onError={standInPhoto} />
                   </div>
                 </CarouselItem>
               ))}
@@ -51,12 +58,12 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
             {/* Header */}
             <div className="flex items-start gap-3">
               {organizer.avatar && (
-                <img src={organizer.avatar} alt={organizer.name} className={`w-16 h-16 rounded-full object-cover ring-4 ring-background ${photos.length > 0 ? '-mt-12' : ''}`} />
+                <img src={organizer.avatar} alt={organizer.name} className={`w-16 h-16 rounded-full object-cover bg-background relative ring-4 ring-background ${photos.length > 0 ? '-mt-12' : ''}`} />
               )}
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg font-light tracking-[0.015em] text-foreground">{organizer.name}</h2>
+                <DialogTitle className="text-lg font-light leading-normal tracking-[0.015em] text-foreground">{organizer.name}</DialogTitle>
                 <p className="text-xs text-muted-foreground capitalize">
-                  {organizer.type === 'company' ? 'Organization' : 'Host'} · {organizer.location}
+                  {organizer.type === 'company' ? 'Organisation' : 'Host'} · {organizer.location}
                 </p>
                 {(organizer.reviewCount > 0 || organizer.eventsHosted > 0) && (
                 <div className="flex items-center gap-2 mt-1 text-xs">
@@ -77,6 +84,23 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
                 </div>
                 )}
               </div>
+              {links.length > 0 && (
+                <div className="-mr-3 -mt-2 flex shrink-0">
+                  {links.map(({ href, label, Icon }) => (
+                    <a
+                      key={href}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${label} (opens in a new window)`}
+                      title={label}
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-primary-text transition-colors hover:bg-secondary"
+                    >
+                      <Icon className="h-5 w-5" />
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Bio */}
@@ -120,30 +144,6 @@ const OrganizerDetailsDialog = ({ organizer, open, onOpenChange }: Props) => {
                 ))}
               </div>
             </section>
-
-            {/* Social */}
-            {hasSocial && (
-              <section>
-                <h3 className="text-sm font-semibold text-foreground mb-2">Connect</h3>
-                <div className="flex items-center gap-2">
-                  {organizer.social.instagram && (
-                    <a href={`https://instagram.com/${organizer.social.instagram}`} target="_blank" rel="noreferrer" className="p-2 rounded-full bg-secondary hover:bg-secondary/70" aria-label="Instagram">
-                      <Instagram className="h-4 w-4" />
-                    </a>
-                  )}
-                  {organizer.social.linkedin && (
-                    <a href={`https://linkedin.com/in/${organizer.social.linkedin}`} target="_blank" rel="noreferrer" className="p-2 rounded-full bg-secondary hover:bg-secondary/70" aria-label="LinkedIn">
-                      <Linkedin className="h-4 w-4" />
-                    </a>
-                  )}
-                  {organizer.social.email && (
-                    <a href={`mailto:${organizer.social.email}`} className="p-2 rounded-full bg-secondary hover:bg-secondary/70" aria-label="Email">
-                      <Mail className="h-4 w-4" />
-                    </a>
-                  )}
-                </div>
-              </section>
-            )}
           </div>
         </div>
       </DialogContent>

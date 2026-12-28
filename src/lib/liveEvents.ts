@@ -1,4 +1,4 @@
-import { loadOrganizerAvatars, organizerKey } from '@/lib/organizerProfiles';
+import { OrganizerLinks, loadOrganizerAvatars, loadOrganizerLinks, organizerKey } from '@/lib/organizerProfiles';
 import { supabase } from '@/integrations/supabase/client';
 import { SECTION_TAG_PREFIX, sectionsFromTags } from '@/lib/spotlight';
 import { Event, Participant, GroupSize, Recurrence } from '@/types/event';
@@ -49,8 +49,13 @@ export interface EventRow {
   reviewed_at?: string | null;
 }
 
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1523580494757-588c40d9d78b?w=1200&q=80&auto=format&fit=crop';
+/** SYNC's own picture, so it can't disappear from someone else's site. */
+export const FALLBACK_IMAGE = '/og-image.jpg';
+
+/** For an <img>: a photo its site no longer serves becomes the stand-in photo, not an empty box. */
+export const standInPhoto = (e: { currentTarget: HTMLImageElement }) => {
+  if (!e.currentTarget.src.endsWith(FALLBACK_IMAGE)) e.currentTarget.src = FALLBACK_IMAGE;
+};
 
 /** Stable small hash so the same event always gets the same faces/numbers. */
 function hash(str: string): number {
@@ -161,18 +166,24 @@ export function rowToEvent(row: EventRow): Event {
   };
 }
 
-/** Adds each host's picture, where one has been uploaded in /curate. */
-export const withAvatars = (events: Event[], avatars: Map<string, string>): Event[] =>
+/** Adds each host's picture and links, where they have been added in /curate. */
+export const withHostDetails = (events: Event[], avatars: Map<string, string>, links: Map<string, OrganizerLinks>): Event[] =>
   events.map(e => {
-    const avatar = e.organizer && avatars.get(organizerKey(e.organizer.name));
-    return avatar ? { ...e, organizer: { ...e.organizer!, avatar } } : e;
+    if (!e.organizer) return e;
+    const key = organizerKey(e.organizer.name);
+    return {
+      ...e,
+      organizer: { ...e.organizer, avatar: avatars.get(key) ?? e.organizer.avatar, social: { ...e.organizer.social, ...links.get(key) } },
+    };
   });
+
+const loadHostDetails = () => Promise.all([loadOrganizerAvatars(), loadOrganizerLinks()]);
 
 /** Real events collected from Eventbrite, Meetup and Lu.ma. */
 export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: Date | null }> {
   const now = new Date().toISOString();
   const cutoff = new Date(Date.now() - 2 * 3600_000).toISOString();
-  const avatarsLoading = loadOrganizerAvatars();
+  const hostsLoading = loadHostDetails();
   const { data, error } = await supabase
     .from('events')
     .select('*')
@@ -188,16 +199,16 @@ export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: D
     (r) => r.starts_at >= cutoff || isMultiDay(r.starts_at, r.ends_at),
   );
   const updated = rows.reduce<number>((max, r) => Math.max(max, new Date(r.updated_at).getTime()), 0);
-  return { events: withAvatars(rows.map(rowToEvent), await avatarsLoading), updatedAt: updated ? new Date(updated) : null };
+  return { events: withHostDetails(rows.map(rowToEvent), ...(await hostsLoading)), updatedAt: updated ? new Date(updated) : null };
 }
 
 /** Specific events by id, including ones that have ended (for after-event tagging and "Met at"). */
 export async function fetchEventsByIds(ids: string[]): Promise<Event[]> {
   if (!ids.length) return [];
-  const [{ data, error }, avatars] = await Promise.all([
+  const [{ data, error }, hosts] = await Promise.all([
     supabase.from('events').select('*').in('id', ids.slice(0, 200)),
-    loadOrganizerAvatars(),
+    loadHostDetails(),
   ]);
   if (error || !data) return [];
-  return withAvatars((data as unknown as EventRow[]).map(rowToEvent), avatars);
+  return withHostDetails((data as unknown as EventRow[]).map(rowToEvent), ...hosts);
 }

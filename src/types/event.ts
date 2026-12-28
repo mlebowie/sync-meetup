@@ -56,6 +56,8 @@ export interface Organizer {
   photos?: string[];
   eventTypes?: string[];
   social?: {
+    website?: string;
+    /** The handle, without @. */
     instagram?: string;
     linkedin?: string;
     email?: string;

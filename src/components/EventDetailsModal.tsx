@@ -4,7 +4,7 @@ import type { PlatformWaitlist } from '@/lib/waitlist';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
-import { Star, MessageSquare, Heart, Quote, Instagram, Linkedin, Mail, Lock, MessageCircle, Forward, ExternalLink, Ticket, UserPlus } from 'lucide-react';
+import { Star, MessageSquare, Heart, Quote, Lock, MessageCircle, Forward, ExternalLink, Ticket, UserPlus } from 'lucide-react';
 import { useWishlist } from '@/context/WishlistContext';
 import { cn } from '@/lib/utils';
 import { Calendar06, Clock01, Marker02 } from './icons/StratisIcons';
@@ -221,25 +221,10 @@ const EventDetailsModal = ({
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
                       onClick={() => setOrgOpen(true)}
-                      className="font-semibold text-primary-text hover:underline underline-offset-2"
+                      className="text-left font-semibold text-primary-text hover:underline underline-offset-2"
                     >
                       {org.name}
                     </button>
-                    {org.social?.instagram && (
-                      <a href={`https://instagram.com/${org.social.instagram}`} target="_blank" rel="noreferrer" aria-label="Instagram" className="text-sage-deep hover:text-primary-text">
-                        <Instagram className="h-4 w-4" />
-                      </a>
-                    )}
-                    {org.social?.linkedin && (
-                      <a href={`https://linkedin.com/in/${org.social.linkedin}`} target="_blank" rel="noreferrer" aria-label="LinkedIn" className="text-sage-deep hover:text-primary-text">
-                        <Linkedin className="h-4 w-4" />
-                      </a>
-                    )}
-                    {org.social?.email && (
-                      <a href={`mailto:${org.social.email}`} aria-label="Email" className="text-sage-deep hover:text-primary-text">
-                        <Mail className="h-4 w-4" />
-                      </a>
-                    )}
                     {org.reviewCount > 0 && (
                       <span className="flex items-center gap-1 text-xs text-sage-deep">
                         <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />

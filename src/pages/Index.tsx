@@ -369,7 +369,7 @@ const Index = () => {
                 <h2 id="ticket-resume-title" className="text-lg md:text-xl font-light tracking-[0.015em] text-foreground mb-3">
                   Picking up where you left off
                 </h2>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 max-w-5xl">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 max-w-5xl">
                   {ticketResumeEvents.map(event => (
                     <EventCard
                       key={event.id}
