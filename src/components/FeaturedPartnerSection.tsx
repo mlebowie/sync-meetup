@@ -57,7 +57,7 @@ const chip = (active: boolean) =>
  * soonest first. Every partner shows while "My interests" is on; picking interest
  * chips, a time, a group size or the Women only, LGBTQ+ and Pet friendly toggles
  * narrows them like the rest of the feed. Partners chosen in /curate keep their pill with nothing coming up.
- * Picking a partner adds a host card about them: beside their events, or over the first one on phones,
+ * Picking a partner adds a host card about them: before their events, or over the first one on phones,
  * where the pills are a drop-down. Hidden while the sample set is showing or when there is
  * no partner at all.
  */
@@ -216,7 +216,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             onParticipantClick={onParticipantClick}
             onOpenGroupChat={onOpenGroupChat}
             guest={guest}
-            trailing={hostCard || undefined}
+            leading={hostCard || undefined}
           />
         )}
       </div>
