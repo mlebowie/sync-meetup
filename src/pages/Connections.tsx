@@ -15,8 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import ParticipantProfileDialog from '@/components/ParticipantProfileDialog';
 import { Participant } from '@/types/event';
 import ConnectionNoteField from '@/components/ConnectionNoteField';
-import { lastMetAt } from '@/lib/connectionNotes';
-import { format } from 'date-fns';
+import { lastMetAt, metOn } from '@/lib/connectionNotes';
 
 // One relationship: a connection is two people who were at the same event and tagged each other.
 // Your own tags stay private until they are returned; there is no one-way following.
@@ -229,7 +228,7 @@ const Connections = () => {
         ) : (
           <ul className="space-y-2">
             {filtered.map(({ participant }) => {
-              const met = lastMetAt(participant.id, tags, history);
+              const met = lastMetAt(participant.id, tags, history, db.events);
               const firstName = participant.name.split(' ')[0];
               return (
                 <li key={participant.id} className="p-3 rounded-xl border bg-card">
@@ -246,7 +245,7 @@ const Connections = () => {
                       <p className="font-medium truncate">{participant.name}</p>
                       {met && (
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
-                          Last met at <span className="text-foreground">{met.title}</span> · {format(met.date, 'd MMM')}
+                          Last met at <span className="text-foreground">{met.title}</span> · {metOn(met.date)}
                         </p>
                       )}
                       {participant.neighborhood && (
@@ -257,7 +256,7 @@ const Connections = () => {
                       )}
                     </div>
                   </button>
-                  {/* Your keywords about how you met: private, and shown in your 1:1 chat with them too. */}
+                  {/* What you want to remember about them: private, and shown in your 1:1 chat with them too. */}
                   <ConnectionNoteField personId={participant.id} firstName={firstName} className="mt-3" />
                 </li>
               );
