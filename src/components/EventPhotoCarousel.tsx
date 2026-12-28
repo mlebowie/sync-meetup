@@ -59,7 +59,7 @@ const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: 
             )}
 
             {/* Owner credit + likes */}
-            <div className="absolute bottom-12 left-3 right-3 flex items-center justify-between gap-2">
+            <div data-credit className="absolute bottom-12 left-3 right-3 flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-white/90 truncate drop-shadow">
                 📷 by {current.ownerName}
               </span>

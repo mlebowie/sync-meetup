@@ -60,6 +60,17 @@ describe('event card layouts', () => {
     expect(screen.getByLabelText('Share Board games night')).toBeTruthy();
   });
 
+  it('lets the pills on the photo wrap, so the price is never cut off', () => {
+    render(
+      <MemoryRouter>
+        <EventCard event={{ ...event, lgbtqFriendly: true, petFriendly: true }} />
+      </MemoryRouter>,
+    );
+    const row = screen.getByText('€5').parentElement!;
+    expect(row.className).toContain('flex-wrap');
+    expect(row.className).not.toContain('overflow-hidden');
+  });
+
   it('the feature card keeps only the essentials', () => {
     renderCard('feature');
     expect(screen.getByText('Board games night', { selector: 'h3' })).toBeTruthy();
