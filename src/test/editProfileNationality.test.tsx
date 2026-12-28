@@ -9,6 +9,9 @@ const profile: UserProfile = {
   location: 'Porto', neighborhood: '', nationality: '', interests: [],
 };
 
+// Opens the whole profile form and types into it: slow when the full suite runs at once.
+vi.setConfig({ testTimeout: 20000 });
+
 describe('Edit profile nationality', () => {
   it('lets a user without a nationality add one, found without accents', () => {
     const onSaved = vi.fn();

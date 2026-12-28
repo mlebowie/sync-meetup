@@ -8,12 +8,13 @@ interface Props {
   name: string;
   profile?: OrganizerProfile;
   onSaved: () => void;
+  /** Just the round picture shown beside their name on events (it is their logo). */
+  profileOnly?: boolean;
 }
 
-const LABEL: Record<OrganizerPicture, string> = { logo: 'logo', photo: 'photo' };
-
 /** A partner's logo and photo for their host card on the home page. Either can stay empty. */
-export default function PartnerPictures({ name, profile, onSaved }: Props) {
+export default function PartnerPictures({ name, profile, onSaved, profileOnly = false }: Props) {
+  const LABEL: Record<OrganizerPicture, string> = { logo: profileOnly ? 'profile picture' : 'logo', photo: 'photo' };
   const { toast } = useToast();
   const inputs = useRef<Record<OrganizerPicture, HTMLInputElement | null>>({ logo: null, photo: null });
   const [busy, setBusy] = useState<OrganizerPicture | null>(null);
@@ -23,7 +24,7 @@ export default function PartnerPictures({ name, profile, onSaved }: Props) {
     try {
       await saveOrganizerPicture(name, kind, file, profile);
       toast({
-        title: file ? `${name}'s ${LABEL[kind]} is on their host card` : `${name}'s ${LABEL[kind]} removed`,
+        title: file ? `${name}'s ${LABEL[kind]} is saved` : `${name}'s ${LABEL[kind]} removed`,
       });
       onSaved();
     } catch (e) {
@@ -37,7 +38,7 @@ export default function PartnerPictures({ name, profile, onSaved }: Props) {
 
   return (
     <div className="flex w-full flex-wrap gap-x-6 gap-y-2 -my-1">
-      {(['logo', 'photo'] as const).map((kind) => {
+      {(profileOnly ? (['logo'] as const) : (['logo', 'photo'] as const)).map((kind) => {
         const url = kind === 'logo' ? profile?.logo_url : profile?.photo_url;
         return (
           <div key={kind} className={`flex items-center gap-1 ${kind === 'logo' && !url ? '-ml-3' : ''}`}>

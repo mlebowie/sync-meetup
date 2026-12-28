@@ -1,3 +1,4 @@
+import { loadOrganizerAvatars, organizerKey } from '@/lib/organizerProfiles';
 import { supabase } from '@/integrations/supabase/client';
 import { SECTION_TAG_PREFIX, sectionsFromTags } from '@/lib/spotlight';
 import { Event, Participant, GroupSize, Recurrence } from '@/types/event';
@@ -160,10 +161,18 @@ export function rowToEvent(row: EventRow): Event {
   };
 }
 
+/** Adds each host's picture, where one has been uploaded in /curate. */
+export const withAvatars = (events: Event[], avatars: Map<string, string>): Event[] =>
+  events.map(e => {
+    const avatar = e.organizer && avatars.get(organizerKey(e.organizer.name));
+    return avatar ? { ...e, organizer: { ...e.organizer!, avatar } } : e;
+  });
+
 /** Real events collected from Eventbrite, Meetup and Lu.ma. */
 export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: Date | null }> {
   const now = new Date().toISOString();
   const cutoff = new Date(Date.now() - 2 * 3600_000).toISOString();
+  const avatarsLoading = loadOrganizerAvatars();
   const { data, error } = await supabase
     .from('events')
     .select('*')
@@ -179,13 +188,16 @@ export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: D
     (r) => r.starts_at >= cutoff || isMultiDay(r.starts_at, r.ends_at),
   );
   const updated = rows.reduce<number>((max, r) => Math.max(max, new Date(r.updated_at).getTime()), 0);
-  return { events: rows.map(rowToEvent), updatedAt: updated ? new Date(updated) : null };
+  return { events: withAvatars(rows.map(rowToEvent), await avatarsLoading), updatedAt: updated ? new Date(updated) : null };
 }
 
 /** Specific events by id, including ones that have ended (for after-event tagging and "Met at"). */
 export async function fetchEventsByIds(ids: string[]): Promise<Event[]> {
   if (!ids.length) return [];
-  const { data, error } = await supabase.from('events').select('*').in('id', ids.slice(0, 200));
+  const [{ data, error }, avatars] = await Promise.all([
+    supabase.from('events').select('*').in('id', ids.slice(0, 200)),
+    loadOrganizerAvatars(),
+  ]);
   if (error || !data) return [];
-  return (data as unknown as EventRow[]).map(rowToEvent);
+  return withAvatars((data as unknown as EventRow[]).map(rowToEvent), avatars);
 }
