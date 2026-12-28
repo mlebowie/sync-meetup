@@ -25,3 +25,8 @@ verify_jwt = false
 # second step has no sign-in (the private token in the link says who).
 [functions.delete-account]
 verify_jwt = false
+
+# Welcome email: started by the database job, which it checks itself; one-click unsubscribe from
+# mail apps has no sign-in (the private token in the link says who).
+[functions.send-welcome]
+verify_jwt = false
