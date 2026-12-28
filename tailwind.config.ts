@@ -36,7 +36,12 @@ export default {
           DEFAULT: "hsl(var(--sage))",
           deep: "hsl(var(--sage-deep))",
         },
-        peach: "hsl(var(--peach))",
+        blush: "hsl(var(--blush))",
+        espresso: "hsl(var(--espresso))",
+        "ruby-bright": {
+          DEFAULT: "hsl(var(--ruby-bright))",
+          hover: "hsl(var(--ruby-bright-hover))",
+        },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",
@@ -120,6 +125,11 @@ export default {
           from: { clipPath: "inset(0 100% 0 0)" },
           to: { clipPath: "inset(0 0 0 0)" },
         },
+        "swipe-nudge": {
+          "0%, 100%": { transform: "translateX(0)" },
+          // As far as the host card's padding, so it never covers the text being read.
+          "45%": { transform: "translateX(-32px)" },
+        },
         "slide-in-right": {
           from: { opacity: "0", transform: "translateX(20px)" },
           to: { opacity: "1", transform: "translateX(0)" },
@@ -141,6 +151,7 @@ export default {
         "scale-in": "scale-in 0.3s ease-out forwards",
         "wipe-right": "wipe-right 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both",
         "host-text": "fade-in 0.25s ease-out 0.3s both",
+        "swipe-nudge": "swipe-nudge 1s ease-in-out 0.15s 2",
         "slide-in-right": "slide-in-right 0.4s ease-out forwards",
         "pulse-soft": "pulse-soft 2s ease-in-out infinite",
         "float": "float 3s ease-in-out infinite",

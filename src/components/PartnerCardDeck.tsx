@@ -1,28 +1,51 @@
-import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 
 interface Props {
-  /** The partner's next event: lies under the host card. */
-  first: ReactNode;
   host: ReactNode;
-  /** Their other events, laid over the host card one by one while swiping left. */
-  rest?: ReactNode[];
+  /** Their events, soonest first, laid over the host card one by one while swiping left. */
+  events: ReactNode[];
+  /** Slides straight on to their next event (from "View upcoming dates"). */
+  startAtEvents?: boolean;
 }
 
-/** Width of the edge left showing, so there is visibly a card underneath. */
+/** Width of the previous card's edge left showing, so there is visibly a card to go back to. */
 const EDGE = 20;
 const GAP = 8;
+/** Page scroll that counts as moving down to read, not a small wobble. */
+const READING = 12;
 
 /**
- * A partner on a phone: the host card covers their event. Swiping right slides it away and shows
- * the event; swiping left brings it back, then lays any further events on top.
+ * A partner on a phone: the host card comes first, flush left, with their next event showing at the
+ * right edge. Once someone scrolls down the page to read the host card, that event nudges to the left twice.
+ * Swiping left lays it over the host card.
  *
  * It scrolls natively: every card is sticky, so it stops at the left and the next one slides over it.
  */
-const PartnerCardDeck = ({ first, host, rest = [] }: Props) => {
+const PartnerCardDeck = ({ host, events, startAtEvents = false }: Props) => {
   const trackRef = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(1);
-  const cards = [first, host, ...rest];
-  const labels = ['Show their event', 'Show about the host', ...rest.map((_, i) => `Show event ${i + 2}`)];
+  const [index, setIndex] = useState(0);
+  const [reading, setReading] = useState(false);
+  const [swiped, setSwiped] = useState(false);
+  const cards = [host, ...events];
+  const labels = ['Show about the host', ...events.map((_, i) => `Show event ${i + 1}`)];
+
+  useEffect(() => {
+    if (reading) return;
+    // Where the current scroll down began: any move up starts it again.
+    let from = window.scrollY;
+    let last = from;
+    const onPageScroll = () => {
+      const y = window.scrollY;
+      if (y < last) from = y;
+      last = y;
+      const box = trackRef.current?.getBoundingClientRect();
+      if (!box || y - from < READING) return;
+      const middle = box.top + box.height / 2;
+      if (middle > 0 && middle < window.innerHeight) setReading(true);
+    };
+    window.addEventListener('scroll', onPageScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onPageScroll);
+  }, [reading]);
 
   /** Scroll position where card i is on top. */
   const positionOf = (i: number) => {
@@ -30,20 +53,21 @@ const PartnerCardDeck = ({ first, host, rest = [] }: Props) => {
     return i === 0 || !card ? 0 : i * (card.offsetWidth + GAP) - EDGE;
   };
 
-  // Open on the host card.
-  useLayoutEffect(() => {
-    const el = trackRef.current;
-    if (el) el.scrollLeft = positionOf(1);
-  }, []);
-
   const goTo = (i: number) =>
-    trackRef.current?.scrollTo({
+    trackRef.current?.scrollTo?.({
       left: positionOf(i),
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
 
+  useEffect(() => {
+    if (startAtEvents) goTo(1);
+    // Only when the partner is opened; swiping is up to the person after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const onScroll = () => {
     const left = trackRef.current?.scrollLeft ?? 0;
+    if (left > 0) setSwiped(true);
     let nearest = 0;
     cards.forEach((_, i) => {
       if (Math.abs(positionOf(i) - left) < Math.abs(positionOf(nearest) - left)) nearest = i;
@@ -66,7 +90,9 @@ const PartnerCardDeck = ({ first, host, rest = [] }: Props) => {
             <div
               key={i}
               data-card
-              className={`sticky shrink-0 rounded-2xl ${i > 1 ? 'bg-background' : ''}`}
+              className={`sticky shrink-0 rounded-2xl ${i > 0 ? 'bg-background' : ''} ${
+                i === 1 && reading && !swiped ? 'animate-swipe-nudge motion-reduce:animate-none' : ''
+              }`}
               style={{ width, left: i === 0 ? 0 : EDGE, zIndex: i }}
             >
               {/* Only the card on top can be used; a tap on a neighbour's edge brings it forward. */}

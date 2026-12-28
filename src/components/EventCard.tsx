@@ -56,6 +56,8 @@ interface EventCardProps {
    * it, no description. Used for the member's first event so it stands out.
    */
   layout?: 'default' | 'feature';
+  /** Fills the height of its row: the photo grows, so the details and buttons line up at the bottom. */
+  fillHeight?: boolean;
 }
 
 
@@ -74,7 +76,7 @@ export const sourceLabels: Record<string, string> = {
 };
 
 
-const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed, layout = 'default' }: EventCardProps) => {
+const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed, layout = 'default', fillHeight = false }: EventCardProps) => {
   const navigate = useNavigate();
   const { isAttending: isAttendingFn, toggle: toggleAttending } = useAttending();
   const { ensureGroupChat } = useSocial();
@@ -229,27 +231,27 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // Pieces shared by both layouts. The feature layout keeps only the essentials:
   // no wishlist, share or group chat buttons, and one "Invite a friend" button.
   const feature = layout === 'feature';
-  // The feature card is dark sage with cream text, so it stands out from the cream cards.
+  // The feature card is dark sage with cream text, so it stands out from the grey-pink cards.
   const tone = feature
     ? {
         title: 'text-event-card',
         organiser: 'text-event-card/80',
         detail: 'text-event-card/90',
-        icon: 'text-[#FCEBCA]',
+        icon: 'text-blush',
         pill: 'bg-event-card/15 text-event-card',
         repeatPill: 'bg-event-card/15 text-event-card hover:bg-event-card/25',
         price: 'border border-event-card/40 bg-transparent text-event-card',
         secondary: 'bg-transparent border-event-card/70 text-event-card hover:bg-event-card/10 hover:text-event-card',
       }
     : {
-        title: 'text-primary-text',
+        title: 'text-espresso',
         organiser: 'text-sage-deep',
         detail: 'text-sage-deep',
         icon: 'text-primary-text',
         pill: 'bg-sage-deep text-event-card',
-        repeatPill: 'bg-primary/10 text-[#974B35] hover:bg-primary/20',
+        repeatPill: 'bg-primary/10 text-primary-text hover:bg-primary/20',
         price: 'border border-primary-text/30 bg-background text-primary-text',
-        secondary: 'bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text',
+        secondary: 'bg-blush border-primary-text text-primary-text hover:bg-blush hover:brightness-95 hover:text-primary-text',
       };
 
   // Vibe, inclusivity and price. On the photo the price sits on the right;
@@ -273,7 +275,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       {event.petFriendly && (
         <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-emerald-800 text-emerald-50">Pet friendly</span>
       )}
-      {/* Price (Figma option B): cream tag on the photo, right-aligned */}
+      {/* Price (Figma option B): grey-pink tag on the photo, right-aligned */}
       {price && (
         <span className={cn('flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold', onPhoto ? 'ml-auto bg-event-card text-primary-text' : tone.price)}>
           <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
@@ -283,9 +285,10 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     </>
   );
 
+  const pillCount = 1 + [event.womenOnly, event.lgbtqFriendly, event.petFriendly, price].filter(Boolean).length;
   const imagePills = (
-    // Image pills (Figma "pill: vibe"): sage fill, cream label, full pill
-    <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 flex-nowrap overflow-hidden [&>span]:shrink-0 [&>span]:whitespace-nowrap">
+    // Image pills (Figma "pill: vibe"): sage fill, cream label, full pill. They wrap, so the price is never cut off.
+    <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-2 [&>span]:shrink-0 [&>span]:whitespace-nowrap">
       {pillItems(true)}
     </div>
   );
@@ -528,6 +531,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       <EventDetailsModal
         event={event}
         open={detailsOpen}
+        onInvite={() => setInviteOpen(true)}
         onOpenChange={(o) => { setDetailsOpen(o); if (!o) { disarmCancel(); onDetailsClosed?.(); } }}
         isAttending={isAttending}
         cancelArmed={cancelArmed}
@@ -585,12 +589,25 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   return (
     <div
       ref={cardRef}
-      className="group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden"
+      className={cn(
+        'group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden',
+        fillHeight && 'flex h-full flex-col',
+      )}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Image / attendee photo carousel */}
-      <EventPhotoCarousel eventId={event.id} fallbackUrl={event.imageUrl} alt={event.title}>
+      <EventPhotoCarousel
+        eventId={event.id}
+        fallbackUrl={event.imageUrl}
+        alt={event.title}
+        // Out of the flow, so a tall image never makes the row taller.
+        className={cn(
+          fillHeight && 'shrink-0 grow [&>img]:absolute [&>img]:inset-0',
+          // Room for a second line of pills under the photo credit.
+          pillCount >= 3 && '[&_[data-credit]]:bottom-[84px]',
+        )}
+      >
         {/* No top pills: listing source, partner status and category are not shown on the card.
             Partners surface through the Featured section and carousel order; category is implied
             by the interest filter (onboarding or the sticky bar). */}
@@ -618,7 +635,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
                 </span>
               )}
               {isFull && (
-                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-destructive/10 text-destructive">Full</span>
+                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-blush text-primary-text">Full</span>
               )}
             </div>
           )}

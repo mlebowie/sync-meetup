@@ -64,7 +64,7 @@ const SuggestEventSection = () => {
               <button
                 type="button"
                 onClick={() => setState('idle')}
-                className="mt-2 inline-flex min-h-11 items-center rounded text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-2 inline-flex min-h-11 items-center rounded text-sm font-medium text-primary-text hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Suggest another
               </button>
@@ -112,7 +112,7 @@ const SuggestEventSection = () => {
                 type="submit"
                 variant="outline"
                 disabled={!link.trim() || state === 'sending'}
-                className="h-12 rounded-full px-6 text-base font-normal border-[#974B35] text-[#974B35] hover:bg-[#974B35]/10 hover:text-[#7A3C2A]"
+                className="h-12 rounded-full px-6 text-base font-normal border-primary-text text-primary-text hover:bg-primary-text/10 hover:text-primary-hover"
               >
                 {state === 'sending' ? 'Sending…' : 'Send suggestion'}
               </Button>

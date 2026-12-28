@@ -4,7 +4,7 @@ import type { PlatformWaitlist } from '@/lib/waitlist';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
-import { Star, MessageSquare, Heart, Quote, Instagram, Linkedin, Mail, Lock, MessageCircle, Forward, ExternalLink, Ticket } from 'lucide-react';
+import { Star, MessageSquare, Heart, Quote, Instagram, Linkedin, Mail, Lock, MessageCircle, Forward, ExternalLink, Ticket, UserPlus } from 'lucide-react';
 import { useWishlist } from '@/context/WishlistContext';
 import { cn } from '@/lib/utils';
 import { Calendar06, Clock01, Marker02 } from './icons/StratisIcons';
@@ -17,6 +17,7 @@ import { vibeMeta } from '@/lib/vibe';
 import { shareEvent } from '@/lib/shareEvent';
 import { startTime24 } from '@/lib/startTime';
 import { eventDayLabel } from '@/lib/eventDay';
+import { mapUrl } from '@/lib/mapUrl';
 
 /** "Meetup", "Eventbrite", "Lu.ma" or the site's name, for "Also on" links. */
 function platformName(url: string): string {
@@ -47,6 +48,8 @@ interface EventDetailsModalProps {
   /** Price shown on the photo, e.g. "€15" or "Free". */
   priceLabel?: string;
   onOpenGroupChat?: (event: Event) => void;
+  /** Opens "Invite friends" on top of the details. */
+  onInvite?: () => void;
   onParticipantClick?: (participant: Participant) => void;
   guest?: boolean;
 }
@@ -68,7 +71,7 @@ const sourceNames: Record<string, string> = {
 const SHOW_FRIEND_SCORE = false;
 
 const EventDetailsModal = ({
-  event, open, onOpenChange, isAttending, cancelArmed = false, onAttend, primaryLabel, full = false, waitlist = null, priceLabel, onOpenGroupChat, onParticipantClick, guest = false,
+  event, open, onOpenChange, isAttending, cancelArmed = false, onAttend, primaryLabel, full = false, waitlist = null, priceLabel, onOpenGroupChat, onInvite, onParticipantClick, guest = false,
 }: EventDetailsModalProps) => {
   // Browsing feeds curation: looking at an event in an interest you didn't pick counts
   // towards "Add it to your interests?" (counted when the details close).
@@ -86,6 +89,7 @@ const EventDetailsModal = ({
   const { friendScore, ratingCount, ratings } = useEventRatings();
   const wishlisted = isWishlisted(event.id);
   const org = event.organizer;
+  const map = mapUrl(event);
   // Only real comments left on the "Would you bring a friend?" step after this event.
   const testimonials = ratings.filter(r => r.eventId === event.id && r.comment?.trim());
   const myName = getUserProfile()?.firstName?.trim() || 'A member';
@@ -206,10 +210,11 @@ const EventDetailsModal = ({
           {org && (
             <section>
               <h3 className="text-base md:text-lg font-bold leading-snug text-foreground mb-2">Hosted by</h3>
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-peach/60 border border-sage/40">
+              <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl bg-blush/60 border border-sage/40">
                 {org.avatar && (
-                  <button onClick={() => setOrgOpen(true)} className="shrink-0">
-                    <img src={org.avatar} alt={org.name} className="w-12 h-12 rounded-full object-cover hover:ring-2 hover:ring-primary transition" />
+                  // The name beside it is the same button, so keyboards and screen readers only meet it once.
+                  <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOrgOpen(true)} className="shrink-0">
+                    <img src={org.avatar} alt="" className="h-14 w-14 rounded-full bg-event-card object-cover transition hover:ring-2 hover:ring-primary" />
                   </button>
                 )}
                 <div className="flex-1 min-w-0">
@@ -235,30 +240,6 @@ const EventDetailsModal = ({
                         <Mail className="h-4 w-4" />
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isAttending || !onOpenGroupChat) {
-                          toast({
-                            title: 'Attend to unlock the group chat',
-                            description: 'The event chat with the host and attendees opens once you RSVP.',
-                          });
-                          return;
-                        }
-                        onOpenGroupChat(event);
-                      }}
-                      aria-label={isAttending ? 'Open event group chat' : 'Attend to open group chat'}
-                      title={isAttending ? 'Message the host and attendees' : 'Attend to unlock the group chat'}
-                      className={cn(
-                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors',
-                        isAttending
-                          ? 'border-sage-deep text-sage-deep hover:bg-sage/20'
-                          : 'border-sage text-sage-deep opacity-60 cursor-not-allowed'
-                      )}
-                    >
-                      {isAttending ? <MessageSquare className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-                      Group chat
-                    </button>
                     {org.reviewCount > 0 && (
                       <span className="flex items-center gap-1 text-xs text-sage-deep">
                         <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
@@ -273,6 +254,25 @@ const EventDetailsModal = ({
                     View host profile →
                   </button>
                 </div>
+                {/* On the right; on phones, full width under the host. */}
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (!isAttending || !onOpenGroupChat) {
+                      toast({
+                        title: 'Attend to unlock the group chat',
+                        description: 'The event chat with the host and attendees opens once you RSVP.',
+                      });
+                      return;
+                    }
+                    onOpenGroupChat(event);
+                  }}
+                  title={isAttending ? 'Message the host and attendees' : 'Attend to unlock the group chat'}
+                  className={cn('h-10 w-full px-5 text-sm font-medium shadow-none sm:w-auto', !isAttending && 'opacity-60')}
+                >
+                  {!isAttending && <Lock className="mr-2 h-4 w-4" aria-hidden="true" />}
+                  Join group chat
+                </Button>
               </div>
             </section>
           )}
@@ -284,7 +284,16 @@ const EventDetailsModal = ({
               <Marker02 className="h-4 w-4 mt-0.5 text-primary-text shrink-0" />
               <div className="flex-1">
                 <p className="font-semibold">{event.location}</p>
-                <button className="text-sm font-semibold text-primary-text hover:underline mt-1">View on map</button>
+                {map && (
+                  <a
+                    href={map}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-sm font-semibold text-primary-text hover:underline mt-1"
+                  >
+                    View on map<span className="sr-only"> (opens in a new window)</span>
+                  </a>
+                )}
               </div>
             </div>
           </section>
@@ -331,6 +340,18 @@ const EventDetailsModal = ({
               ))}
             </div>
           </section>
+          )}
+
+          {onInvite && !guest && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 w-full bg-blush border-primary-text text-sm font-medium text-primary-text hover:bg-blush hover:text-primary-text hover:brightness-95"
+              onClick={onInvite}
+            >
+              <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+              Invite a friend
+            </Button>
           )}
         </div>
 

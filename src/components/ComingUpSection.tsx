@@ -249,6 +249,7 @@ const ComingUpCard = ({ event, onRemove }: CardProps) => {
       <EventDetailsModal
         event={event}
         open={detailsOpen}
+        onInvite={() => setInviteOpen(true)}
         onOpenChange={setDetailsOpen}
         isAttending={true}
         onAttend={handleCancel}

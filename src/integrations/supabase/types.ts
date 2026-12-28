@@ -300,6 +300,8 @@ export type Database = {
           show_on_home: boolean
           other_names: string[]
           neighbourhood: string | null
+          website_url: string | null
+          instagram: string | null
           created_at: string
         }
         Insert: {
@@ -317,6 +319,8 @@ export type Database = {
           show_on_home?: boolean
           other_names?: string[]
           neighbourhood?: string | null
+          website_url?: string | null
+          instagram?: string | null
           created_at?: string
         }
         Update: {
@@ -334,6 +338,8 @@ export type Database = {
           show_on_home?: boolean
           other_names?: string[]
           neighbourhood?: string | null
+          website_url?: string | null
+          instagram?: string | null
           created_at?: string
         }
         Relationships: []
@@ -797,9 +803,13 @@ export type Database = {
         Args: never
         Returns: number
       }
+      organizer_avatars: {
+        Args: never
+        Returns: { name: string; avatar_url: string }[]
+      }
       community_partners: {
         Args: never
-        Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[] }[]
+        Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[]; logo_url: string | null; photo_url: string | null; website_url: string | null; instagram: string | null }[]
       }
       clear_upcoming_series_dates: {
         Args: { _after: string; _series_key: string }

@@ -65,7 +65,7 @@ const PlanIdeas = ({
         <button
           type="button"
           onClick={() => onPick(planInvite(ev))}
-          className="min-h-11 shrink-0 rounded px-3 text-sm font-medium text-[#974B35] hover:text-[#7A3C2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-h-11 shrink-0 rounded px-3 text-sm font-medium text-primary-text hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Suggest
         </button>
@@ -360,7 +360,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                       <div className="min-w-0 flex-1">
                         <p className={`text-sm truncate ${db.connections.get(id)?.unread ? 'font-semibold' : ''}`}>{p.name}</p>
                         {rowDaysLeft ? (
-                          <p className="text-[11px] font-medium text-[#974B35] truncate">Make a plan · {rowDaysLeft}</p>
+                          <p className="text-[11px] font-medium text-primary-text truncate">Make a plan · {rowDaysLeft}</p>
                         ) : last && (
                           <p className="text-[11px] text-muted-foreground truncate">
                             {formatDistanceToNowStrict(new Date(last.timestamp), { addSuffix: true })}
@@ -483,13 +483,13 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                         {me?.photo ? (
                           <img src={me.photo} alt="You" referrerPolicy="no-referrer" className="h-11 w-11 rounded-full object-cover ring-2 ring-background" />
                         ) : (
-                          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F6E2CF] text-sm font-semibold text-[#974B35] ring-2 ring-background">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blush text-sm font-semibold text-primary-text ring-2 ring-background">
                             {initials(`${me?.firstName ?? ''} ${me?.lastName ?? ''}`)}
                           </span>
                         )}
                         <img src={partner.avatar} alt={partner.name} className="h-11 w-11 rounded-full object-cover ring-2 ring-background" />
                       </div>
-                      <h3 className="mt-3 text-lg font-light tracking-[0.015em] text-[#974B35]">
+                      <h3 className="mt-3 text-lg font-light tracking-[0.015em] text-primary-text">
                         You and {firstName} tagged each other
                       </h3>
                       <p className="mt-1 text-xs text-muted-foreground">Only the two of you can see this chat.</p>
@@ -517,7 +517,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
 
                     <div className={`flex flex-col gap-2 ${revealItem}`} style={revealDelay(4)}>
                       <p className="text-xs font-semibold text-muted-foreground">Make a plan</p>
-                      <p className="text-xs font-medium text-[#974B35]">
+                      <p className="text-xs font-medium text-primary-text">
                         {daysLeft
                           ? `Within the week, while it's fresh. ${daysLeft}.`
                           : "It's been over a week. A quick hello still works."}

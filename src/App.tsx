@@ -22,6 +22,7 @@ import CheckIn from "./pages/CheckIn";
 import HostCheckIn from "./pages/HostCheckIn";
 import ReturnToRedirect from "./components/ReturnToRedirect";
 import CheckinOnboardingGate from "./components/CheckinOnboardingGate";
+import OnboardingGate from "./components/OnboardingGate";
 import WelcomeBack from "./pages/WelcomeBack";
 import AuthProfileSync from "./components/AuthProfileSync";
 import RequireProfile from "./components/RequireProfile";
@@ -60,6 +61,7 @@ const App = () => (
                 <InterestNudge />
               <BrowserRouter>
                 <ReturnToRedirect />
+                <OnboardingGate />
                 <CheckinOnboardingGate />
                 <Routes>
                   <Route path="/" element={<Index />} />

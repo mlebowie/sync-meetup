@@ -19,6 +19,7 @@ import { takeReturnTo } from '@/lib/returnTo';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { getDraftInterests } from '@/lib/onboarding';
 import { resetFilterTour } from '@/lib/filterTour';
 
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
@@ -27,7 +28,6 @@ const MAX_INTERESTS = 5;
 
 /**
  * Short sign-up (Figma "G3/G4"): interests (required) then account (required).
- * No personality quiz — that stays optional, from the homepage hero.
  * After Google sign-in (?via=google) the account already exists, so only the
  * interests step is shown.
  */
@@ -39,7 +39,7 @@ const Signup = () => {
   const intent = useMemo(() => getPendingIntent(), []);
 
   const [step, setStep] = useState<'interests' | 'account'>('interests');
-  const [interests, setInterests] = useState<string[]>([]);
+  const [interests, setInterests] = useState<string[]>(getDraftInterests);
   const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +51,8 @@ const Signup = () => {
     const now = new Date().toISOString();
     return { privacyAcceptedAt: now, ...(emailOptIn ? { emailOptInAt: now } : {}) };
   };
+  const needAdult = () =>
+    toast({ title: 'SYNC is for adults', description: 'Confirm you’re 18 or older to continue.', variant: 'destructive' });
   const needPrivacy = () =>
     toast({
       title: 'Agree to the privacy policy',
@@ -109,6 +111,10 @@ const Signup = () => {
       window.scrollTo({ top: 0 });
       return;
     }
+    if (!adult) {
+      needAdult();
+      return;
+    }
     if (!privacyAccepted) {
       needPrivacy();
       return;
@@ -144,7 +150,7 @@ const Signup = () => {
       return;
     }
     if (!adult) {
-      toast({ title: 'SYNC is for adults', description: 'Confirm you’re 18 or older to continue.', variant: 'destructive' });
+      needAdult();
       return;
     }
     if (!privacyAccepted) {
@@ -287,7 +293,11 @@ const Signup = () => {
             <div className="sticky bottom-0 mt-8 bg-background/95 pb-4 pt-3">
               {/* Signed up with Google: there is no account step, so the consent is asked here. */}
               {viaGoogle && (
-                <div className="mb-4">
+                <div className="mb-4 space-y-4">
+                  <label htmlFor="signup-google-adult" className="flex items-center gap-3 text-sm text-foreground">
+                    <Checkbox id="signup-google-adult" checked={adult} onCheckedChange={(v) => setAdult(v === true)} />
+                    I’m 18 or older
+                  </label>
                   <ConsentFields
                     idPrefix="signup-google"
                     privacyAccepted={privacyAccepted}

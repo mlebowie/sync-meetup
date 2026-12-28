@@ -12,12 +12,11 @@ interface Props {
   onToggleSearch?: () => void;
 }
 
-// Floating see-through beige pill with a dark sage outline and sage outline icons.
-// The page you're on is full sage with a small dot under it.
+// Floating solid sage pill with cream icons (5.4:1). The page you're on has a small dot under it.
 const item =
-  'relative flex h-12 w-12 items-center justify-center rounded-full text-[#586964]/60 transition-colors hover:text-[#586964]';
+  'relative flex h-12 w-12 items-center justify-center rounded-full text-[#FFF5E8] transition-colors hover:bg-[#FFF5E8]/10';
 const active =
-  "text-[#586964] after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-[#586964] after:content-['']";
+  "after:absolute after:bottom-0.5 after:h-1 after:w-1 after:rounded-full after:bg-[#FFF5E8] after:content-['']";
 
 /**
  * Members' bottom bar: home on the left, messages in the middle,
@@ -45,7 +44,7 @@ const BottomNav = ({ onOpenMessages, searchOpen = false, onToggleSearch }: Props
   return createPortal(
     <nav
       aria-label="Main"
-      className="fixed inset-x-3 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md lg:hidden [transform:translateZ(0)] rounded-full border-[1.5px] border-[#586964] bg-[#FCEBCA]/70 shadow-[0_8px_24px_-12px_rgba(46,58,54,0.35)] backdrop-blur-lg"
+      className="fixed inset-x-3 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md lg:hidden [transform:translateZ(0)] rounded-full bg-[#586964] shadow-[0_10px_28px_-4px_rgba(20,28,25,0.6),0_2px_8px_rgba(20,28,25,0.35),inset_0_1px_0_rgba(255,245,232,0.35),inset_0_0_0_1px_rgba(255,245,232,0.14)]"
     >
       {/* justify-evenly spaces the 48px tap areas; px-3 adds back the 12px each icon's tap area hides inside it,
           so the visible gaps between icons and the margins at both ends all come out the same width. */}
@@ -65,7 +64,7 @@ const BottomNav = ({ onOpenMessages, searchOpen = false, onToggleSearch }: Props
           {unreadChats > 0 && (
             <span
               aria-hidden
-              className="absolute top-1 right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#C1694F] text-white text-[10px] font-semibold leading-4 text-center"
+              className="absolute top-1 right-0.5 min-w-4 h-4 px-1 rounded-full bg-blush text-primary-text text-[10px] font-semibold leading-4 text-center"
             >
               {unreadChats > 9 ? '9+' : unreadChats}
             </span>

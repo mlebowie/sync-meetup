@@ -11,6 +11,7 @@ import {
   saveOrganizerBio,
 } from '@/lib/organizerProfiles';
 import HomePartnersList from './HomePartnersList';
+import PartnerPictures from './PartnerPictures';
 
 const BIO_MAX = 200;
 
@@ -82,15 +83,17 @@ export default function OrganizersPanel() {
       </p>
     );
 
+  const reload = async () => setProfiles(await loadOrganizerProfiles());
+
   return (
     <div className="space-y-4">
-      <HomePartnersList profiles={profiles} onAddDescription={addDescription} />
+      <HomePartnersList profiles={profiles} onAddDescription={addDescription} onPictureSaved={reload} />
       <h2 className="pt-4 text-lg font-semibold text-foreground">All organisers</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground max-w-prose">
           {profiles.length} organisers on SYNC{withoutBio ? `, ${withoutBio} without an About the host text` : ''}. Saving
           a text updates the organiser's upcoming events, and each new event gets it, unless the platform shows a different description: then the event
-          is flagged in Waiting for you to check.
+          is flagged in Waiting for you to check. Their profile picture shows beside their name in the event details.
         </p>
         <Input
           className="w-full sm:w-64"
@@ -115,6 +118,7 @@ export default function OrganizersPanel() {
                   <h3 className="font-semibold text-foreground">{p.organizer_name}</h3>
                   <span className="text-xs text-muted-foreground">Updated {dayLabel(p.updated_at)}</span>
                 </div>
+                <PartnerPictures name={p.organizer_name} profile={p} onSaved={reload} profileOnly />
                 <Textarea
                   id={`bio-${p.organizer_key}`}
                   aria-label={`About ${p.organizer_name}`}
