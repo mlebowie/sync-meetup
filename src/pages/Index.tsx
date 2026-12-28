@@ -17,6 +17,7 @@ import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectio
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
 import FeedSetupBanner from '@/components/FeedSetupBanner';
+import AboutYouBanner from '@/components/AboutYouBanner';
 import HomeTour from '@/components/HomeTour';
 import MemberStartSection from '@/components/MemberStartSection';
 import RecommendedSection from '@/components/RecommendedSection';
@@ -403,6 +404,7 @@ const Index = () => {
 
           {/* 0) First-run tutorial banner: only until the member's first event */}
           {!beenToAnEvent && <FeedSetupBanner interests={profileInterests} />}
+          <AboutYouBanner feedBannerPossible={!beenToAnEvent} />
           <HomeTour />
 
           {/* Sections added in /curate can sit before Happening today, or after any built-in section */}

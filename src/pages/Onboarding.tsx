@@ -1,30 +1,42 @@
-import { useMemo, useRef, useState } from 'react';
-import { pillField, primaryCta, revealDelay, revealItem, secondaryLink } from '@/lib/ctaStyles';
-import ConsentFields from '@/components/ConsentFields';
-import { prepareProfilePhoto } from '@/lib/profilePhoto';
-import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera } from 'lucide-react';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
+import ConsentFields from '@/components/ConsentFields';
+import OnboardingTour, { TOUR_LENGTH } from '@/components/OnboardingTour';
+import GoogleIcon from '@/components/GoogleIcon';
+import { TypeaheadSelect } from '@/components/TypeaheadSelect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { saveAccountProfile, syncProfileWithAccount } from '@/lib/authProfile';
+import { pillField, primaryCta, secondaryLink } from '@/lib/ctaStyles';
+import { resetFilterTour } from '@/lib/filterTour';
+import {
+  MAX_INTERESTS,
+  MIN_INTERESTS,
+  clearDraftInterests,
+  getDraftInterests,
+  missingAboutYou,
+  needsOnboarding,
+  saveDraftInterests,
+  setAboutYouReminder,
+} from '@/lib/onboarding';
+import { CITIES, CITY_NEIGHBORHOODS, NATIONALITIES, cityOfNeighbourhood, neighbourhoodOptions } from '@/lib/onboardingData';
+import { prepareProfilePhoto } from '@/lib/profilePhoto';
+import { takeReturnTo } from '@/lib/returnTo';
 import {
   INTEREST_GROUPS,
   ONBOARDING_INTERESTS,
-  SOCIAL_STYLE_DETAILS,
-  SocialPreferences,
   UserProfile,
   calculateAge,
   clearUserProfile,
-  determineSocialStyle,
+  getUserProfile,
   saveUserProfile,
 } from '@/lib/userProfile';
-import { useToast } from '@/hooks/use-toast';
-import { TypeaheadSelect } from '@/components/TypeaheadSelect';
-import { CITIES, CITY_NEIGHBORHOODS, NATIONALITIES, cityOfNeighbourhood, neighbourhoodOptions } from '@/lib/onboardingData';
 import { cn } from '@/lib/utils';
-import { supabase } from '@/integrations/supabase/client';
-import { resetFilterTour } from '@/lib/filterTour';
 
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -34,83 +46,225 @@ const maxDob = (() => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 })();
 
-const QUESTIONS = [
-  {
-    key: 'planning' as const,
-    prompt: 'How does your perfect weekend start?',
-    options: [
-      { value: 'spontaneous', label: 'Spontaneous & unplanned', detail: 'I decide when the mood strikes' },
-      { value: 'planned', label: 'A solid plan in place', detail: 'I like knowing what is ahead' },
-    ],
-  },
-  {
-    key: 'groupSetting' as const,
-    prompt: "What's the ideal group size for a night out?",
-    options: [
-      { value: 'intimate', label: 'Intimate & cosy', detail: 'Around 3–5 people' },
-      { value: 'lively', label: 'Lively & bustling', detail: 'Around 10+ people' },
-    ],
-  },
-  {
-    key: 'connectionGoal' as const,
-    prompt: 'Walking into a room, you look for…',
-    options: [
-      { value: 'familiar', label: 'Familiar faces', detail: 'People I can catch up with' },
-      { value: 'new-people', label: 'New people', detail: 'Someone new to introduce myself to' },
-    ],
-  },
-] as const;
+type Step = 'interests' | 'account' | 'about' | 'tour';
+const STEPS: Step[] = ['interests', 'account', 'about', 'tour'];
+const heading = 'font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground focus:outline-none sm:text-4xl';
 
+/**
+ * Onboarding, the same for everyone: interests, account, about you (can be skipped), a short tour
+ * of how SYNC works. The account is created at step two, so nothing is lost if someone leaves after that.
+ * New Google members come back here from the home page (OnboardingGate) to add their date of birth and
+ * consent. /onboarding?step=about shows only "About you", from the reminder on Home.
+ */
 const Onboarding = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [params] = useSearchParams();
+  const aboutOnly = params.get('step') === 'about';
   const fileRef = useRef<HTMLInputElement>(null);
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Partial<SocialPreferences>>({});
-  const [interests, setInterests] = useState<string[]>([]);
-  const [photo, setPhoto] = useState<string>();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+
+  const [ready, setReady] = useState(DEMO_MODE);
+  const [step, setStep] = useState<Step>('interests');
+  // The account already exists (signed in with Google): ask only for what Google doesn't share.
+  const [viaGoogle, setViaGoogle] = useState(false);
+  // The profile as saved so far, once there is an account.
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [tourIndex, setTourIndex] = useState(0);
+
+  const [interests, setInterests] = useState<string[]>(getDraftInterests);
   const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [dob, setDob] = useState('');
-  const [location, setLocation] = useState('');
-  const [neighborhood, setNeighborhood] = useState('');
-  const [nationality, setNationality] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  // The "Find your flow" quiz is optional: skipping it goes straight to interests, with no social style saved.
-  const [skippedQuiz, setSkippedQuiz] = useState(false);
-  // Required GDPR consent before an account is created.
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
-  // Optional: emails about the test (new features, short feedback requests). Off unless ticked.
+  // Optional emails. Off unless ticked.
   const [emailOptIn, setEmailOptIn] = useState(false);
 
-  const completePreferences = answers.planning && answers.groupSetting && answers.connectionGoal
-    ? answers as SocialPreferences
-    : undefined;
-  const socialStyle = completePreferences ? determineSocialStyle(completePreferences) : undefined;
-  const styleDetails = socialStyle ? SOCIAL_STYLE_DETAILS[socialStyle] : undefined;
-  const currentQuestion = step < QUESTIONS.length ? QUESTIONS[step] : undefined;
+  const [photo, setPhoto] = useState<string>();
+  const [lastName, setLastName] = useState('');
+  const [nationality, setNationality] = useState('');
+  const [location, setLocation] = useState('Porto');
+  const [neighborhood, setNeighborhood] = useState('');
 
-  const interestsById = useMemo(
-    () => new Map(ONBOARDING_INTERESTS.map(interest => [interest.id, interest])),
-    [],
-  );
+  const interestsById = useMemo(() => new Map(ONBOARDING_INTERESTS.map(i => [i.id, i])), []);
 
-  const leaveOnboarding = () => {
-    clearUserProfile();
-    navigate('/', { replace: true });
+  const startAbout = (p: UserProfile) => {
+    setProfile(p);
+    setPhoto(p.photo);
+    setLastName(p.lastName ?? '');
+    setNationality(p.nationality ?? '');
+    setLocation(p.location || 'Porto');
+    setNeighborhood(p.neighborhood ?? '');
+    setStep('about');
+  };
+
+  // Where to start: guests at interests, new Google members where they left off, members go home.
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (user) {
+        const current = getUserProfile() ?? (await syncProfileWithAccount(user));
+        if (cancelled) return;
+        if (needsOnboarding(user, current)) {
+          setViaGoogle(true);
+          setProfile(current);
+          if (getDraftInterests().length >= MIN_INTERESTS) setStep('account');
+        } else if (aboutOnly) {
+          startAbout(current);
+        } else {
+          navigate('/', { replace: true });
+          return;
+        }
+      }
+      if (!cancelled) setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Only on arrival: creating the account during the flow must not send them away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Each step starts at the top, with focus on its heading for screen readers.
+  useEffect(() => {
+    if (!moved.current) return;
+    window.scrollTo({ top: 0 });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const goTo = (next: Step) => {
+    moved.current = true;
+    setStep(next);
   };
 
   const toggleInterest = (id: string) => {
-    setInterests(previous => {
-      if (previous.includes(id)) return previous.filter(value => value !== id);
-      if (previous.length >= 5) {
-        toast({ title: 'Choose up to five', description: 'Remove one interest before adding another.' });
-        return previous;
-      }
-      return [...previous, id];
+    if (interests.includes(id)) setInterests(interests.filter(value => value !== id));
+    else if (interests.length < MAX_INTERESTS) setInterests([...interests, id]);
+  };
+
+  const continueFromInterests = () => {
+    if (interests.length < MIN_INTERESTS) {
+      toast({ title: 'Choose at least three', description: 'Three to five interests help us make useful recommendations.' });
+      return;
+    }
+    saveDraftInterests(interests);
+    goTo('account');
+  };
+
+  const continueWithGoogle = async () => {
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
     });
+    if (error) {
+      setBusy(false);
+      toast({ title: 'Google sign-in failed', description: error.message, variant: 'destructive' });
+    }
+    // On success the browser goes to Google, then home, then back here to finish.
+  };
+
+  const switchAccount = async () => {
+    await supabase.auth.signOut({ scope: 'local' });
+    clearUserProfile();
+    window.dispatchEvent(new Event('sync:profile-changed'));
+    setProfile(null);
+    setViaGoogle(false);
+  };
+
+  const submitAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!dob || (!viaGoogle && (!firstName.trim() || !email.trim() || !password))) {
+      toast({ title: 'A few more details', description: 'Fill in every field to continue.' });
+      return;
+    }
+    if (!viaGoogle && password.length < 8) {
+      toast({ title: 'Password too short', description: 'Use at least 8 characters.', variant: 'destructive' });
+      return;
+    }
+    if (!(calculateAge(dob) >= 18)) {
+      toast({ title: 'You must be at least 18', description: 'SYNC is for adults aged 18 and over.', variant: 'destructive' });
+      return;
+    }
+    if (!privacyAccepted) {
+      toast({ title: 'Please accept the privacy policy', description: 'Tick the box to agree to how SYNC handles your data.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    // When consent was given, so it can be shown later if asked (GDPR Art. 7(1)).
+    const consent = { privacyAcceptedAt: now, ...(emailOptIn ? { emailOptInAt: now } : {}) };
+    const consentMeta = { privacy_accepted_at: now, email_opt_in_at: emailOptIn ? now : null };
+
+    setBusy(true);
+    try {
+      let saved: UserProfile;
+      if (viaGoogle) {
+        const { data } = await supabase.auth.getSession();
+        const user = data.session?.user;
+        if (!user || !profile) {
+          toast({ title: 'Still signing you in', description: 'Give it a second, then try again.' });
+          return;
+        }
+        saved = { ...profile, dateOfBirth: dob, interests, onboardedAt: now, ...consent };
+        // The profile first: saving the consent makes the app reload the profile from the account.
+        const { error } = (await saveAccountProfile(user.id, saved))
+          ? await supabase.auth.updateUser({ data: consentMeta })
+          : { error: new Error('Check your connection and try again.') };
+        if (error) {
+          toast({ title: "Couldn't save your details", description: error.message, variant: 'destructive' });
+          return;
+        }
+        // Email sign-ups get this from the database when the profile is created; Google's already exists.
+        if (emailOptIn) await supabase.from('profiles').update({ email_weekly: true }).eq('id', user.id);
+        saveUserProfile(saved, { fromAccount: true });
+      } else {
+        saved = {
+          firstName: firstName.trim().slice(0, 60),
+          lastName: '',
+          email: email.trim().slice(0, 120),
+          dateOfBirth: dob,
+          location: 'Porto',
+          neighborhood: '',
+          nationality: '',
+          interests,
+          onboardedAt: now,
+          ...consent,
+        };
+        if (!DEMO_MODE) {
+          const { data, error } = await supabase.auth.signUp({
+            email: saved.email,
+            password,
+            options: {
+              emailRedirectTo: window.location.origin,
+              data: { first_name: saved.firstName, ...consentMeta },
+            },
+          });
+          if (error) {
+            toast({ title: 'Could not create your account', description: error.message, variant: 'destructive' });
+            return;
+          }
+          if (!data.session) {
+            // Only if email confirmation is switched on: the account needs the link in the inbox.
+            toast({ title: 'Check your email', description: `We sent a confirmation link to ${saved.email}.` });
+          }
+        }
+        saveUserProfile(saved); // also saves to the account
+      }
+      setPassword('');
+      clearDraftInterests();
+      setAboutYouReminder(true); // cleared once the details are in
+      moved.current = true;
+      startAbout(saved);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handlePhoto = async (file?: File) => {
@@ -126,354 +280,179 @@ const Onboarding = () => {
     }
   };
 
-  const next = () => {
-    if (currentQuestion && !answers[currentQuestion.key]) return;
-    if (step === 4 && interests.length < 3) {
-      toast({ title: 'Choose at least three', description: 'Three to five interests help us make useful recommendations.' });
-      return;
-    }
-    setStep(previous => Math.min(previous + 1, 6));
+  const goHome = () => {
+    if (!aboutOnly) resetFilterTour();
+    window.dispatchEvent(new Event('sync:profile-changed'));
+    navigate(takeReturnTo() ?? '/', { replace: true });
   };
 
-  const handleSubmit = async (event: React.FormEvent) => {
+  const afterAbout = () => (aboutOnly ? goHome() : goTo('tour'));
+
+  const saveAbout = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!photo || !firstName || !lastName || !email || !password || !dob || !location || !neighborhood || !nationality) {
-      toast({ title: 'A few more details', description: 'Complete every required field to create your profile.' });
-      return;
-    }
-    if (!privacyAccepted) {
-      toast({ title: 'Please accept the privacy policy', description: 'Tick the box to agree to how SYNC handles your data.' });
-      return;
-    }
-    if (password.length < 8) {
-      toast({ title: 'Password too short', description: 'Use at least 8 characters.', variant: 'destructive' });
-      return;
-    }
-    if (calculateAge(dob) < 18) {
-      toast({ title: 'You must be at least 18', description: 'SYNC is for adults aged 18 and over.', variant: 'destructive' });
-      return;
-    }
-
-    const profile: UserProfile = {
-      firstName: firstName.trim().slice(0, 60),
-      lastName: lastName.trim().slice(0, 60),
-      email: email.trim().slice(0, 120),
-      dateOfBirth: dob,
-      location: location.trim().slice(0, 80),
-      neighborhood: neighborhood.trim().slice(0, 80),
-      nationality: nationality.trim().slice(0, 60),
+    if (!profile) return;
+    const next: UserProfile = {
+      ...profile,
       photo,
-      interests,
-      socialPreferences: skippedQuiz ? undefined : completePreferences,
-      socialStyle: skippedQuiz ? undefined : socialStyle,
-      onboardedAt: new Date().toISOString(),
-      // When consent was given, so it can be shown later if asked (GDPR Art. 7(1)).
-      privacyAcceptedAt: new Date().toISOString(),
-      // Only when ticked, with when it was given, so it can be shown later and withdrawn.
-      ...(emailOptIn ? { emailOptInAt: new Date().toISOString() } : {}),
+      lastName: lastName.trim().slice(0, 60),
+      nationality: nationality.trim().slice(0, 60),
+      location: location.trim().slice(0, 80) || 'Porto',
+      neighborhood: neighborhood.trim().slice(0, 80),
     };
-
-    if (DEMO_MODE) {
-      // Demo mode: the profile stays on this device and no account is created on the server.
-      try {
-        saveUserProfile(profile);
-      } catch {
-        toast({ title: 'Could not save your profile', description: 'Try a different photo.', variant: 'destructive' });
-        return;
-      }
-      resetFilterTour();
-      window.dispatchEvent(new Event('sync:profile-changed'));
-      toast({ title: `Welcome, ${profile.firstName}!`, description: 'Your recommendations are ready.' });
-      navigate('/', { replace: true });
+    try {
+      saveUserProfile(next); // also saves to the account
+    } catch {
+      toast({ title: 'Could not save your profile', description: 'Try a different photo.', variant: 'destructive' });
       return;
     }
-
-    setSubmitting(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: profile.email,
-      password,
-      options: {
-        emailRedirectTo: window.location.origin,
-        data: {
-          first_name: profile.firstName,
-          last_name: profile.lastName,
-          privacy_accepted_at: profile.privacyAcceptedAt,
-          email_opt_in_at: profile.emailOptInAt ?? null,
-        },
-      },
-    });
-    setSubmitting(false);
-    if (error) {
-      toast({ title: 'Could not create your account', description: error.message, variant: 'destructive' });
-      return;
-    }
-
-    saveUserProfile(profile);
-    resetFilterTour();
-    if (!data.session) {
-      // Email confirmation is on: the account exists but needs the link in the inbox.
-      toast({ title: 'Check your email', description: `We sent a confirmation link to ${profile.email}.` });
-    } else {
-      toast({ title: `Welcome, ${profile.firstName}!`, description: 'Your recommendations are ready.' });
-    }
-    navigate('/', { replace: true });
+    setProfile(next);
+    setAboutYouReminder(!!missingAboutYou(next));
+    afterAbout();
   };
 
-  // Progress runs across every onboarding step: three questions, result, interests, how connections work, profile.
-  const flowProgress = [14, 29, 43, 57, 71, 86, 100][step] ?? 100;
-  const flowTop = (
-    <>
-      <header className="mb-6 flex justify-center">
-        {/* The wordmark takes people home, as "Return home" used to. */}
-        <button
-          type="button"
-          onClick={leaveOnboarding}
-          aria-label="SYNC, return home"
-          className="rounded-md p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <img src={syncWordmark} alt="" className="h-8 w-auto" />
-        </button>
-      </header>
+  if (!ready) return <main className="min-h-screen bg-background" aria-busy="true" />;
 
-      <div
-        className="mb-10 h-2 overflow-hidden rounded-full bg-[#ECE7DC]"
-        role="progressbar"
-        aria-label="Onboarding progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={flowProgress}
-      >
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-          style={{ width: `${flowProgress}%` }}
-        />
-      </div>
-    </>
-  );
-
-  const back = () => {
-    // Back from interests after skipping the quiz returns to its first question.
-    if (step === 4 && skippedQuiz) {
-      setSkippedQuiz(false);
-      setStep(0);
-      return;
-    }
-    setStep(previous => previous - 1);
-  };
-
-  const skipQuiz = () => {
-    setSkippedQuiz(true);
-    setStep(4);
-  };
-
-  const backLink = (
-    <button
-      type="button"
-      onClick={back}
-      className={secondaryLink}
-    >
-      Back
-    </button>
-  );
-
-  // The three "Find your flow" questions and the result screen use their own design.
-  if (step <= 3) {
-    const choose = (key: (typeof QUESTIONS)[number]['key'], value: string) =>
-      setAnswers(previous => ({ ...previous, [key]: value }));
-
-    // Arrow keys move between answers, like a native radio group.
-    const onRadioKey = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-      if (!currentQuestion) return;
-      const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'];
-      if (!keys.includes(event.key)) return;
-      event.preventDefault();
-      const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1;
-      const count = currentQuestion.options.length;
-      const nextIndex = (index + delta + count) % count;
-      choose(currentQuestion.key, currentQuestion.options[nextIndex].value);
-      const group = event.currentTarget.parentElement;
-      (group?.children[nextIndex] as HTMLElement | undefined)?.focus();
-    };
-
-
-    return (
-      <main className="min-h-screen bg-[#FCFAF3] font-sans text-[#57514D]">
-        <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
-          {flowTop}
-
-          <section aria-live="polite">
-            {currentQuestion && (
-              <div key={currentQuestion.key} className="animate-fade-in">
-                <p className="text-center text-sm leading-5 text-primary-text">Question {step + 1} of 3</p>
-                <h1 id="flow-question" className="mt-2 text-center font-display text-[22px] font-light tracking-[0.015em] leading-7 sm:text-[44px] sm:leading-[52px] text-primary-text">
-                  {currentQuestion.prompt}
-                </h1>
-                <div role="radiogroup" aria-labelledby="flow-question" className="mt-8 flex flex-col gap-3">
-                  {currentQuestion.options.map((option, index) => {
-                    const value = answers[currentQuestion.key];
-                    const selected = value === option.value;
-                    // Only one answer is in the tab order: the chosen one, or the first.
-                    const tabbable = selected || (!value && index === 0);
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        tabIndex={tabbable ? 0 : -1}
-                        onClick={() => choose(currentQuestion.key, option.value)}
-                        onKeyDown={event => onRadioKey(event, index)}
-                        className={cn(
-                          // Selected: sage at 80% (as on every selection in SYNC); no radio circle.
-                          'flex w-full items-center rounded-[20px] p-5 sm:p-6 text-left shadow-[0_2px_12px_-4px_rgba(49,35,27,0.10)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                          selected ? 'bg-[#9EAFAB]/80' : 'bg-white',
-                        )}
-                      >
-                        {/* Label only: the answers are short enough to stand on their own. */}
-                        <span className={cn('flex-1 text-base font-bold', selected ? 'text-[#1F110C]' : 'text-[#57514D]')}>{option.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-8 flex w-full flex-col items-center">
-                  <Button type="button" onClick={next} disabled={!answers[currentQuestion.key]} className={primaryCta}>
-                    Next
-                  </Button>
-                  {step > 0 && backLink}
-                  {step === 0 && (
-                    <button
-                      type="button"
-                      onClick={skipQuiz}
-                      className={secondaryLink}
-                    >
-                      Skip
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {step === 3 && styleDetails && (
-              <div className="animate-fade-in text-center">
-                <p className="text-sm leading-5 text-primary-text">Your starting point</p>
-                <h1 className="mt-2 font-display text-[22px] font-light tracking-[0.015em] leading-7 sm:text-[44px] sm:leading-[52px] text-primary-text">{styleDetails.name}</h1>
-                <p className="mx-auto mt-6 max-w-md text-base leading-6 text-[#57514D]">{styleDetails.description}</p>
-                <div className="mt-8 flex w-full flex-col items-center">
-                  <Button type="button" onClick={next} className={primaryCta}>
-                    Choose interests
-                  </Button>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-      </main>
-    );
-  }
+  // The tour's screens share the last quarter of the bar.
+  const progress = Math.round(((STEPS.indexOf(step) + (step === 'tour' ? (tourIndex + 1) / TOUR_LENGTH : 1)) / STEPS.length) * 100);
 
   return (
     <main className="min-h-screen bg-[#FCFAF3] font-sans text-[#57514D]">
       <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
-        {flowTop}
-
-        <section aria-live="polite">
-          {step === 4 && (
-            <div className="animate-fade-in">
-              <div className="mb-7 text-center">
-                <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">Choose 3–5 interests</h1>
-                <p className="mt-3 text-sm text-muted-foreground">Personalise your home feed with events you actually want to go to.</p>
-                <p className="mt-1 text-sm text-muted-foreground">You can change them any time in your profile.</p>
-              </div>
-              <div className="space-y-6">
-                {INTEREST_GROUPS.map(group => (
-                  <fieldset key={group.label}>
-                    {/* Same size as the interest pills (15px). */}
-                    <legend className="mb-2.5 text-[15px] font-semibold uppercase text-muted-foreground">{group.label}</legend>
-                    <div className="flex flex-wrap gap-2">
-                      {group.interestIds.map(id => {
-                        const interest = interestsById.get(id);
-                        if (!interest) return null;
-                        const selected = interests.includes(id);
-                        return (
-                          // Larger than the app's small tags so they read well next to the 16px buttons;
-                          // selected fills sage at 80%.
-                          <Button
-                            key={id}
-                            type="button"
-                            variant="tag"
-                            size="tag"
-                            className={cn(
-                              'h-10 gap-1.5 px-4 text-[15px]',
-                              selected && 'bg-[#9EAFAB]/80 text-[#1F110C] hover:bg-[#9EAFAB]/80 hover:text-[#1F110C]',
-                            )}
-                            onClick={() => toggleInterest(id)}
-                            disabled={!selected && interests.length >= 5}
-                            aria-pressed={selected}
-                          >
-                            <span aria-hidden="true">{interest.icon}</span>{interest.label}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                ))}
-              </div>
-              <p className="mt-6 text-center text-sm font-medium text-primary">{interests.length} of 5 selected</p>
-            </div>
+        <header className="mb-6 flex justify-center">
+          {viaGoogle && step !== 'about' && step !== 'tour' ? (
+            // The account isn't finished yet, so home would only bring them back here.
+            <img src={syncWordmark} alt="SYNC" className="m-1 h-8 w-auto" />
+          ) : (
+            <button
+              type="button"
+              onClick={() => (profile ? goHome() : navigate('/', { replace: true }))}
+              aria-label="SYNC, go to the home page"
+              className="rounded-md p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <img src={syncWordmark} alt="" className="h-8 w-auto" />
+            </button>
           )}
+        </header>
 
-          {/* How connections work: the two ideas (connections, your private tags), before the profile. */}
-          {step === 5 && (
-            <div className="animate-fade-in">
-              <div className="mb-8 text-center">
-                <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">
-                  Connect with new people
-                </h1>
-              </div>
-              <ol className="mx-auto max-w-md space-y-6">
-                {[
-                  'Attend your first event.',
-                  'Tag the people you spoke and connected with in person.',
-                  'If they tag you back, a conversation unlocks and you can make plans to meet again.',
-                ].map((line, i) => (
-                  // Gentle reveal: the lines arrive one after another.
-                  <li key={line} className={`flex gap-4 ${revealItem}`} style={revealDelay(i)}>
-                    <span className="w-6 shrink-0 text-right text-2xl font-light leading-7 text-primary-text">{i + 1}</span>
-                    <span className="text-base leading-7 text-foreground">{line}</span>
-                  </li>
-                ))}
-              </ol>
+        {!(aboutOnly && step === 'about') && (
+          <div
+            className="mb-10 h-2 overflow-hidden rounded-full bg-[#ECE7DC]"
+            role="progressbar"
+            aria-label="Onboarding progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        )}
+
+        {step === 'interests' && (
+          <section className="animate-fade-in">
+            <div className="mb-7 text-center">
+              <h1 ref={headingRef} tabIndex={-1} className={heading}>Choose 3–5 interests</h1>
+              <p className="mt-3 text-sm text-muted-foreground">Personalise your home feed with events you actually want to go to.</p>
+              <p className="mt-1 text-sm text-muted-foreground">You can change them any time in your profile.</p>
             </div>
-          )}
+            <div className="space-y-6">
+              {INTEREST_GROUPS.map(group => (
+                <fieldset key={group.label}>
+                  {/* Same size as the interest pills (15px). */}
+                  <legend className="mb-2.5 text-[15px] font-semibold uppercase text-muted-foreground">{group.label}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {group.interestIds.map(id => {
+                      const interest = interestsById.get(id);
+                      if (!interest) return null;
+                      const selected = interests.includes(id);
+                      return (
+                        // Larger than the app's small tags so they read well next to the 16px buttons;
+                        // selected fills sage at 80%.
+                        <Button
+                          key={id}
+                          type="button"
+                          variant="tag"
+                          size="tag"
+                          className={cn(
+                            'h-10 gap-1.5 px-4 text-[15px]',
+                            selected && 'bg-[#9EAFAB]/80 text-[#1F110C] hover:bg-[#9EAFAB]/80 hover:text-[#1F110C]',
+                          )}
+                          onClick={() => toggleInterest(id)}
+                          disabled={!selected && interests.length >= MAX_INTERESTS}
+                          aria-pressed={selected}
+                        >
+                          <span aria-hidden="true">{interest.icon}</span>{interest.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <p className="mt-6 text-center text-sm font-medium text-primary" aria-live="polite">{interests.length} of 5 selected</p>
+            <div className="mt-8 flex w-full flex-col items-center">
+              <Button type="button" onClick={continueFromInterests} className={primaryCta}>
+                Next
+              </Button>
+            </div>
+          </section>
+        )}
 
-          {step === 6 && (
-            <form id="profile-form" onSubmit={handleSubmit} className="animate-fade-in space-y-7">
-              <div className="text-center">
-                <h1 className="font-display text-[22px] leading-7 font-light tracking-[0.015em] text-foreground sm:text-4xl">Create your profile</h1>
-                <p className="mt-3 text-sm text-muted-foreground">Tell people who they will be meeting in Porto.</p>
-              </div>
+        {step === 'account' && (
+          <section className="mx-auto max-w-md animate-fade-in">
+            <div className="mb-7 text-center">
+              <h1 ref={headingRef} tabIndex={-1} className={heading}>
+                {viaGoogle ? 'Almost there' : 'Create your account'}
+              </h1>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {viaGoogle ? 'Two last details and your account is ready.' : 'Keep your events, chats and connections in one place.'}
+              </p>
+            </div>
 
-              <div className="flex items-center gap-5 rounded-[20px] bg-white p-6 shadow-[0_2px_12px_-4px_rgba(49,35,27,0.10)]">
-                <Button type="button" variant="outline" size="icon" onClick={() => fileRef.current?.click()} className="h-20 w-20 shrink-0 overflow-hidden border-dashed" aria-label="Upload profile photo">
-                  {photo ? <img src={photo} alt="Profile preview" className="h-full w-full object-cover" /> : <Camera className="h-6 w-6 text-muted-foreground" />}
+            {!viaGoogle && !DEMO_MODE && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 w-full rounded-full bg-transparent text-base font-normal"
+                  onClick={continueWithGoogle}
+                  disabled={busy}
+                >
+                  <GoogleIcon />
+                  <span className="ml-2">Continue with Google</span>
                 </Button>
-                <div>
-                  <Label>Profile photo <span className="text-destructive">*</span></Label>
-                  <p className="mt-1 text-sm text-muted-foreground">Upload a high-resolution photo of you. No avatars allowed.</p>
-                  <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => fileRef.current?.click()}>{photo ? 'Change photo' : 'Upload photo'}</Button>
-                  <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={event => handlePhoto(event.target.files?.[0])} />
+                <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />
+                  or continue with email
+                  <span className="h-px flex-1 bg-border" />
                 </div>
-              </div>
+              </>
+            )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div><Label htmlFor="firstName">First name *</Label><Input className={pillField} id="firstName" value={firstName} onChange={event => setFirstName(event.target.value)} maxLength={60} required /></div>
-                <div><Label htmlFor="lastName">Last name *</Label><Input className={pillField} id="lastName" value={lastName} onChange={event => setLastName(event.target.value)} maxLength={60} required /></div>
-                <div><Label htmlFor="email">Email address *</Label><Input className={pillField} id="email" type="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={120} required /></div>
-                <div><Label htmlFor="password">Password *</Label><Input className={pillField} id="password" type="password" value={password} onChange={event => setPassword(event.target.value)} minLength={8} autoComplete="new-password" required /><p className="mt-1 text-xs text-muted-foreground">At least 8 characters.</p></div>
-                <div><Label htmlFor="dob">Date of birth *</Label><Input className={pillField} id="dob" type="date" value={dob} onChange={event => setDob(event.target.value)} max={maxDob} required /><p className="mt-1 text-xs text-muted-foreground">You must be 18 or older.</p></div>
-                <div><Label htmlFor="nationality">Nationality *</Label><TypeaheadSelect pill id="nationality" value={nationality} onChange={setNationality} placeholder="Type a nationality" options={NATIONALITIES.map(item => ({ value: item.name, label: item.name, leading: item.flag, sub: item.country, searchText: `${item.country} ${item.code}` }))} emptyText="No matching nationality" /></div>
-                <div><Label htmlFor="location">Location *</Label><TypeaheadSelect pill id="location" value={location} onChange={value => { setLocation(value); setNeighborhood(''); }} showChevron placeholder="Select a city" options={CITIES.map(city => ({ value: city, label: city }))} emptyText="No matching cities" /></div>
-                <div><Label htmlFor="neighborhood">Neighbourhood *</Label>{CITY_NEIGHBORHOODS[location] ? <TypeaheadSelect pill id="neighborhood" value={neighborhood} onChange={value => { setNeighborhood(value); const city = cityOfNeighbourhood(value); if (city && city !== location) setLocation(city); }} placeholder="Select a neighbourhood" {...neighbourhoodOptions(location)} emptyText="No matching neighbourhoods" /> : <Input className={pillField} id="neighborhood" value={neighborhood} onChange={event => setNeighborhood(event.target.value)} disabled={!location} required />}</div>
+            <form onSubmit={submitAccount} className="space-y-5" noValidate>
+              {!viaGoogle && (
+                <>
+                  <div>
+                    <Label htmlFor="firstName">First name</Label>
+                    <Input className={pillField} id="firstName" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={60} autoComplete="given-name" required />
+                  </div>
+                  <div>
+                    <Label htmlFor="email">Email address</Label>
+                    <Input className={pillField} id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} maxLength={120} autoComplete="email" required />
+                  </div>
+                  <div>
+                    <Label htmlFor="password">Password</Label>
+                    <Input className={pillField} id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} autoComplete="new-password" aria-describedby="password-hint" required />
+                    <p id="password-hint" className="mt-1 text-xs text-muted-foreground">At least 8 characters.</p>
+                  </div>
+                </>
+              )}
+              <div>
+                <Label htmlFor="dob">Date of birth</Label>
+                <Input className={pillField} id="dob" type="date" value={dob} onChange={e => setDob(e.target.value)} max={maxDob} autoComplete="bday" aria-describedby="dob-hint" required />
+                <p id="dob-hint" className="mt-1 text-xs text-muted-foreground">You must be 18 or older. Other members don't see this.</p>
               </div>
 
               {/* Required privacy consent and the optional email opt-in, both unticked by default. */}
@@ -484,31 +463,79 @@ const Onboarding = () => {
                 emailOptIn={emailOptIn}
                 onEmailOptIn={setEmailOptIn}
               />
-            </form>
-          )}
-        </section>
 
-        {/* On the "Connect with new people" screen the actions arrive last, after the three lines. */}
-        <div
-          key={step}
-          className={`mt-8 flex w-full flex-col items-center ${step === 5 ? revealItem : ''}`}
-          style={step === 5 ? revealDelay(3) : undefined}
-        >
-          {step === 4 ? (
-            <Button type="button" onClick={next} className={primaryCta}>
-              Next
-            </Button>
-          ) : step === 5 ? (
-            <Button type="button" onClick={next} className={primaryCta}>
-              Add my details
-            </Button>
-          ) : (
-            <Button type="submit" form="profile-form" className={primaryCta} disabled={submitting}>
-              Finish onboarding
-            </Button>
-          )}
-          {backLink}
-        </div>
+              <div className="flex w-full flex-col items-center pt-3">
+                <Button type="submit" className={primaryCta} disabled={busy}>
+                  {viaGoogle ? 'Next' : 'Create account'}
+                </Button>
+                <button type="button" onClick={() => goTo('interests')} className={secondaryLink}>
+                  Back
+                </button>
+              </div>
+            </form>
+
+            <p className="mt-4 text-center text-sm text-muted-foreground">
+              {viaGoogle ? (
+                <>
+                  Signed in as {profile?.email}.{' '}
+                  <button type="button" onClick={switchAccount} className="font-medium text-primary hover:underline">
+                    Use a different account
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{' '}
+                  <Link to="/login" className="font-medium text-primary hover:underline">Log in</Link>
+                </>
+              )}
+            </p>
+          </section>
+        )}
+
+        {step === 'about' && (
+          <section className="mx-auto max-w-md animate-fade-in">
+            <div className="mb-7 text-center">
+              <h1 ref={headingRef} tabIndex={-1} className={heading}>About you</h1>
+              <p className="mt-3 text-sm text-muted-foreground">Help the people you meet recognise you.</p>
+            </div>
+
+            <form onSubmit={saveAbout} className="space-y-5">
+              <div className="flex flex-col items-center text-center">
+                <Button type="button" variant="outline" size="icon" onClick={() => fileRef.current?.click()} className="h-24 w-24 shrink-0 overflow-hidden rounded-full border-dashed p-0" aria-label={photo ? 'Change profile photo' : 'Upload profile photo'}>
+                  {photo ? <img src={photo} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <Camera className="h-6 w-6 text-muted-foreground" />}
+                </Button>
+                <button type="button" className={secondaryLink} onClick={() => fileRef.current?.click()}>{photo ? 'Change photo' : 'Upload photo'}</button>
+                <p className="text-sm text-muted-foreground">A clear photo of you. No avatars.</p>
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label="Profile photo file" onChange={e => handlePhoto(e.target.files?.[0])} />
+              </div>
+
+              <div>
+                <Label htmlFor="lastName">Last name</Label>
+                <Input className={pillField} id="lastName" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={60} autoComplete="family-name" />
+              </div>
+              <div>
+                <Label htmlFor="nationality">Nationality</Label>
+                <TypeaheadSelect pill id="nationality" value={nationality} onChange={setNationality} placeholder="Type a nationality" options={NATIONALITIES.map(item => ({ value: item.name, label: item.name, leading: item.flag, sub: item.country, searchText: `${item.country} ${item.code}` }))} emptyText="No matching nationality" />
+              </div>
+              <div>
+                <Label htmlFor="location">City</Label>
+                <TypeaheadSelect pill id="location" value={location} onChange={value => { setLocation(value); setNeighborhood(''); }} showChevron placeholder="Select a city" options={CITIES.map(city => ({ value: city, label: city }))} emptyText="No matching cities" />
+              </div>
+              <div>
+                <Label htmlFor="neighborhood">Neighbourhood</Label>
+                {CITY_NEIGHBORHOODS[location] ? <TypeaheadSelect pill id="neighborhood" value={neighborhood} onChange={value => { setNeighborhood(value); const city = cityOfNeighbourhood(value); if (city && city !== location) setLocation(city); }} placeholder="Select a neighbourhood" {...neighbourhoodOptions(location)} emptyText="No matching neighbourhoods" /> : <Input className={pillField} id="neighborhood" value={neighborhood} onChange={event => setNeighborhood(event.target.value)} disabled={!location} />}
+              </div>
+
+              <div className="flex w-full flex-col items-center pt-3">
+                <Button type="submit" className={primaryCta}>{aboutOnly ? 'Save' : 'Next'}</Button>
+                <button type="button" onClick={afterAbout} className={secondaryLink}>{aboutOnly ? 'Not now' : 'Skip for now'}</button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {/* How SYNC works, from ticket to chat: last, so it's fresh when they open their feed. */}
+        {step === 'tour' && <OnboardingTour index={tourIndex} onIndex={setTourIndex} onDone={goHome} />}
       </div>
     </main>
   );
