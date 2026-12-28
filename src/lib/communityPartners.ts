@@ -2,7 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Event } from '@/types/event';
 import { organizerKey } from '@/lib/organizerProfiles';
 
-/** A partner as the home page shows it: nothing private (links and settings stay in /curate). */
+/** A partner as the home page shows it: nothing private (ticket links and settings stay in /curate). */
 export interface CommunityPartner {
   name: string;
   bio: string | null;
@@ -13,6 +13,9 @@ export interface CommunityPartner {
   /** Added in /curate; the host card leaves out whichever is missing. */
   logo_url?: string | null;
   photo_url?: string | null;
+  website_url?: string | null;
+  /** The handle, without @. */
+  instagram?: string | null;
 }
 
 /** Partners that always have a pill on the home page; none until the migration has run. */
