@@ -13,29 +13,6 @@ import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { supabase } from '@/integrations/supabase/client';
 import { takeReturnTo } from '@/lib/returnTo';
 
-type SocialProvider = 'google' | 'apple' | 'microsoft';
-
-const AppleIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-    <path d="M17.05 12.54c-.03-2.84 2.32-4.2 2.42-4.27-1.32-1.93-3.37-2.19-4.1-2.22-1.74-.18-3.41 1.03-4.29 1.03-.89 0-2.25-1-3.7-.97-1.9.03-3.66 1.11-4.64 2.81-1.98 3.44-.51 8.53 1.42 11.32.94 1.37 2.06 2.9 3.54 2.84 1.42-.06 1.95-.92 3.67-.92 1.71 0 2.2.92 3.7.89 1.53-.03 2.5-1.39 3.43-2.77 1.08-1.58 1.53-3.11 1.55-3.19-.03-.02-2.97-1.14-3-4.52zM14.32 3.83c.78-.94 1.3-2.25 1.16-3.55-.1.04-2.17.44-3.84 2.18-.76.79-1.42 2.07-1.24 3.29.13.13.18.16 1.23.12 1.1-.04 2.14-.8 2.69-2.04z" />
-  </svg>
-);
-
-const MicrosoftIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-    <rect x="2" y="2" width="9.5" height="9.5" fill="#F25022" />
-    <rect x="12.5" y="2" width="9.5" height="9.5" fill="#7FBA00" />
-    <rect x="2" y="12.5" width="9.5" height="9.5" fill="#00A4EF" />
-    <rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#FFB900" />
-  </svg>
-);
-
-const SOCIAL_BUTTONS: { provider: SocialProvider; label: string; Icon: () => JSX.Element }[] = [
-  { provider: 'google', label: 'Google', Icon: GoogleIcon },
-  { provider: 'apple', label: 'Apple', Icon: AppleIcon },
-  { provider: 'microsoft', label: 'Microsoft', Icon: MicrosoftIcon },
-];
-
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
 const Login = () => {
@@ -43,7 +20,7 @@ const Login = () => {
   const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [socialBusy, setSocialBusy] = useState<SocialProvider | null>(null);
+  const [socialBusy, setSocialBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   // "Forgot password?": the card swaps to one email field that sends a reset link (/login?reset=1 opens it).
   const [searchParams] = useSearchParams();
@@ -112,19 +89,20 @@ const Login = () => {
     navigate(takeReturnTo() ?? '/', { replace: true });
   };
 
-  const handleSocial = async (provider: SocialProvider) => {
-    setSocialBusy(provider);
+  // Google is the only social sign-in switched on in Supabase (Authentication, Providers).
+  const continueWithGoogle = async () => {
+    setSocialBusy(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: provider === 'microsoft' ? 'azure' : provider,
+        provider: 'google',
         options: { redirectTo: window.location.origin },
       });
       if (error) {
         toast({ title: 'Sign-in failed', description: error.message });
       }
-      // On success the browser redirects to the provider, then back to the app.
+      // On success the browser redirects to Google, then back to the app.
     } finally {
-      setSocialBusy(null);
+      setSocialBusy(false);
     }
   };
 
@@ -199,26 +177,21 @@ const Login = () => {
           {/* Social sign-in needs Supabase OAuth set up; hidden in demo mode. */}
           {!DEMO_MODE && (
             <>
-            {/* One per line, the same size and shape as the Log in button, so they fit the card at any width. */}
-            <div className="flex flex-col gap-3">
-              {SOCIAL_BUTTONS.map(({ provider, label, Icon }) => (
-                <Button
-                  key={provider}
-                  type="button"
-                  variant="outline"
-                  className={fieldShape + ' text-base font-normal bg-transparent'}
-                  disabled={socialBusy !== null}
-                  onClick={() => handleSocial(provider)}
-                >
-                  {socialBusy === provider ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                  ) : (
-                    <Icon />
-                  )}
-                  <span className="ml-2">Continue with {label}</span>
-                </Button>
-              ))}
-            </div>
+            {/* The same size and shape as the Log in button. */}
+            <Button
+              type="button"
+              variant="outline"
+              className={fieldShape + ' text-base font-normal bg-transparent'}
+              disabled={socialBusy}
+              onClick={continueWithGoogle}
+            >
+              {socialBusy ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              ) : (
+                <GoogleIcon />
+              )}
+              <span className="ml-2">Continue with Google</span>
+            </Button>
 
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="h-px flex-1 bg-border" />
