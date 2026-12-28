@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { OrganizerProfile, organizerKey } from '@/lib/organizerProfiles';
+import PartnerPictures from './PartnerPictures';
 
 interface Partner {
   id: string;
@@ -19,10 +20,12 @@ interface Props {
   profiles: OrganizerProfile[];
   /** Opens the partner's description, creating their profile first if they have none. */
   onAddDescription: (name: string) => void;
+  /** A logo or photo was saved: load the profiles again. */
+  onPictureSaved: () => void;
 }
 
 /** SYNC's partners: who has a pill on the home page, where they meet, and who still needs a description. */
-export default function HomePartnersList({ profiles, onAddDescription }: Props) {
+export default function HomePartnersList({ profiles, onAddDescription, onPictureSaved }: Props) {
   const { toast } = useToast();
   const [partners, setPartners] = useState<Partner[]>([]);
 
@@ -42,7 +45,8 @@ export default function HomePartnersList({ profiles, onAddDescription }: Props) 
 
   if (!partners.some((p) => p.show_on_home !== undefined)) return null;
 
-  const hasBio = (name: string) => !!profiles.find((o) => o.organizer_key === organizerKey(name))?.bio?.trim();
+  const profileOf = (name: string) => profiles.find((o) => o.organizer_key === organizerKey(name));
+  const hasBio = (name: string) => !!profileOf(name)?.bio?.trim();
   const needsBio = (p: Partner) => !!p.show_on_home && !hasBio(p.name);
   // Missing descriptions first, then the rest of the home page, then partners without a pill.
   const rank = (p: Partner) => (needsBio(p) ? 0 : p.show_on_home ? 1 : 2);
@@ -53,8 +57,8 @@ export default function HomePartnersList({ profiles, onAddDescription }: Props) 
       <div>
         <h2 className="text-lg font-semibold text-foreground">Community partners</h2>
         <p className="text-sm text-muted-foreground max-w-prose">
-          Partners switched on always have a pill on the home page, even with nothing coming up. Their description and
-          where they meet show when someone picks them.
+          Partners switched on always have a pill on the home page, even with nothing coming up. Their description,
+          where they meet, logo and photo show when someone picks them. Check that everyone in a photo is happy to be shown.
         </p>
       </div>
       <ul className="divide-y rounded-xl border border-border bg-card px-4">
@@ -95,6 +99,7 @@ export default function HomePartnersList({ profiles, onAddDescription }: Props) 
               aria-label={`Show ${p.name} on the home page`}
               onCheckedChange={(v) => save(p.id, { show_on_home: v })}
             />
+            {p.show_on_home && <PartnerPictures name={p.name} profile={profileOf(p.name)} onSaved={onPictureSaved} />}
           </li>
         ))}
       </ul>

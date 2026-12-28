@@ -114,6 +114,8 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
       bio={profile?.bio ?? theirDates.find(e => e.organizer?.bio)?.organizer?.bio}
       dates={datesLine(theirDates)}
       neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(theirDates)}
+      logoUrl={profile?.logo_url}
+      photoUrl={profile?.photo_url}
       delay={deck ? 350 : 0}
     />
   );

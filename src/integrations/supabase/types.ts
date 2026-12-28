@@ -795,7 +795,7 @@ export type Database = {
       }
       community_partners: {
         Args: never
-        Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[] }[]
+        Returns: { name: string; bio: string | null; neighbourhood: string | null; other_names: string[]; logo_url: string | null; photo_url: string | null }[]
       }
       clear_upcoming_series_dates: {
         Args: { _after: string; _series_key: string }
