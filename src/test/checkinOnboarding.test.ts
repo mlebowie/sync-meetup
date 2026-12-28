@@ -1,30 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import {
-  SNOOZE_MS,
-  hoursLeftToTag,
-  isCheckinOnboardingSnoozed,
-  missingDetails,
-  snoozeCheckinOnboarding,
-  whenLabel,
-} from '@/lib/checkinOnboarding';
-
-const memoryStorage = () => {
-  const data = new Map<string, string>();
-  return {
-    getItem: (k: string) => data.get(k) ?? null,
-    setItem: (k: string, v: string) => void data.set(k, v),
-    removeItem: (k: string) => void data.delete(k),
-  };
-};
+import { hoursLeftToTag, missingDetails, missingDetailsLabel, whenLabel } from '@/lib/checkinOnboarding';
 
 describe('post-event onboarding', () => {
-  it('Later hides the tour until the next day', () => {
-    const s = memoryStorage();
-    const now = Date.parse('2026-12-21T20:00:00Z');
-    expect(isCheckinOnboardingSnoozed(s, now)).toBe(false);
-    snoozeCheckinOnboarding(s, now);
-    expect(isCheckinOnboardingSnoozed(s, now + 60_000)).toBe(true);
-    expect(isCheckinOnboardingSnoozed(s, now + SNOOZE_MS + 1)).toBe(false);
+  it('names the missing details in words', () => {
+    expect(missingDetailsLabel({ photo: true, nationality: true, neighborhood: true })).toBe('photo, nationality and neighbourhood');
+    expect(missingDetailsLabel({ photo: false, nationality: true, neighborhood: true })).toBe('nationality and neighbourhood');
+    expect(missingDetailsLabel({ photo: true, nationality: false, neighborhood: false })).toBe('photo');
   });
 
   it('counts whole hours left to tag, never below zero', () => {

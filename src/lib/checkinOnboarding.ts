@@ -19,12 +19,6 @@ export interface CheckinOnboardingEvent {
   checkedInCount: number;
 }
 
-type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-const SNOOZE_KEY = 'sync.checkinOnboardingSnooze.v1';
-/** "Later" hides the tour until the next day's visit. */
-export const SNOOZE_MS = 20 * 60 * 60 * 1000;
-
 export async function fetchPendingCheckinOnboarding(): Promise<CheckinOnboardingEvent | null> {
   const { data, error } = await supabase.rpc('pending_checkin_onboarding');
   if (error || !data?.length) return null;
@@ -42,36 +36,41 @@ export async function fetchPendingCheckinOnboarding(): Promise<CheckinOnboarding
   };
 }
 
-/** Marks the tour done for the signed-in member, so it never shows again on any device. */
+/**
+ * Whether Home should show the "finish your profile" banner: they've seen the tour and haven't
+ * closed the banner (migration 20261223150000_checkin_profile_nudge). The app also checks that
+ * at least one detail is still missing.
+ */
+export async function fetchProfileNudgeDue(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('checkin_profile_nudge');
+  return !error && data === true;
+}
+
+/** Closes the banner for good, on every device. */
+export async function dismissProfileNudge(): Promise<void> {
+  const { error } = await supabase.rpc('dismiss_profile_nudge');
+  if (error) console.warn('[profile nudge] could not save', error.message);
+}
+
+/** "Add your photo, nationality and neighbourhood": the missing details, in words. */
+export function missingDetailsLabel(missing: { photo: boolean; nationality: boolean; neighborhood: boolean }): string {
+  const parts = [
+    missing.photo && 'photo',
+    missing.nationality && 'nationality',
+    missing.neighborhood && 'neighbourhood',
+  ].filter(Boolean) as string[];
+  if (parts.length <= 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/**
+ * Marks the tour done for the signed-in member, so it never shows again on any device.
+ * Called when they reach the last step, or tap Later; any missing details are then left to the
+ * Home banner.
+ */
 export async function finishCheckinOnboarding(): Promise<void> {
   const { error } = await supabase.rpc('finish_checkin_onboarding');
   if (error) console.warn('[checkin onboarding] could not save', error.message);
-  clearSnooze();
-}
-
-export function snoozeCheckinOnboarding(storage: Storage = window.localStorage, now = Date.now()) {
-  try {
-    storage.setItem(SNOOZE_KEY, String(now));
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-export function isCheckinOnboardingSnoozed(storage: Storage = window.localStorage, now = Date.now()): boolean {
-  try {
-    const at = Number(storage.getItem(SNOOZE_KEY));
-    return Number.isFinite(at) && at > 0 && now - at < SNOOZE_MS;
-  } catch {
-    return false;
-  }
-}
-
-function clearSnooze(storage: Storage = window.localStorage) {
-  try {
-    storage.removeItem(SNOOZE_KEY);
-  } catch {
-    /* storage unavailable */
-  }
 }
 
 /** Whole hours left to tag people from the event, or 0 once the window has closed. */
