@@ -30,6 +30,7 @@ const EventCarousel = ({ events, onAttend, onParticipantClick, onOpenGroupChat, 
         >
           <EventCard
             event={e}
+            fillHeight={!!leading}
             onAttend={onAttend}
             onParticipantClick={onParticipantClick}
             onOpenGroupChat={onOpenGroupChat}

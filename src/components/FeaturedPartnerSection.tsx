@@ -12,6 +12,7 @@ import {
   loadCommunityPartners,
   neighbourhoodOf,
   partnerPills,
+  weeklyDay,
 } from '@/lib/communityPartners';
 import PartnerHostCard from './PartnerHostCard';
 import PartnerSelect from './PartnerSelect';
@@ -69,6 +70,8 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
   const isMobile = useIsMobile();
   const [showAll, setShowAll] = useState(false);
   const [partner, setPartner] = useState<string | null>(null);
+  /** Opened from "View upcoming dates": phones go straight to the events. */
+  const [toEvents, setToEvents] = useState(false);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const [listed, setListed] = useState<CommunityPartner[]>([]);
@@ -110,7 +113,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
   // On phones their events are swiped over the host card.
   const deck = isMobile && !!selected && partnerEvents.length > 0 && !(showAll && partnerEvents.length > 3);
 
-  const hostCardOf = (name: string, onOpen?: () => void) => {
+  const hostCardOf = (name: string, onOpen?: (toEvents: boolean) => void) => {
     const dates = eventsOfPartner(upcoming, name, listed);
     const profile = findPartner(name, listed);
     return (
@@ -118,35 +121,39 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
         key={name}
         name={name}
         bio={profile?.bio ?? dates.find(e => e.organizer?.bio)?.organizer?.bio}
-        dates={datesLine(dates)}
+        // Among all the partners, the button stands in for the number of dates.
+        dates={onOpen && dates.length > 0 ? weeklyDay(dates) : datesLine(dates)}
         neighbourhood={profile ? profile.neighbourhood : neighbourhoodOf(dates)}
         logoUrl={profile?.logo_url}
         photoUrl={profile?.photo_url}
         websiteUrl={profile?.website_url}
         instagram={profile?.instagram}
-        onOpen={onOpen}
+        onOpen={onOpen && (() => onOpen(false))}
+        onViewDates={onOpen && dates.length > 0 ? () => onOpen(true) : undefined}
       />
     );
   };
   const hostCard = selected && hostCardOf(selected);
 
   /** Picks a partner, or all of them. On phones, further down the section, brings the start of the new cards back into view. */
-  const pick = (name: string | null) => {
+  const pick = (name: string | null, events = false) => {
     setPartner(name);
+    setToEvents(events);
     const content = contentRef.current;
     if (isMobile && content && content.getBoundingClientRect().top < STUCK) content.scrollIntoView({ block: 'start' });
   };
 
-  /** From the photo or name on a card: the same as its pill. Focus stays here, as the button it was on goes away. */
-  const open = (name: string) => {
-    pick(name);
+  /** From the photo, name or button on a card: the same as its pill. Focus stays here, as the button it was on goes away. */
+  const open = (name: string, events: boolean) => {
+    pick(name, events);
     contentRef.current?.focus({ preventScroll: true });
   };
 
   const card = (e: Event) => (
-    <div key={e.id} id={`event-${e.id}`} className="scroll-mt-24">
+    <div key={e.id} id={`event-${e.id}`} className="h-full scroll-mt-24">
       <EventCard
         event={e}
+        fillHeight
         onAttend={onAttend}
         onParticipantClick={onParticipantClick}
         onOpenGroupChat={onOpenGroupChat}
@@ -220,7 +227,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
                     .slice(0, 2)
                     .map(e => e.imageUrl)}
                 >
-                  {hostCardOf(name, () => open(name))}
+                  {hostCardOf(name, events => open(name, events))}
                 </PartnerStack>
               </div>
             ))}
@@ -242,6 +249,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
             key={selected}
             host={hostCard}
             events={partnerEvents.map(card)}
+            startAtEvents={toEvents}
           />
         ) : (
           <EventCarousel

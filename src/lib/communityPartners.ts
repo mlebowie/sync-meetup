@@ -49,15 +49,20 @@ export const partnerPills = (withEvents: string[], partners: CommunityPartner[])
   return [...active, ...rest];
 };
 
-/** "6 upcoming dates · Every Saturday"; the day only when every date repeats weekly on it. */
-export const datesLine = (upcoming: Event[]): string => {
-  if (upcoming.length === 0) return 'No upcoming events right now';
-  const count = `${upcoming.length} upcoming ${upcoming.length === 1 ? 'date' : 'dates'}`;
+/** "Every Saturday", only when every date repeats weekly on that day. */
+export const weeklyDay = (upcoming: Event[]): string | null => {
   const days = new Set(
     upcoming.map(e => e.date.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'Europe/Lisbon' })),
   );
-  const weekly = days.size === 1 && upcoming.every(e => e.recurrence === 'weekly');
-  return weekly ? `${count} · Every ${[...days][0]}` : count;
+  return days.size === 1 && upcoming.every(e => e.recurrence === 'weekly') ? `Every ${[...days][0]}` : null;
+};
+
+/** "6 upcoming dates · Every Saturday". */
+export const datesLine = (upcoming: Event[]): string => {
+  if (upcoming.length === 0) return 'No upcoming events right now';
+  const count = `${upcoming.length} upcoming ${upcoming.length === 1 ? 'date' : 'dates'}`;
+  const day = weeklyDay(upcoming);
+  return day ? `${count} · ${day}` : count;
 };
 
 /** Where a partner meets when SYNC has no partner entry for them: worked out from their events. */

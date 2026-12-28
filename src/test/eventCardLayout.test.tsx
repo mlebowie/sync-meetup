@@ -44,6 +44,13 @@ const renderCard = (layout?: 'default' | 'feature') =>
   );
 
 describe('event card layouts', () => {
+  it('fills the height of its row only when asked', () => {
+    const { container, rerender } = render(<MemoryRouter><EventCard event={event} /></MemoryRouter>);
+    expect(container.firstElementChild!.className).not.toContain('h-full');
+    rerender(<MemoryRouter><EventCard event={event} fillHeight /></MemoryRouter>);
+    expect(container.firstElementChild!.className).toContain('h-full');
+  });
+
   it('the regular card shows the title, organiser, description, wishlist and share', () => {
     renderCard();
     expect(screen.getByText('Board games night', { selector: 'h3' })).toBeTruthy();
