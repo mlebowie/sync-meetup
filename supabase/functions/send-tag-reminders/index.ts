@@ -98,8 +98,9 @@ Deno.serve(async req => {
 
   // Push notifications go out whether or not emails are set up.
   const push = await sendTagPushes(db);
+  const chatFiles = await clearChatMedia(db);
 
-  if (!RESEND_API_KEY) return json({ sent: 0, push, skipped: 'RESEND_API_KEY is not set' });
+  if (!RESEND_API_KEY) return json({ sent: 0, push, chatFiles, skipped: 'RESEND_API_KEY is not set' });
 
   const contacts = await syncContacts(db);
 
@@ -229,7 +230,7 @@ Deno.serve(async req => {
   }
 
   return json({
-    contacts, due: due.length, sent, push,
+    contacts, due: due.length, sent, push, chatFiles,
     connections: { due: connectionDue.length, sent: connectionSent },
     tickets: ticketsError ? { error: ticketsError.message } : { due: ticketDue.length, sent: ticketSent },
     weekly: weeksError ? { error: weeksError.message } : { due: weeklyDue.length, sent: weeklySent },
@@ -237,6 +238,17 @@ Deno.serve(async req => {
     failed,
   }, weeksError || ticketsError || campError ? 500 : 200);
 });
+
+// Deletes chat photos and videos no message uses any more: after a removed connection, a deleted
+// account or a send that failed (public.orphan_chat_media(), 20261228140000).
+async function clearChatMedia(db: ReturnType<typeof createClient>) {
+  const { data, error } = await db.rpc('orphan_chat_media');
+  if (error) return { error: error.message };
+  const paths = ((data ?? []) as { path: string }[]).map(r => r.path);
+  if (!paths.length) return { removed: 0 };
+  const { error: removeError } = await db.storage.from('chat-media').remove(paths);
+  return removeError ? { error: removeError.message } : { removed: paths.length };
+}
 
 // Adds newly onboarded members to Resend's contacts and to SEGMENT_ID. A member already in
 // Resend (from a survey, say) is only added to the segment. Stamped after success, so a

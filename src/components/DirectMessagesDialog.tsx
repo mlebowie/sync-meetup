@@ -7,13 +7,17 @@ import { useActivityHistory } from '@/context/ActivityHistoryContext';
 
 import { findPerson, loadMessagesDb, loadSharedPlanEventIds, markChatReadDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
-import { Send, MessageCircle, UsersRound, Check, ChevronLeft } from 'lucide-react';
+import { Send, MessageCircle, UsersRound, Check, ChevronLeft, ImagePlus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import EventGroupChatDialog from './EventGroupChatDialog';
 import CrewChatDialog from './CrewChatDialog';
 import { Group } from '@/types/event';
 import ParticipantProfileDialog from './ParticipantProfileDialog';
 import SocialLinkIcons from './SocialLinkIcons';
+import ChatBubble from './ChatBubble';
+import { MEDIA_ACCEPT, prepareMedia, type PreparedMedia } from '@/lib/chatMedia';
+import { quoteText } from '@/lib/chatMessages';
+import { toast } from '@/hooks/use-toast';
 import { format, formatDistanceToNowStrict } from 'date-fns';
 import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, quietPlanEvents } from '@/lib/connectionPrompts';
 import { revealDelay, revealItem } from '@/lib/ctaStyles';
@@ -84,7 +88,7 @@ const PlanIdeas = ({
 
 const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEventTitle }: Props) => {
   const { events: mockEvents, allEvents } = useEvents();
-  const { dms, sendDM, groupChats, crewChats, currentUser } = useSocial();
+  const { dms, sendDM, reactToDM, groupChats, crewChats, currentUser } = useSocial();
   const { history, tags, connectionIds } = useActivityHistory();
   // Re-render when real connections, names or messages load.
   const db = useConnectionsDb();
@@ -143,6 +147,12 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const [groupEvent, setGroupEvent] = useState<typeof mockEvents[number] | null>(null);
   const [activeCrew, setActiveCrew] = useState<Group | null>(null);
   const [draft, setDraft] = useState('');
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<PreparedMedia | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  /** Messages on their way, shown at once; replaced by the saved message, or put back to try again. */
+  const [sending, setSending] = useState<{ key: string; partnerId: string; content: string; media?: PreparedMedia }[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
   // Tablets and phones show one column at a time: the list, or (after tapping someone) the conversation.
   const [mobileThread, setMobileThread] = useState(false);
@@ -167,9 +177,14 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
     // eslint-disable-next-line
   }, [category]);
 
+  // An unsent message belongs to the chat it was started in.
+  const activeIdRef = useRef(activeId);
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [activeId, dms]);
+    activeIdRef.current = activeId;
+    setDraft('');
+    setReplyToId(null);
+    setAttachment(null);
+  }, [activeId]);
 
   const partner = findPerson(activeId);
 
@@ -185,6 +200,40 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   }, [open, activeId, activeUnread]);
 
   const thread = activeId ? dms[activeId]?.messages || [] : [];
+  const byId = new Map(thread.map(m => [m.id, m]));
+  const replyTo = replyToId ? byId.get(replyToId) : undefined;
+  const onTheWay = sending.filter(m => m.partnerId === activeId);
+  // Until a real chat's history is here, it must not look like a new, empty one.
+  const chatStatus = activeRoom && activeId ? db.chatStatus[activeId] ?? 'loading' : 'ready';
+
+  // To the newest message when the chat opens or one is added (not when an older one gets a reaction).
+  const newestId = thread[thread.length - 1]?.id;
+  // Straight there on opening, gliding for new ones. A chat with no messages yet starts at its top.
+  const settledIn = useRef<string | null>(null);
+  const hasMessages = thread.length + onTheWay.length > 0;
+  useEffect(() => {
+    if (!open) {
+      settledIn.current = null;
+      return;
+    }
+    if (!hasMessages) return;
+    // After the window has drawn its content.
+    const timer = setTimeout(() => {
+      const el = scrollRef.current;
+      if (!el?.clientHeight) return;
+      el.scrollTo({ top: el.scrollHeight, behavior: settledIn.current === activeId ? 'smooth' : 'auto' });
+      if (chatStatus === 'ready') settledIn.current = activeId;
+    });
+    return () => clearTimeout(timer);
+  }, [open, activeId, mobileThread, newestId, hasMessages, onTheWay.length, chatStatus]);
+
+  const showOriginal = (id: string) => {
+    const el = document.getElementById(`message-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('bg-blush');
+    setTimeout(() => el.classList.remove('bg-blush'), 1200);
+  };
 
   const headerName = partner?.name;
   const firstName = (headerName || '').split(' ')[0];
@@ -210,7 +259,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
     [mockEvents, metTag, metCategory, metEvent?.seriesId],
   );
   const reachedOut = (id: string | null) => !!id && (dms[id]?.messages ?? []).some(m => m.authorId === currentUser.id);
-  const showStarters = !!partner && !!metTag && !reachedOut(activeId);
+  const showStarters = !!partner && !!metTag && chatStatus === 'ready' && !reachedOut(activeId) && !onTheWay.length;
   const prompts = showStarters
     ? conversationPrompts({ firstName, eventTitle: metTag.eventTitle, category: metCategory })
     : null;
@@ -248,11 +297,39 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
     inputRef.current?.focus();
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // so the same file can be picked again
+    if (!file) return;
+    const forChat = activeId;
+    setPreparing(true);
+    try {
+      const media = await prepareMedia(file);
+      if (activeIdRef.current === forChat) setAttachment(media);
+    } catch (error) {
+      toast({ title: "This file can't be sent", description: error instanceof Error ? error.message : 'Please try another one.', variant: 'destructive' });
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeId || !draft.trim()) return;
-    sendDM(activeId, draft.trim());
+    const content = draft.trim();
+    if (!activeId || preparing || (!content && !attachment)) return;
+    const message = { key: crypto.randomUUID(), partnerId: activeId, content, media: attachment ?? undefined };
+    const answering = replyTo?.id;
+    setSending(prev => [...prev, message]);
     setDraft('');
+    setReplyToId(null);
+    setAttachment(null);
+    const sent = await sendDM(activeId, content, { replyToId: answering, media: message.media });
+    setSending(prev => prev.filter(m => m.key !== message.key));
+    if (sent || activeIdRef.current !== message.partnerId) return;
+    // It didn't send: put it back, unless something new has been started since.
+    setDraft(prev => prev || content);
+    setAttachment(prev => prev ?? message.media ?? null);
+    setReplyToId(prev => prev ?? answering ?? null);
   };
 
   return (
@@ -474,9 +551,9 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                 <ConnectionNoteField key={partner.id} personId={partner.id} firstName={firstName} />
               </div>
               <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-2">
-                {showStarters && prompts ? (
-                  // First chat after a mutual tag: who you are to each other, what you share, ideas to say
-                  // hello, and a nudge to make a plan within the week.
+                {metTag ? (
+                  // The start of the chat, always at the top: who you are to each other and what you share.
+                  // Until you've written, ideas to say hello and a nudge to make a plan within the week.
                   <div key={activeId} className="mx-auto flex max-w-sm flex-col gap-6 pb-2 pt-2">
                     <div className={`flex flex-col items-center text-center ${revealItem}`} style={revealDelay(0)}>
                       <div className="flex -space-x-2">
@@ -500,6 +577,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                       </p>
                     </div>
 
+                    {showStarters && prompts && <>
                     <div className="flex flex-col gap-2">
                       <p className={`text-xs font-semibold text-muted-foreground ${revealItem}`} style={revealDelay(1)}>Say hello</p>
                       {prompts.hello.map((text, i) => (
@@ -524,22 +602,44 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                       </p>
                       <PlanIdeas events={suggestions} plan={prompts.plan} onPick={fillDraft} />
                     </div>
+                    </>}
                   </div>
-                ) : thread.length === 0 && (
+                ) : chatStatus === 'ready' && thread.length === 0 && (
                   <p className="text-xs text-center text-muted-foreground mt-8">
                     Say hi to {firstName}.
                   </p>
                 )}
-                {thread.map(m => {
-                  const isMe = m.authorId === currentUser.id;
-                  return (
-                    <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[75%] px-3 py-2 rounded-2xl text-sm ${isMe ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-                        {m.content}
-                      </div>
-                    </div>
-                  );
-                })}
+                {chatStatus === 'loading' && thread.length === 0 && (
+                  <p className="pt-4 text-center text-xs text-muted-foreground">Loading your messages</p>
+                )}
+                {chatStatus === 'error' && (
+                  <p className="pt-4 text-center text-xs text-muted-foreground">
+                    Your earlier messages didn't load.{' '}
+                    <button type="button" onClick={() => activeId && void loadMessagesDb(activeId)} className="font-medium text-primary-text underline underline-offset-2">
+                      Try again
+                    </button>
+                  </p>
+                )}
+                {thread.map(m => (
+                  <ChatBubble
+                    key={m.id}
+                    message={m}
+                    isMe={m.authorId === currentUser.id}
+                    myId={currentUser.id}
+                    otherName={firstName}
+                    repliedTo={m.replyToId ? byId.get(m.replyToId) : undefined}
+                    onReply={() => { setReplyToId(m.id); inputRef.current?.focus(); }}
+                    onReact={emoji => activeId && reactToDM(activeId, m.id, emoji)}
+                    onShowOriginal={showOriginal}
+                  />
+                ))}
+                {onTheWay.map(m => (
+                  <div key={m.key} className="flex flex-col items-end gap-1 opacity-60">
+                    {m.media?.type === 'image' && <img src={m.media.previewUrl} alt="" className="max-h-[300px] max-w-[240px] rounded-2xl" />}
+                    {m.content && <div className="max-w-[75%] whitespace-pre-wrap break-words rounded-2xl bg-primary px-3 py-2 text-sm text-primary-foreground">{m.content}</div>}
+                    <p className="px-1 text-[11px] text-muted-foreground">{m.media ? `Sending ${m.media.type === 'video' ? 'video' : 'photo'}` : 'Sending'}</p>
+                  </div>
+                ))}
                 {quietPlan && (
                   <div key={`quiet-${activeId}`} className={`mx-auto flex max-w-sm flex-col gap-2 pt-6 ${revealItem}`} style={revealDelay(0)}>
                     <p className="text-xs font-semibold text-muted-foreground">Make a plan with {firstName} this week</p>
@@ -547,15 +647,47 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                   </div>
                 )}
               </div>
-              <form onSubmit={handleSend} className="p-3 border-t flex gap-2">
+              {(replyTo || attachment || preparing) && (
+                <div className="flex flex-col gap-2 border-t px-3 pt-3">
+                  {replyTo && (
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1 border-l-2 border-primary/40 pl-2 text-xs text-muted-foreground">
+                        <p className="font-medium">Replying to {replyTo.authorId === currentUser.id ? 'yourself' : firstName}</p>
+                        <p className="truncate">{quoteText(replyTo)}</p>
+                      </div>
+                      <button type="button" onClick={() => setReplyToId(null)} aria-label="Cancel reply" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60 hover:text-foreground">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                  {preparing && <p className="text-xs text-muted-foreground">Getting your file ready</p>}
+                  {attachment && (
+                    <div className="flex items-center gap-2">
+                      {attachment.type === 'video'
+                        ? <video src={attachment.previewUrl} muted playsInline preload="metadata" className="h-14 w-14 rounded-xl bg-black object-cover" />
+                        : <img src={attachment.previewUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />}
+                      <p className="flex-1 text-xs text-muted-foreground">{attachment.type === 'video' ? 'Video' : 'Photo'} ready to send</p>
+                      <button type="button" onClick={() => setAttachment(null)} aria-label="Remove file" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary/60 hover:text-foreground">
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              <form onSubmit={handleSend} className={cn('p-3 flex gap-2', !(replyTo || attachment || preparing) && 'border-t')}>
+                <input ref={fileRef} type="file" accept={MEDIA_ACCEPT} onChange={pickFile} className="hidden" aria-label="Photo or video" />
+                <Button type="button" variant="ghost" size="icon" disabled={preparing} onClick={() => fileRef.current?.click()} aria-label="Add a photo or video" className="shrink-0">
+                  <ImagePlus className="h-5 w-5" />
+                </Button>
                 <Input
+                  maxLength={2000}
                   ref={inputRef}
                   value={draft}
                   onChange={e => setDraft(e.target.value)}
                   placeholder={`Message ${firstName}...`}
                   className="flex-1"
                 />
-                <Button type="submit" size="icon" disabled={!draft.trim()}>
+                <Button type="submit" size="icon" disabled={preparing || (!draft.trim() && !attachment)} aria-label="Send">
                   <Send className="h-4 w-4" />
                 </Button>
               </form>

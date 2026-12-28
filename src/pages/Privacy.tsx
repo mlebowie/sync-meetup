@@ -59,7 +59,7 @@ const Privacy = () => (
           items={[
             'The events you register for, and whether you confirmed you went.',
             'The people you tag after an event. Tags are private: the person you tag never finds out unless they tag you too.',
-            'Your connections (two people who tagged each other after the same event) and the messages in your one-to-one chats. Only the two of you can read a chat.',
+            'Your connections (two people who tagged each other after the same event) and the messages, reactions, photos and videos in your one-to-one chats. Only the two of you can see a chat.',
           ]}
         />
         <P>
