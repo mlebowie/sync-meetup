@@ -45,9 +45,15 @@ export type Database = {
         Relationships: []
       }
       messages: {
-        Row: { body: string; created_at: string; id: string; room_id: string; sender_id: string }
-        Insert: { body: string; created_at?: string; id?: string; room_id: string; sender_id: string }
-        Update: { body?: string; created_at?: string; id?: string; room_id?: string; sender_id?: string }
+        Row: { body: string; created_at: string; id: string; room_id: string; sender_id: string; media_height: number | null; media_path: string | null; media_type: string | null; media_width: number | null; reply_to_id: string | null }
+        Insert: { body: string; created_at?: string; id?: string; room_id: string; sender_id: string; media_height?: number | null; media_path?: string | null; media_type?: string | null; media_width?: number | null; reply_to_id?: string | null }
+        Update: { body?: string; created_at?: string; id?: string; room_id?: string; sender_id?: string; media_height?: number | null; media_path?: string | null; media_type?: string | null; media_width?: number | null; reply_to_id?: string | null }
+        Relationships: []
+      }
+      message_reactions: {
+        Row: { message_id: string; room_id: string; user_id: string; emoji: string | null; updated_at: string }
+        Insert: { message_id: string; room_id: string; user_id?: string; emoji?: string | null; updated_at?: string }
+        Update: { message_id?: string; room_id?: string; user_id?: string; emoji?: string | null; updated_at?: string }
         Relationships: []
       }
       signals: {

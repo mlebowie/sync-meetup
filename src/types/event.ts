@@ -165,6 +165,12 @@ export interface ChatMessage {
   content: string;
   type: 'text' | 'meme';
   timestamp: Date;
+  /** The message this one answers. */
+  replyToId?: string;
+  /** One per person; `userId` is 'me' for your own. */
+  reactions?: { userId: string; emoji: string }[];
+  /** A photo or video: `path` in private storage for real chats, `url` for sample ones. */
+  media?: { type: 'image' | 'video'; path?: string; url?: string; width?: number; height?: number };
 }
 
 /** A connection a user made by tagging another attendee after an event. */

@@ -1,5 +1,8 @@
-import { createContext, useContext, useState, ReactNode, useCallback, useMemo } from 'react';
-import { getConnectionsDb, sendMessageDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback, useMemo } from 'react';
+import { getConnectionsDb, reactToMessageDb, sendMessageDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { withReaction } from '@/lib/chatMessages';
+import { readSampleChats, sampleMediaUrl, saveSampleChats } from '@/lib/sampleChats';
+import type { PreparedMedia } from '@/lib/chatMedia';
 import { toast } from '@/hooks/use-toast';
 import { ChatMessage, Participant, Organizer, Group } from '@/types/event';
 import { currentUser } from '@/data/mockData';
@@ -32,7 +35,10 @@ interface SocialContextValue {
   toggleFollow: (id: string) => void;
   isMutual: (id: string) => boolean;
   dms: Record<string, DMThread>;
-  sendDM: (toId: string, content: string) => void;
+  /** Sends a message, optionally answering another and with a photo or video. False when it didn't send. */
+  sendDM: (toId: string, content: string, extra?: { replyToId?: string; media?: PreparedMedia }) => Promise<boolean>;
+  /** Sets, replaces or (with null) takes back your reaction to a message. */
+  reactToDM: (withId: string, messageId: string, emoji: string | null) => void;
   organizerDms: Record<string, OrganizerDMThread>;
   sendOrganizerMessage: (organizer: Organizer, eventTitle: string, content: string) => void;
   groupChats: Record<string, GroupChat>;
@@ -59,6 +65,16 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   const [localDms, setDms] = useState<Record<string, DMThread>>({});
   // Chats with real connections live in the database; sample chats (admin test mode) stay here.
   const db = useConnectionsDb();
+  // Sample chats are kept on this device per account, so their history survives a reload too.
+  const sampleOwner = db.userId;
+  useEffect(() => setDms(readSampleChats(sampleOwner)), [sampleOwner]);
+  const updateSampleChats = useCallback((change: (prev: Record<string, DMThread>) => Record<string, DMThread>) => {
+    setDms(prev => {
+      const next = change(prev);
+      saveSampleChats(getConnectionsDb().userId, next);
+      return next;
+    });
+  }, []);
   const dms = useMemo<Record<string, DMThread>>(() => {
     const out = { ...localDms };
     Object.entries(db.messages).forEach(([withId, messages]) => { out[withId] = { withId, messages }; });
@@ -80,13 +96,13 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
 
   const isMutual = useCallback((id: string) => following.has(id) && followers.has(id), [following, followers]);
 
-  const sendDM = useCallback((toId: string, content: string) => {
+  const sendDM = useCallback<SocialContextValue['sendDM']>(async (toId, content, extra = {}) => {
     if (getConnectionsDb().connections.has(toId)) {
-      void sendMessageDb(toId, content).then(error => {
-        if (error) toast({ title: "Your message didn't send", description: 'Please try again in a moment.', variant: 'destructive' });
-      });
-      return;
+      const error = await sendMessageDb(toId, content, extra);
+      if (error) toast({ title: "Your message didn't send", description: 'Please try again in a moment.', variant: 'destructive' });
+      return !error;
     }
+    const { media } = extra;
     const msg: ChatMessage = {
       id: crypto.randomUUID(),
       authorId: currentUser.id,
@@ -95,15 +111,30 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
       content,
       type: 'text',
       timestamp: new Date(),
+      replyToId: extra.replyToId,
+      media: media && { type: media.type, url: await sampleMediaUrl(media), width: media.width, height: media.height },
     };
-    setDms(prev => ({
+    updateSampleChats(prev => ({
       ...prev,
       [toId]: {
         withId: toId,
         messages: [...(prev[toId]?.messages || []), msg],
       },
     }));
-  }, []);
+    return true;
+  }, [updateSampleChats]);
+
+  const reactToDM = useCallback((withId: string, messageId: string, emoji: string | null) => {
+    if (getConnectionsDb().connections.has(withId)) {
+      void reactToMessageDb(withId, messageId, emoji).then(error => {
+        if (error) toast({ title: "Your reaction didn't save", description: 'Please try again in a moment.', variant: 'destructive' });
+      });
+      return;
+    }
+    updateSampleChats(prev => prev[withId]
+      ? { ...prev, [withId]: { withId, messages: prev[withId].messages.map(m => (m.id === messageId ? withReaction(m, currentUser.id, emoji) : m)) } }
+      : prev);
+  }, [updateSampleChats]);
 
   const ensureGroupChat = useCallback((eventId: string, seedMessages: ChatMessage[]) => {
     setGroupChats(prev => {
@@ -194,6 +225,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
         isMutual,
         dms,
         sendDM,
+        reactToDM,
         organizerDms,
         sendOrganizerMessage,
         groupChats,
