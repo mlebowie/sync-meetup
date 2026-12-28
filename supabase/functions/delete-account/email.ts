@@ -7,7 +7,7 @@ const escapeHtml = (s: string) =>
 const shell = (paragraphs: string[], button?: { label: string; url: string }, footer?: string) => `<!doctype html><html><body style="margin:0;background:#FCFAF3;font-family:Helvetica,Arial,sans-serif;color:#1F110C">
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 ${paragraphs.map(p => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escapeHtml(p)}</p>`).join('\n')}
-${button ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:#C1694F;color:#ffffff;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button.label)}</a></p>` : ''}
+${button ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:#701C30;color:#FFF5E8;text-decoration:none;font-size:16px;padding:12px 28px;border-radius:999px">${escapeHtml(button.label)}</a></p>` : ''}
 ${footer ? `<p style="font-size:12px;line-height:18px;color:#6B5E57;margin:32px 0 0">${escapeHtml(footer)}</p>` : ''}
 </div></body></html>`;
 
