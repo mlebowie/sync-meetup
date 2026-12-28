@@ -117,7 +117,7 @@ const CheckIn = () => {
   if (ev === null) {
     return (
       <Shell>
-        <h1 className="font-display text-[28px] font-bold leading-9 text-[#C1694F]">This check-in link isn’t working</h1>
+        <h1 className="font-display text-[28px] font-bold leading-9 text-primary-text">This check-in link isn’t working</h1>
         <p className="text-base text-muted-foreground">
           Ask the host for the current QR code or link, or find the event on SYNC.
         </p>
@@ -143,7 +143,7 @@ const CheckIn = () => {
           Live now · {ev.checkedInCount} {ev.checkedInCount === 1 ? 'person' : 'people'} checked in
         </p>
       )}
-      <h1 className="font-display text-[32px] font-bold leading-10 text-[#C1694F]">
+      <h1 className="font-display text-[32px] font-bold leading-10 text-primary-text">
         {live ? 'You made it. See who else is here.' : 'Check in at the event'}
       </h1>
 
@@ -178,7 +178,7 @@ const CheckIn = () => {
               onClick={rememberHere}
               aria-disabled={!live}
               className={cn(
-                'mx-auto flex h-12 w-full max-w-md items-center justify-center rounded-full border border-[#974B35] bg-[#FCEBCA] px-6 text-base font-bold text-[#974B35]',
+                'mx-auto flex h-12 w-full max-w-md items-center justify-center rounded-full border border-primary-text bg-blush px-6 text-base font-bold text-primary-text',
                 !live && 'pointer-events-none opacity-40',
               )}
             >
@@ -205,21 +205,21 @@ const EventSummary = ({ ev }: { ev: CheckinEvent }) => (
   <section className="overflow-hidden rounded-[20px] bg-event-card shadow-card" aria-label="Event">
     {ev.imageUrl && <img src={ev.imageUrl} alt="" className="h-28 w-full object-cover" />}
     <div className="flex flex-col gap-2 px-6 pb-6 pt-5">
-      <h2 className="text-[19px] font-bold leading-6 text-[#974B35]">{ev.title}</h2>
+      <h2 className="text-[19px] font-bold leading-6 text-primary-text">{ev.title}</h2>
       {ev.organizerName && <p className="text-sm text-[#586A66]">by {ev.organizerName}</p>}
       <ul className="mt-1 flex flex-col gap-1.5 text-sm text-[#586A66]">
         <li className="flex items-center gap-2">
-          <Calendar className="h-[18px] w-[18px] text-[#974B35]" aria-hidden="true" />
+          <Calendar className="h-[18px] w-[18px] text-primary-text" aria-hidden="true" />
           {formatDay(ev.startsAt)}
         </li>
         <li className="flex items-center gap-2">
-          <Clock className="h-[18px] w-[18px] text-[#974B35]" aria-hidden="true" />
+          <Clock className="h-[18px] w-[18px] text-primary-text" aria-hidden="true" />
           {formatTime(ev.startsAt)}
           {ev.endsAt ? `–${formatTime(ev.endsAt)}` : ''}
         </li>
         {(ev.venueName || ev.location) && (
           <li className="flex items-center gap-2">
-            <MapPin className="h-[18px] w-[18px] text-[#974B35]" aria-hidden="true" />
+            <MapPin className="h-[18px] w-[18px] text-primary-text" aria-hidden="true" />
             {[ev.venueName, ev.location].filter(Boolean).join(', ')}
           </li>
         )}
@@ -264,8 +264,8 @@ const WhosHere = ({ ev, onDone }: { ev: CheckinEvent; onDone: () => void }) => {
 
   return (
     <Shell>
-      <section className="flex flex-col gap-1 rounded-[20px] bg-[#FFECD2] px-6 py-5">
-        <h1 className="font-display text-[28px] font-bold leading-9 text-[#C1694F]">You’re checked in</h1>
+      <section className="flex flex-col gap-1 rounded-[20px] bg-event-card px-6 py-5">
+        <h1 className="font-display text-[28px] font-bold leading-9 text-primary-text">You’re checked in</h1>
         <p className="text-sm text-[#57514D]">
           {ev.title}
           {ev.venueName ? ` · ${ev.venueName}` : ''} · {count} {count === 1 ? 'person' : 'people'} here
@@ -306,7 +306,7 @@ const WhosHere = ({ ev, onDone }: { ev: CheckinEvent; onDone: () => void }) => {
                       type="button"
                       onClick={() => connect(p)}
                       disabled={sending === p.id}
-                      className="min-h-11 rounded-full border border-[#974B35] bg-[#FCEBCA] px-4 text-sm font-bold text-[#974B35] disabled:opacity-40"
+                      className="min-h-11 rounded-full border border-primary-text bg-blush px-4 text-sm font-bold text-primary-text disabled:opacity-40"
                       aria-label={`Connect with ${p.name}`}
                     >
                       Connect

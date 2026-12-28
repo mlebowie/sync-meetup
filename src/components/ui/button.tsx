@@ -15,8 +15,10 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary-hover",
         ghost: "hover:bg-foreground/5 hover:text-foreground",
         link: "text-primary-text underline-offset-4 hover:underline",
-        // Main CTA on landing/auth screens: same terracotta fill as `default`.
+        // Main CTA on landing/auth screens: same ruby fill as `default`.
         hero: "bg-primary text-primary-foreground hover:bg-primary-hover active:scale-[0.98]",
+        // On the dark hero photo only, where the deeper ruby would sink in.
+        heroPhoto: "bg-ruby-bright text-primary-foreground hover:bg-ruby-bright-hover active:scale-[0.98]",
         accent: "gradient-accent text-accent-foreground hover:opacity-90 active:scale-[0.98]",
         attend: "bg-foreground text-background hover:bg-foreground/90 active:scale-[0.98]",
         tag: "bg-muted text-muted-foreground hover:bg-primary/20 hover:text-foreground font-normal",

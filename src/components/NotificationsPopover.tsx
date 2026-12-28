@@ -48,8 +48,8 @@ const tint: Record<NotifType, string> = {
   reflect: 'bg-accent/10 text-accent-strong',
   rate: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   waitlist: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  plan: 'bg-[#C1694F]/10 text-[#974B35]',
-  message: 'bg-[#C1694F]/10 text-[#974B35]',
+  plan: 'bg-primary/10 text-primary-text',
+  message: 'bg-primary/10 text-primary-text',
 };
 
 interface Props {

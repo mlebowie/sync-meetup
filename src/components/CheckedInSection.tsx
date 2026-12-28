@@ -38,7 +38,7 @@ const CheckedInSection = () => {
         {checkins.map((c) => (
           <li key={c.eventId} className="flex flex-col gap-3 rounded-[20px] bg-event-card p-5 shadow-card">
             <div>
-              <p className="text-[19px] font-bold leading-6 text-[#974B35]">{c.title}</p>
+              <p className="text-[19px] font-bold leading-6 text-primary-text">{c.title}</p>
               <p className="mt-1 text-sm text-[#586A66]">
                 {formatDay(c.startsAt)} · {formatTime(c.startsAt)}
                 {c.venueName ? ` · ${c.venueName}` : ''}
@@ -49,7 +49,7 @@ const CheckedInSection = () => {
             </div>
             <Link
               to={`/checkin/${c.code}`}
-              className="flex h-12 items-center justify-center rounded-full bg-[#C1694F] px-6 text-base font-bold text-[#1F110C] hover:bg-primary-hover"
+              className="flex h-12 items-center justify-center rounded-full bg-primary px-6 text-base font-bold text-primary-foreground hover:bg-primary-hover"
             >
               See who’s here
             </Link>

@@ -229,27 +229,27 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // Pieces shared by both layouts. The feature layout keeps only the essentials:
   // no wishlist, share or group chat buttons, and one "Invite a friend" button.
   const feature = layout === 'feature';
-  // The feature card is dark sage with cream text, so it stands out from the cream cards.
+  // The feature card is dark sage with cream text, so it stands out from the grey-pink cards.
   const tone = feature
     ? {
         title: 'text-event-card',
         organiser: 'text-event-card/80',
         detail: 'text-event-card/90',
-        icon: 'text-[#FCEBCA]',
+        icon: 'text-blush',
         pill: 'bg-event-card/15 text-event-card',
         repeatPill: 'bg-event-card/15 text-event-card hover:bg-event-card/25',
         price: 'border border-event-card/40 bg-transparent text-event-card',
         secondary: 'bg-transparent border-event-card/70 text-event-card hover:bg-event-card/10 hover:text-event-card',
       }
     : {
-        title: 'text-primary-text',
+        title: 'text-espresso',
         organiser: 'text-sage-deep',
         detail: 'text-sage-deep',
         icon: 'text-primary-text',
         pill: 'bg-sage-deep text-event-card',
-        repeatPill: 'bg-primary/10 text-[#974B35] hover:bg-primary/20',
+        repeatPill: 'bg-primary/10 text-primary-text hover:bg-primary/20',
         price: 'border border-primary-text/30 bg-background text-primary-text',
-        secondary: 'bg-transparent border-primary-text text-primary-text hover:bg-primary-text/5 hover:text-primary-text',
+        secondary: 'bg-blush border-primary-text text-primary-text hover:bg-blush hover:brightness-95 hover:text-primary-text',
       };
 
   // Vibe, inclusivity and price. On the photo the price sits on the right;
@@ -273,7 +273,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       {event.petFriendly && (
         <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-emerald-800 text-emerald-50">Pet friendly</span>
       )}
-      {/* Price (Figma option B): cream tag on the photo, right-aligned */}
+      {/* Price (Figma option B): grey-pink tag on the photo, right-aligned */}
       {price && (
         <span className={cn('flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold', onPhoto ? 'ml-auto bg-event-card text-primary-text' : tone.price)}>
           <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
@@ -618,7 +618,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
                 </span>
               )}
               {isFull && (
-                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-destructive/10 text-destructive">Full</span>
+                <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-blush text-primary-text">Full</span>
               )}
             </div>
           )}

@@ -97,8 +97,8 @@ const Hero = () => {
             </video>
           </div>
 
-          {/* Deep terracotta brown (brand #C1694F, darkened) at 80% so the text stays readable over the photo or video. */}
-          <div aria-hidden className="absolute inset-0 bg-[hsl(14_38%_13%/0.8)]" />
+          {/* Deep Port wine at 80% so the text stays readable over the photo or video. */}
+          <div aria-hidden className="absolute inset-0 bg-[hsl(340_60%_11%/0.8)]" />
 
           {/* Equal space above and below the text block, measured from under the 64px header;
               gaps scale with screen height so short phones still fit. */}
@@ -121,7 +121,7 @@ const Hero = () => {
 
               <div className="mt-[clamp(2.25rem,8vh,5rem)] flex justify-center" style={reveal(REVEAL.cta)}>
                 <Link to="/onboarding" tabIndex={p < REVEAL.cta && !still ? -1 : undefined}>
-                  <Button variant="hero" size="xl">
+                  <Button variant="heroPhoto" size="xl">
                     Find your first event
                   </Button>
                 </Link>

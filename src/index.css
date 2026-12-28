@@ -13,31 +13,36 @@
     --card-foreground: 20 25% 14%;
 
     /* Event card surface */
-    --event-card: 33.9 100% 95.5%; /* cream #FFF5E8 (brand-cream) */
+    --event-card: 15 28.6% 91.8%; /* grey-pink #F0E7E4 */
     --event-card-foreground: 20 30% 16%;
 
     --popover: 45 57% 98%;
     --popover-foreground: 20 25% 14%;
 
-    /* Terracotta #C1694F (brand rust). Label is espresso #1F110C (4.7:1);
-       a cream/white label fails AA on this fill. Hover lightens, because
-       darkening the fill would drop the dark label below 4.5:1. */
-    --primary: 13.7 47.9% 53.3%;
-    --primary-foreground: 15.8 44.2% 8.4%;
-    --primary-hover: 14 48% 58%;
-    /* Text-safe terracotta for small text (rust-deep #974B35, 5.3:1 on cream) */
-    --primary-text: 13 48% 40%;
+    /* Winter palette (Dec 2026): Port ruby #701C30 with a cream #FFF5E8 label (10.3:1).
+       To go back to terracotta, restore the values from before this change here: the app reads every
+       brand colour from these variables. */
+    --primary: 345.7 60% 27.5%;
+    --primary-foreground: 33.9 100% 95.5%;
+    --primary-hover: 345.5 55.6% 33.5%;
+    /* Ruby for small text (9:1 on the grey-pink event card) */
+    --primary-text: 345.7 60% 27.5%;
     /* Sage (Figma event card): sage-deep #586A66 for metadata text, brand-sage #9EAFAB for tints */
     --sage-deep: 166.7 9.3% 38%;
     --sage: 165.9 9.6% 65.3%;
-    /* Peach #FCEBCA: secondary CTA fill, so it stays visible on the cream card */
-    --peach: 39.6 89.3% 89%;
+    /* Dusty pink #EBD3D3: secondary CTA fill, top bar, hero highlight */
+    --blush: 0 37.5% 87.5%;
+    /* Bright ruby #C2313F: the hero button only (it is close to an error red). Cream label 5.1:1. */
+    --ruby-bright: 354.2 59.7% 47.6%;
+    --ruby-bright-hover: 354.2 59.7% 41%;
+    /* Espresso #1F110C: event titles */
+    --espresso: 15.8 44.2% 8.4%;
 
-    --secondary: 42 45% 92%;
+    --secondary: 15 28.6% 91.8%;
     --secondary-foreground: 20 25% 18%;
-    --secondary-hover: 42 45% 85%;
+    --secondary-hover: 15 22% 86%;
 
-    --muted: 42 30% 92%;
+    --muted: 15 20% 92%;
     --muted-foreground: 25 12% 38%;
 
     --accent: 75 27% 54%;
@@ -56,21 +61,21 @@
     --destructive-foreground: 45 57% 97%;
     --destructive-hover: 10 71% 36%;
 
-    --border: 40 25% 80%;
-    --input: 40 25% 76%;
-    --ring: 13.7 47.9% 53.3%;
+    --border: 15 15% 80%;
+    --input: 15 15% 74%;
+    --ring: 345.7 60% 27.5%;
 
 
     --radius: 0.75rem;
 
     /* Custom tokens - SYNC clay & olive palette */
-    --gradient-primary: linear-gradient(135deg, hsl(10 71% 47%) 0%, hsl(20 85% 50%) 100%);
+    --gradient-primary: linear-gradient(135deg, #C2313F 0%, #7D1A2F 100%);
     --gradient-accent: linear-gradient(135deg, hsl(75 27% 54%) 0%, hsl(37 100% 87%) 100%);
 
     --gradient-hero: linear-gradient(135deg, hsl(20 30% 14%) 0%, hsl(75 22% 24%) 45%, hsl(10 71% 45%) 85%, hsl(37 80% 62%) 100%);
     --shadow-card: 0 2px 12px -4px hsl(20 30% 15% / 0.10);
     --shadow-card-hover: 0 8px 24px -8px hsl(20 30% 15% / 0.18);
-    --shadow-button: 0 2px 8px -2px hsl(14 48% 45% / 0.35);
+    --shadow-button: 0 2px 8px -2px hsl(345 60% 27% / 0.35);
 
     /* Vibe colors (AA with cream text, except social which pairs with dark text) */
     --vibe-chill: 75 27% 36%;
@@ -102,14 +107,15 @@
     --popover: 20 18% 13%;
     --popover-foreground: 45 40% 95%;
 
-    --primary: 13.7 47.9% 53.3%;
+    --primary: 354 57.4% 60.4%;
     --primary-foreground: 15.8 44.2% 8.4%;
-    --primary-hover: 14 48% 58%;
-    /* rust-soft #D49886 for small terracotta text on dark grounds */
-    --primary-text: 14 48% 68%;
+    --primary-hover: 354 60% 66%;
+    /* Light ruby #E08A90 for small text on dark grounds */
+    --primary-text: 355.8 58.1% 71%;
     --sage-deep: 165.9 9.6% 65.3%;
     --sage: 165.9 9.6% 65.3%;
-    --peach: 30 15% 22%;
+    --blush: 350 15% 22%;
+    --espresso: 33.9 100% 95.5%;
 
     --secondary: 30 15% 18%;
     --secondary-foreground: 45 30% 92%;
@@ -135,7 +141,7 @@
 
     --border: 30 12% 24%;
     --input: 30 12% 24%;
-    --ring: 13.7 47.9% 53.3%;
+    --ring: 354 57.4% 60.4%;
 
     --gradient-hero: linear-gradient(135deg, hsl(20 25% 8%) 0%, hsl(75 18% 18%) 50%, hsl(10 65% 32%) 100%);
     --shadow-card: 0 4px 20px -4px hsl(0 0% 0% / 0.4);
@@ -190,7 +196,7 @@
   }
   
   .gradient-hero {
-    background: linear-gradient(135deg, hsl(20 30% 9%) 0%, hsl(30 22% 14%) 30%, hsl(75 20% 20%) 55%, hsl(10 70% 32%) 80%, hsl(20 75% 38%) 100%);
+    background: linear-gradient(135deg, hsl(340 45% 8%) 0%, hsl(340 50% 12%) 35%, hsl(345 60% 20%) 70%, hsl(345 60% 27%) 100%);
     background-size: 300% 300%;
     animation: sunset-drift 18s ease-in-out infinite;
   }
@@ -204,7 +210,7 @@
   }
 
   .text-hero-accent {
-    color: hsl(37 100% 82%);
+    color: hsl(var(--blush));
   }
 
 

@@ -28,7 +28,7 @@ const FoundingMemberBadge = () => {
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-[#C1694F]/40 bg-[#C1694F]/10 px-2.5 py-0.5 text-xs font-medium text-[#974B35]"
+      className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary-text"
       title="One of the first 100 members helping to test SYNC"
     >
       <Star className="h-3 w-3 fill-current" />

@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { primaryCta } from '@/lib/ctaStyles';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { supabase } from '@/integrations/supabase/client';
 import { privateEventLink } from '@/lib/privateEvents';
 import { cn } from '@/lib/utils';
@@ -404,7 +404,7 @@ export default function PartnerSubmit() {
                     <h2 className="font-medium">
                       Event {i + 1}
                       {privateEvents && f.visibility === 'private' && (
-                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-[#974B35]">
+                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-normal text-primary-text">
                           <Lock className="h-3 w-3" aria-hidden="true" /> Members only
                         </span>
                       )}

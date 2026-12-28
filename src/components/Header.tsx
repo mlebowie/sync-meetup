@@ -16,7 +16,7 @@ import { useSearch } from '@/context/SearchContext';
 import HeaderSearch from './HeaderSearch';
 import FeedbackDialog from './FeedbackDialog';
 import { getUserProfile } from '@/lib/userProfile';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { unreadChatCount, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface HeaderProps {
@@ -99,42 +99,25 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
   // Every signed-in member sees the bell, so it's there on any device from the start; before their
   // first event it explains what will show up.
   const showNotifications = !isGuest;
-  // Light icons over the hero photo; cream on the dark sage bar everywhere else.
+  // Light icons over the hero photo; ruby on the dusty pink bar everywhere else.
   const iconTone = overHero
     ? 'text-hero-foreground hover:bg-[hsl(0_0%_100%/0.12)] hover:text-hero-foreground'
-    : 'text-[#FFF5E8] hover:bg-[#FFF5E8]/10 hover:text-[#FFF5E8]';
+    : 'text-primary-text hover:bg-primary/10 hover:text-primary-text';
 
   return (
     <>
     <header
       className={`sticky top-0 z-50 w-full transition-[background-color,backdrop-filter] duration-300 ${
-        overHero ? (scrolled ? 'bg-[hsl(14_38%_13%/0.55)] backdrop-blur-lg' : 'bg-transparent') : 'bg-[#586964]'
+        overHero ? (scrolled ? 'bg-[hsl(340_55%_12%/0.55)] backdrop-blur-lg' : 'bg-transparent') : 'bg-blush'
       }`}
     >
       <div className="container grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 md:px-6">
         {/* Left: empty, balancing the menu on the right. Curators reach their queue at /curate (no link). */}
         <div />
 
-        {/* Centre: the wordmark, light over the hero photo */}
+        {/* Centre: the wordmark, white over the hero photo and ruby on the pink bar */}
         <Link to="/" className="flex items-center justify-center" aria-label="SYNC home">
-          {overHero ? (
-            <img src={syncWordmark} alt="SYNC" className="h-7 w-auto brightness-0 invert" />
-          ) : (
-            // The wordmark's shape filled with cream, so it matches the icons on the sage bar.
-            <span
-              role="img"
-              aria-label="SYNC"
-              className="block h-7 aspect-[1617/518] bg-[#FFF5E8]"
-              style={{
-                WebkitMaskImage: `url(${syncWordmark})`,
-                maskImage: `url(${syncWordmark})`,
-                WebkitMaskSize: 'contain',
-                maskSize: 'contain',
-                WebkitMaskRepeat: 'no-repeat',
-                maskRepeat: 'no-repeat',
-              }}
-            />
-          )}
+          <img src={syncWordmark} alt="SYNC" className={`h-7 w-auto ${overHero ? 'brightness-0 invert' : ''}`} />
         </Link>
 
         <div className="flex items-center justify-end gap-1">
@@ -175,7 +158,7 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
                 {unreadChats > 0 && (
                   <span
                     aria-hidden
-                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#FFF5E8] text-[#586964] text-[10px] font-semibold leading-4 text-center"
+                    className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold leading-4 text-center"
                   >
                     {unreadChats > 9 ? '9+' : unreadChats}
                   </span>
@@ -186,7 +169,7 @@ const Header = ({ onOpenMessages }: HeaderProps) => {
                   open={notifOpen}
                   onOpenChange={setNotifOpen}
                   triggerClassName={iconTone}
-                  badgeClassName="bg-[#FFF5E8] text-[#586964]"
+                  badgeClassName="bg-primary text-primary-foreground"
                 />
               )}
               <Button variant="ghost" size="icon" className={iconTone} asChild title="Calendar">

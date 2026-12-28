@@ -86,7 +86,7 @@ const FeedbackDialog = ({ open, onOpenChange }: FeedbackDialogProps) => {
               onClick={() => setKind(option.value)}
               className={`min-h-10 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 kind === option.value
-                  ? 'border-[#974B35] bg-[#974B35]/10 text-[#7A3C2A]'
+                  ? 'border-primary-text bg-primary-text/10 text-primary-text'
                   : 'border-border text-foreground hover:bg-secondary'
               }`}
             >

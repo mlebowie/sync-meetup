@@ -80,7 +80,7 @@ const InterestNudge = () => {
               <Button onClick={add} className="rounded-full px-5">
                 Add {interestLabel(offer)}
               </Button>
-              <button type="button" onClick={notNow} className="text-sm font-semibold text-[#974B35] hover:underline">
+              <button type="button" onClick={notNow} className="text-sm font-semibold text-primary-text hover:underline">
                 Not now
               </button>
             </div>

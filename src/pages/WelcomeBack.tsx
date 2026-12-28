@@ -126,7 +126,7 @@ const WelcomeBack = () => {
     <h1
       ref={headingRef}
       tabIndex={-1}
-      className="font-display text-[28px] font-bold leading-9 text-[#C1694F] outline-none"
+      className="font-display text-[28px] font-bold leading-9 text-primary-text outline-none"
     >
       {text}
     </h1>
@@ -140,14 +140,14 @@ const WelcomeBack = () => {
             <span className="rounded-full bg-[#586A66] px-2.5 py-1 text-xs font-semibold text-[#FFF5E8]">Checked in</span>
             <span className="text-sm text-[#586A66]">{whenLabel(ev.startsAt)}</span>
           </p>
-          <p className="text-[19px] font-bold leading-[26px] text-[#974B35]">{ev.title}</p>
+          <p className="text-[19px] font-bold leading-[26px] text-primary-text">{ev.title}</p>
           <p className="text-sm text-[#586A66]">
             {[ev.venueName, ev.organizerName && `by ${ev.organizerName}`].filter(Boolean).join(' · ')}
             {ev.checkedInCount > 1 ? `${ev.venueName || ev.organizerName ? ' · ' : ''}${ev.checkedInCount} people checked in` : ''}
           </p>
         </section>
 
-        <h1 className="font-display text-[32px] font-bold leading-10 text-[#C1694F]">
+        <h1 className="font-display text-[32px] font-bold leading-10 text-primary-text">
           Good to see you there{firstName ? `, ${firstName}` : ''}
         </h1>
         <p className="text-base leading-[26px] text-muted-foreground">
@@ -172,7 +172,7 @@ const WelcomeBack = () => {
     <>
       <div className="flex min-h-11 items-center justify-between">
         {step !== 'done' ? (
-          <button type="button" onClick={back} className="min-h-11 text-[15px] font-semibold text-[#974B35]">
+          <button type="button" onClick={back} className="min-h-11 text-[15px] font-semibold text-primary-text">
             Back
           </button>
         ) : (
@@ -182,7 +182,7 @@ const WelcomeBack = () => {
           Step {stepNumber} of {TOTAL_STEPS}
         </span>
         {['discover', 'showUp', 'connect'].includes(step) ? (
-          <button type="button" onClick={() => go('interests')} className="min-h-11 text-[15px] font-semibold text-[#974B35]">
+          <button type="button" onClick={() => go('interests')} className="min-h-11 text-[15px] font-semibold text-primary-text">
             Skip tour
           </button>
         ) : (
@@ -191,7 +191,7 @@ const WelcomeBack = () => {
       </div>
       <div className="grid grid-cols-6 gap-1.5" aria-hidden="true">
         {Array.from({ length: TOTAL_STEPS }, (_, i) => (
-          <div key={i} className={cn('h-1 rounded-full', i < stepNumber ? 'bg-[#C1694F]' : 'bg-[#ECE7DC]')} />
+          <div key={i} className={cn('h-1 rounded-full', i < stepNumber ? 'bg-primary' : 'bg-[#ECE7DC]')} />
         ))}
       </div>
     </>
@@ -216,7 +216,7 @@ const WelcomeBack = () => {
             <Pill>Lively</Pill>
           </div>
           <div className="rounded-2xl bg-event-card p-4 shadow-card">
-            <p className="text-[17px] font-bold text-[#974B35]">An event picked for you</p>
+            <p className="text-[17px] font-bold text-primary-text">An event picked for you</p>
             <p className="text-[13px] text-[#586A66]">Saturday 10:00 · Near you in Porto</p>
             <span className="mt-2 inline-block rounded-full border border-[#586A66] bg-[#ECE7DC] px-2.5 py-1 text-xs font-semibold text-[#586A66]">
               Familiar Faces · 2 you’ve met
@@ -241,15 +241,15 @@ const WelcomeBack = () => {
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-event-card p-4 shadow-card">
             <div>
               <p className="text-xs font-semibold text-[#586A66]">Before</p>
-              <p className="text-base font-bold text-[#974B35]">Tap Attend</p>
+              <p className="text-base font-bold text-primary-text">Tap Attend</p>
             </div>
-            <span className="rounded-full bg-[#C1694F] px-4 py-2 text-sm font-bold text-[#1F110C]" aria-hidden="true">
+            <span className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground" aria-hidden="true">
               Attend
             </span>
           </div>
           <div className="rounded-2xl bg-event-card p-4 shadow-card">
             <p className="text-xs font-semibold text-[#586A66]">At the event</p>
-            <p className="text-base font-bold text-[#974B35]">Scan the host’s code</p>
+            <p className="text-base font-bold text-primary-text">Scan the host’s code</p>
             <p className="text-[13px] text-muted-foreground">Like you did at {shortTitle}</p>
           </div>
         </Panel>
@@ -267,8 +267,8 @@ const WelcomeBack = () => {
     return (
       <Shell>
         {topBar}
-        <section className="flex flex-col gap-2 rounded-[20px] bg-[#FFECD2] p-5">
-          <p className="text-base font-bold text-[#974B35]">After every event</p>
+        <section className="flex flex-col gap-2 rounded-[20px] bg-event-card p-5">
+          <p className="text-base font-bold text-primary-text">After every event</p>
           <p className="text-sm text-[#57514D]">You have 72 hours to tag the people you talked to.</p>
         </section>
         {heading('Tag the people you actually met')}
@@ -355,7 +355,7 @@ const WelcomeBack = () => {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="min-h-10 self-start rounded-full border border-[#974B35] bg-[#FCEBCA] px-4 text-sm font-semibold text-[#974B35]"
+              className="min-h-10 self-start rounded-full border border-primary-text bg-blush px-4 text-sm font-semibold text-primary-text"
             >
               {photo ? 'Change photo' : 'Add photo'}
             </button>
@@ -422,7 +422,7 @@ const WelcomeBack = () => {
   return (
     <Shell>
       {topBar}
-      <h1 ref={headingRef} tabIndex={-1} className="font-display text-[32px] font-bold leading-10 text-[#C1694F] outline-none">
+      <h1 ref={headingRef} tabIndex={-1} className="font-display text-[32px] font-bold leading-10 text-primary-text outline-none">
         You’re set{firstName ? `, ${firstName}` : ''}
       </h1>
       <p className="text-base leading-[26px] text-muted-foreground">
@@ -435,7 +435,7 @@ const WelcomeBack = () => {
       {hoursLeft > 0 && (
         <section className="flex flex-col gap-3 rounded-[20px] bg-event-card p-5 shadow-card">
           <div>
-            <h2 className="text-[19px] font-bold leading-[26px] text-[#974B35]">Who did you meet there?</h2>
+            <h2 className="text-[19px] font-bold leading-[26px] text-primary-text">Who did you meet there?</h2>
             <p className="text-sm text-[#586A66]">{ev.title}</p>
           </div>
           <span className="self-start rounded-full border border-[#586A66] bg-[#ECE7DC] px-2.5 py-1 text-[13px] font-semibold text-[#586A66]">
@@ -485,7 +485,7 @@ const Footer = ({ children }: { children: React.ReactNode }) => (
 );
 
 const Panel = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex flex-col gap-3 rounded-[20px] bg-[#FFECD2] p-5" aria-hidden="true">
+  <div className="flex flex-col gap-3 rounded-[20px] bg-event-card p-5" aria-hidden="true">
     {children}
   </div>
 );

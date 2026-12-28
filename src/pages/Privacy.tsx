@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import syncWordmark from '@/assets/sync-wordmark-v2.png';
+import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 
 export const PRIVACY_EMAIL = 'hello@mail.sync-meetup.app';
 
@@ -16,7 +16,7 @@ const UL = ({ items }: { items: ReactNode[] }) => (
   </ul>
 );
 const Mail = () => (
-  <a href={`mailto:${PRIVACY_EMAIL}`} className="text-[#974B35] underline underline-offset-2 hover:text-[#7A3C2A]">
+  <a href={`mailto:${PRIVACY_EMAIL}`} className="text-primary-text underline underline-offset-2 hover:text-primary-hover">
     {PRIVACY_EMAIL}
   </a>
 );
@@ -140,7 +140,7 @@ const Privacy = () => (
             href="https://www.cnpd.pt"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#974B35] underline underline-offset-2 hover:text-[#7A3C2A]"
+            className="text-primary-text underline underline-offset-2 hover:text-primary-hover"
           >
             cnpd.pt
           </a>
