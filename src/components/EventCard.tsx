@@ -285,9 +285,10 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     </>
   );
 
+  const pillCount = 1 + [event.womenOnly, event.lgbtqFriendly, event.petFriendly, price].filter(Boolean).length;
   const imagePills = (
-    // Image pills (Figma "pill: vibe"): sage fill, cream label, full pill
-    <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 flex-nowrap overflow-hidden [&>span]:shrink-0 [&>span]:whitespace-nowrap">
+    // Image pills (Figma "pill: vibe"): sage fill, cream label, full pill. They wrap, so the price is never cut off.
+    <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-2 [&>span]:shrink-0 [&>span]:whitespace-nowrap">
       {pillItems(true)}
     </div>
   );
@@ -600,7 +601,11 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         fallbackUrl={event.imageUrl}
         alt={event.title}
         // Out of the flow, so a tall image never makes the row taller.
-        className={fillHeight ? 'shrink-0 grow [&>img]:absolute [&>img]:inset-0' : undefined}
+        className={cn(
+          fillHeight && 'shrink-0 grow [&>img]:absolute [&>img]:inset-0',
+          // Room for a second line of pills under the photo credit.
+          pillCount >= 3 && '[&_[data-credit]]:bottom-[84px]',
+        )}
       >
         {/* No top pills: listing source, partner status and category are not shown on the card.
             Partners surface through the Featured section and carousel order; category is implied
