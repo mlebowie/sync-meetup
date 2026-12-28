@@ -24,7 +24,7 @@ import { revealDelay, revealItem } from '@/lib/ctaStyles';
 import { getUserProfile } from '@/lib/userProfile';
 import { TaggedConnection } from '@/types/event';
 import ConnectionNoteField from './ConnectionNoteField';
-import { lastMetAt } from '@/lib/connectionNotes';
+import { lastMetAt, metOn } from '@/lib/connectionNotes';
 
 interface Props {
   open: boolean;
@@ -289,8 +289,8 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const sameHood = !!me?.neighborhood && hood(me.neighborhood) === hood(partner?.neighborhood);
   const initials = (name?: string) => (name ?? '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const daysLeft = metTag ? daysLeftLabel(reachOutDaysLeft(metTag.taggedAt)) : null;
-  const lastMet = activeId ? lastMetAt(activeId, tags, history) : null;
-  const headerSub = lastMet ? `Last met at ${lastMet.title}` : partner?.neighborhood;
+  const lastMet = activeId ? lastMetAt(activeId, tags, history, db.events) : null;
+  const metDate = metEvent?.date ?? history.find(h => h.eventId === metTag?.eventId)?.date;
 
   const fillDraft = (text: string) => {
     setDraft(text);
@@ -539,14 +539,18 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                   ) : (
                     <p className="text-sm font-semibold truncate">{headerName}</p>
                   )}
-                  <p className="text-xs text-muted-foreground truncate">{headerSub}</p>
+                  {/* A long event name is cut short, never the date. */}
+                  <p className="flex text-xs text-muted-foreground">
+                    <span className="truncate">{lastMet ? `Last met at ${lastMet.title}` : partner?.neighborhood}</span>
+                    {lastMet && <span className="shrink-0 whitespace-pre"> · {metOn(lastMet.date)}</span>}
+                  </p>
                 </div>
                 {/* A one-to-one chat only exists between connections, so their social links show here. */}
                 {partner?.social && (
                   <SocialLinkIcons links={partner.social} className="ml-auto shrink-0 gap-3" iconClassName="h-[18px] w-[18px]" />
                 )}
               </div>
-              {/* Your memory of how you met: the same keywords as on the Connections page, private to you. */}
+              {/* What you want to remember about them: the same note as on the Connections page, private to you. */}
               <div className="border-b px-3 py-2">
                 <ConnectionNoteField key={partner.id} personId={partner.id} firstName={firstName} />
               </div>
@@ -572,7 +576,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                       <p className="mt-1 text-xs text-muted-foreground">Only the two of you can see this chat.</p>
                       <p className="mt-3 text-xs text-muted-foreground">
                         Met at <span className="text-foreground">{metTag.eventTitle}</span>
-                        {metEvent && metEvent.date.getTime() < Date.now() && ` · ${format(metEvent.date, 'EEE d MMM')}`}
+                        {metDate && new Date(metDate).getTime() < Date.now() && ` · ${metOn(new Date(metDate))}`}
                         {sameHood && ` · Both in ${partner.neighborhood?.split(',')[0]}`}
                       </p>
                     </div>
