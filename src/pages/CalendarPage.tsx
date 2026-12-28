@@ -92,7 +92,7 @@ const CalendarPage = () => {
               </Button>
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 {attendedEvents.map(h => {
                 const photo = photoForAttendance(h, mockEvents);
                 return (
@@ -160,7 +160,7 @@ const CalendarPage = () => {
               </Button>
             </div>
           ) : (
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               {wishlist.map(event => (
                 <EventCard key={event.id} event={event} />
               ))}

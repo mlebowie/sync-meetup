@@ -133,7 +133,7 @@ const Hero = () => {
           {!still && (
             <ChevronDown
               aria-hidden
-              className="absolute bottom-6 left-1/2 -translate-x-1/2 h-6 w-6 text-hero-muted animate-bounce"
+              className="absolute bottom-9 inset-x-0 mx-auto h-10 w-10 text-hero-muted animate-scroll-cue motion-reduce:animate-none"
               style={{ opacity: clamp(1 - p / 0.08) * 0.7 }}
             />
           )}

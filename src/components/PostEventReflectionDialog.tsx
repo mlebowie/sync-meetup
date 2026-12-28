@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { secondaryLink } from '@/lib/ctaStyles';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { MessageCircle, Lock, Camera, ImagePlus, Heart } from 'lucide-react';
+import { MessageCircle, Lock, Heart } from 'lucide-react';
+import PhotoSourceMenu from './PhotoSourceMenu';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { useEventRatings, FriendRating } from '@/context/EventRatingContext';
 import { useEventMedia } from '@/context/EventMediaContext';
@@ -51,7 +52,6 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const { addPhoto } = useEventMedia();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>('rate');
   const [rating, setRating] = useState<FriendRating | null>(null);
@@ -380,38 +380,13 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
             </DialogHeader>
 
             <div className="py-2 space-y-3">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={onPickFile}
-              />
               {photoUrl ? (
                 <div className="relative rounded-xl overflow-hidden border border-border">
                   <img src={photoUrl} alt="Event photo preview" className="w-full h-48 object-cover" />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="absolute bottom-2 right-2 bg-background/90"
-                    onClick={() => fileRef.current?.click()}
-                  >
-                    Change
-                  </Button>
+                  <PhotoSourceMenu onPick={onPickFile} change />
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="w-full h-40 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 text-muted-foreground hover:bg-secondary transition"
-                >
-                  <span className="flex items-center gap-2">
-                    <Camera className="h-5 w-5" />
-                    <ImagePlus className="h-5 w-5" />
-                  </span>
-                  <span className="text-sm font-medium">Take or upload a photo</span>
-                </button>
+                <PhotoSourceMenu onPick={onPickFile} />
               )}
 
               <Input

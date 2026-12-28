@@ -40,6 +40,7 @@ import { startTime24 } from '@/lib/startTime';
 /** The pill above the title on recurring events. */
 const RECURRENCE_LABELS: Partial<Record<string, string>> = { weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly' };
 import { eventDayLabel } from '@/lib/eventDay';
+import { standInPhoto } from '@/lib/liveEvents';
 
 interface EventCardProps {
   event: Event;
@@ -564,7 +565,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
             className="relative shrink-0 w-[38%] max-w-[240px] aspect-square self-start overflow-hidden rounded-xl bg-muted"
           >
             {event.imageUrl && (
-              <img src={event.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+              <img src={event.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" onError={standInPhoto} />
             )}
           </button>
 

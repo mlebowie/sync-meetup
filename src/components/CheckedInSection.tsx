@@ -34,7 +34,7 @@ const CheckedInSection = () => {
       <h2 id="checked-in" className="mb-4 text-xl font-light tracking-[0.015em]">
         Checked in
       </h2>
-      <ul className="grid gap-4 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {checkins.map((c) => (
           <li key={c.eventId} className="flex flex-col gap-3 rounded-[20px] bg-event-card p-5 shadow-card">
             <div>

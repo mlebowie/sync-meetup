@@ -465,7 +465,7 @@ export default function PartnerSubmissionsPanel({ onCount }: Props) {
                     <tr className={`border-t-0 ${dirty ? 'bg-amber-50/60' : ''}`}>
                       <td colSpan={2} />
                       <td colSpan={10} className="p-2 pb-4">
-                        <div className="grid gap-3 md:grid-cols-2 max-w-[1080px]">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 max-w-[1080px]">
                           <label className="space-y-1 text-xs text-muted-foreground md:row-span-2">
                             Description
                             <Textarea

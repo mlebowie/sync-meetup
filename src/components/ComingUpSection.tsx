@@ -16,6 +16,7 @@ import InvitedSummary from '@/components/InvitedSummary';
 import { googleCalendarUrl, downloadIcs, shareStrings } from '@/lib/eventCalendar';
 import { startTime24 } from '@/lib/startTime';
 import { eventDayLabel } from '@/lib/eventDay';
+import { standInPhoto } from '@/lib/liveEvents';
 
 interface Props {
   allEvents: Event[];
@@ -48,7 +49,7 @@ const ComingUpSection = ({ allEvents }: Props) => {
           <p className="text-sm text-muted-foreground/70 mt-1">Tap "Attend" on any event to add it here.</p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {events.map(event => (
             <ComingUpCard
               key={event.id}
@@ -117,7 +118,7 @@ const ComingUpCard = ({ event, onRemove }: CardProps) => {
     <>
       <div className="p-4 rounded-xl border bg-event-card text-event-card-foreground hover:shadow-card-hover transition-shadow">
         <div className="flex items-start gap-3">
-          <img src={event.imageUrl} alt={event.title} className="h-16 w-16 rounded-lg object-cover shrink-0" />
+          <img src={event.imageUrl} alt={event.title} className="h-16 w-16 rounded-lg object-cover shrink-0" onError={standInPhoto} />
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
               <p className="font-semibold text-sm line-clamp-2">{event.title}</p>

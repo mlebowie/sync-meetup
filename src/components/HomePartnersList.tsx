@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { OrganizerProfile, organizerKey } from '@/lib/organizerProfiles';
-import { cleanHandle, cleanWebsite } from '@/lib/partnerLinks';
+import OrganizerLinkFields from './OrganizerLinkFields';
 import PartnerPictures from './PartnerPictures';
 
 interface Partner {
@@ -45,22 +45,6 @@ export default function HomePartnersList({ profiles, onAddDescription, onPicture
     const { error } = await supabase.from('partner_organisers').update(patch).eq('id', id);
     if (error) toast({ title: 'Could not save', description: error.message });
     load();
-  };
-
-  /** Saves a link when its field is left; one that can't be read goes back to what it was. */
-  const saveLink = (p: Partner, field: 'website_url' | 'instagram', input: HTMLInputElement) => {
-    const saved = p[field] ?? null;
-    const next = field === 'instagram' ? cleanHandle(input.value) : cleanWebsite(input.value);
-    if (input.value.trim() && !next) {
-      toast({
-        title: field === 'instagram' ? "That doesn't look like an Instagram handle" : "That doesn't look like a website",
-        description: field === 'instagram' ? 'Try something like healinghouse.pt or @healinghouse.pt.' : 'Try something like healinghouse.pt.',
-      });
-      input.value = saved ?? '';
-      return;
-    }
-    input.value = next ?? '';
-    if (next !== saved) save(p.id, { [field]: next });
   };
 
   if (!partners.some((p) => p.show_on_home !== undefined)) return null;
@@ -120,28 +104,7 @@ export default function HomePartnersList({ profiles, onAddDescription, onPicture
               onCheckedChange={(v) => save(p.id, { show_on_home: v })}
             />
             {p.show_on_home && p.website_url !== undefined && (
-              <div className="flex w-full flex-col gap-2 sm:flex-row">
-                <Input
-                  key={`w-${p.website_url ?? ''}`}
-                  className="h-9"
-                  inputMode="url"
-                  aria-label={`${p.name}'s website`}
-                  placeholder="Website"
-                  maxLength={300}
-                  defaultValue={p.website_url ?? ''}
-                  onBlur={(e) => saveLink(p, 'website_url', e.target)}
-                />
-                <Input
-                  key={`i-${p.instagram ?? ''}`}
-                  className="h-9"
-                  autoCapitalize="none"
-                  aria-label={`${p.name}'s Instagram handle`}
-                  placeholder="Instagram handle"
-                  maxLength={100}
-                  defaultValue={p.instagram ?? ''}
-                  onBlur={(e) => saveLink(p, 'instagram', e.target)}
-                />
-              </div>
+              <OrganizerLinkFields name={p.name} website_url={p.website_url} instagram={p.instagram} onSave={(patch) => save(p.id, patch)} />
             )}
             {p.show_on_home && <PartnerPictures name={p.name} profile={profileOf(p.name)} onSaved={onPictureSaved} />}
           </li>

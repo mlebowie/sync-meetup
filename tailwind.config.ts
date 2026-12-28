@@ -125,6 +125,11 @@ export default {
           from: { clipPath: "inset(0 100% 0 0)" },
           to: { clipPath: "inset(0 0 0 0)" },
         },
+        // Dips well below its place, like a finger drawing the page on.
+        "scroll-cue": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(22px)" },
+        },
         "swipe-nudge": {
           "0%, 100%": { transform: "translateX(0)" },
           // As far as the host card's padding, so it never covers the text being read.
@@ -151,6 +156,7 @@ export default {
         "scale-in": "scale-in 0.3s ease-out forwards",
         "wipe-right": "wipe-right 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both",
         "host-text": "fade-in 0.25s ease-out 0.3s both",
+        "scroll-cue": "scroll-cue 1.6s ease-in-out infinite",
         "swipe-nudge": "swipe-nudge 1s ease-in-out 0.15s 2",
         "slide-in-right": "slide-in-right 0.4s ease-out forwards",
         "pulse-soft": "pulse-soft 2s ease-in-out infinite",
