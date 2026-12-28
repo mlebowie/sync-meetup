@@ -5,7 +5,7 @@ interface Props {
   name: string;
   bio?: string | null;
   /** "6 upcoming dates · Every Saturday" or "No upcoming events right now". */
-  dates: string;
+  dates?: string | null;
   neighbourhood?: string | null;
   /** Each of these is left out of the card until it has been added in /curate. */
   logoUrl?: string | null;
@@ -14,10 +14,12 @@ interface Props {
   instagram?: string | null;
   /** Among all the partners: no wipe, and the photo, logo and name open the partner with their events. */
   onOpen?: () => void;
+  /** Shows "View upcoming dates" under the text. Left out when nothing is coming up. */
+  onViewDates?: () => void;
 }
 
 /** About a community partner. Once picked, it wipes in from left to right beside their events. */
-const PartnerHostCard = ({ name, bio, dates, neighbourhood, logoUrl, photoUrl, websiteUrl, instagram, onOpen }: Props) => {
+const PartnerHostCard = ({ name, bio, dates, neighbourhood, logoUrl, photoUrl, websiteUrl, instagram, onOpen, onViewDates }: Props) => {
   const photo = photoUrl && (
     <img src={photoUrl} alt={`${name}: the host or a gathering`} className="block h-48 w-full object-cover" />
   );
@@ -72,10 +74,22 @@ const PartnerHostCard = ({ name, bio, dates, neighbourhood, logoUrl, photoUrl, w
           )}
         </h3>
         {bio && <p className="text-sm md:text-[15px] leading-relaxed whitespace-pre-line">{bio}</p>}
-        <div className="flex flex-col gap-1 text-sm font-medium text-[#ECE7DC]">
-          <p>{dates}</p>
-          {neighbourhood && <p>Where: {neighbourhood}</p>}
-        </div>
+        {(dates || neighbourhood) && (
+          <div className="flex flex-col gap-1 text-sm font-medium text-[#ECE7DC]">
+            {dates && <p>{dates}</p>}
+            {neighbourhood && <p>Where: {neighbourhood}</p>}
+          </div>
+        )}
+        {onViewDates && (
+          <button
+            type="button"
+            onClick={onViewDates}
+            aria-label={`View upcoming dates: ${name}`}
+            className="mt-2 mb-3 h-11 self-start rounded-full bg-[#FFF5E8] px-5 text-sm font-semibold text-primary-text transition-colors hover:bg-white"
+          >
+            View upcoming dates
+          </button>
+        )}
         {links.length > 0 && (
           <div className="-mx-3 -mb-3 mt-auto flex">
             {links.map(({ href, label, Icon }) => (

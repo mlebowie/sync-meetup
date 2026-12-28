@@ -17,6 +17,15 @@ describe('host card pictures', () => {
 });
 
 describe('host card links', () => {
+  it('has a "View upcoming dates" button only when there are dates to view', () => {
+    const onViewDates = vi.fn();
+    const { rerender } = render(<PartnerHostCard name="Fisga" dates="No upcoming events right now" onOpen={vi.fn()} />);
+    expect(screen.queryByText('View upcoming dates')).toBeNull();
+    rerender(<PartnerHostCard name="Fisga" onOpen={vi.fn()} onViewDates={onViewDates} />);
+    fireEvent.click(screen.getByRole('button', { name: 'View upcoming dates: Fisga' }));
+    expect(onViewDates).toHaveBeenCalledOnce();
+  });
+
   it('opens the partner from the photo as well as the name', () => {
     const onOpen = vi.fn();
     render(<PartnerHostCard name="Fisga" dates="1 upcoming date" photoUrl="/photo.jpg" onOpen={onOpen} />);

@@ -56,6 +56,8 @@ interface EventCardProps {
    * it, no description. Used for the member's first event so it stands out.
    */
   layout?: 'default' | 'feature';
+  /** Fills the height of its row: the photo grows, so the details and buttons line up at the bottom. */
+  fillHeight?: boolean;
 }
 
 
@@ -74,7 +76,7 @@ export const sourceLabels: Record<string, string> = {
 };
 
 
-const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed, layout = 'default' }: EventCardProps) => {
+const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest = false, openDetailsOnMount = false, onDetailsClosed, layout = 'default', fillHeight = false }: EventCardProps) => {
   const navigate = useNavigate();
   const { isAttending: isAttendingFn, toggle: toggleAttending } = useAttending();
   const { ensureGroupChat } = useSocial();
@@ -585,12 +587,21 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   return (
     <div
       ref={cardRef}
-      className="group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden"
+      className={cn(
+        'group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden',
+        fillHeight && 'flex h-full flex-col',
+      )}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Image / attendee photo carousel */}
-      <EventPhotoCarousel eventId={event.id} fallbackUrl={event.imageUrl} alt={event.title}>
+      <EventPhotoCarousel
+        eventId={event.id}
+        fallbackUrl={event.imageUrl}
+        alt={event.title}
+        // Out of the flow, so a tall image never makes the row taller.
+        className={fillHeight ? 'shrink-0 grow [&>img]:absolute [&>img]:inset-0' : undefined}
+      >
         {/* No top pills: listing source, partner status and category are not shown on the card.
             Partners surface through the Featured section and carousel order; category is implied
             by the interest filter (onboarding or the sticky bar). */}

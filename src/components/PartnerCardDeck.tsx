@@ -4,6 +4,8 @@ interface Props {
   host: ReactNode;
   /** Their events, soonest first, laid over the host card one by one while swiping left. */
   events: ReactNode[];
+  /** Slides straight on to their next event (from "View upcoming dates"). */
+  startAtEvents?: boolean;
 }
 
 /** Width of the previous card's edge left showing, so there is visibly a card to go back to. */
@@ -19,7 +21,7 @@ const READING = 12;
  *
  * It scrolls natively: every card is sticky, so it stops at the left and the next one slides over it.
  */
-const PartnerCardDeck = ({ host, events }: Props) => {
+const PartnerCardDeck = ({ host, events, startAtEvents = false }: Props) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [reading, setReading] = useState(false);
@@ -52,10 +54,16 @@ const PartnerCardDeck = ({ host, events }: Props) => {
   };
 
   const goTo = (i: number) =>
-    trackRef.current?.scrollTo({
+    trackRef.current?.scrollTo?.({
       left: positionOf(i),
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
+
+  useEffect(() => {
+    if (startAtEvents) goTo(1);
+    // Only when the partner is opened; swiping is up to the person after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onScroll = () => {
     const left = trackRef.current?.scrollLeft ?? 0;
