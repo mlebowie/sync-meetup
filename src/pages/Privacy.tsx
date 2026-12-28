@@ -35,7 +35,7 @@ const Privacy = () => (
         <h1 className="font-display text-[28px] leading-9 font-light tracking-[0.015em] text-foreground sm:text-4xl">
           Privacy policy
         </h1>
-        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 3 December 2026</p>
+        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 28 December 2026</p>
 
         <P>This policy covers SYNC, both the test version you are using now and the mobile app that will follow it.</P>
 
@@ -112,7 +112,7 @@ const Privacy = () => (
             'Vercel: hosting and anonymous usage statistics.',
             'Resend: sends the reminder emails.',
             'Google Fonts and Unsplash: the typeface and some images, loaded from their servers.',
-            'Google, Apple or Microsoft, only if you choose to sign in with them.',
+            'Google, only if you choose to sign in with it.',
           ]}
         />
         <P>
