@@ -17,6 +17,7 @@ import { vibeMeta } from '@/lib/vibe';
 import { shareEvent } from '@/lib/shareEvent';
 import { startTime24 } from '@/lib/startTime';
 import { eventDayLabel } from '@/lib/eventDay';
+import { mapUrl } from '@/lib/mapUrl';
 
 /** "Meetup", "Eventbrite", "Lu.ma" or the site's name, for "Also on" links. */
 function platformName(url: string): string {
@@ -86,6 +87,7 @@ const EventDetailsModal = ({
   const { friendScore, ratingCount, ratings } = useEventRatings();
   const wishlisted = isWishlisted(event.id);
   const org = event.organizer;
+  const map = mapUrl(event);
   // Only real comments left on the "Would you bring a friend?" step after this event.
   const testimonials = ratings.filter(r => r.eventId === event.id && r.comment?.trim());
   const myName = getUserProfile()?.firstName?.trim() || 'A member';
@@ -284,7 +286,16 @@ const EventDetailsModal = ({
               <Marker02 className="h-4 w-4 mt-0.5 text-primary-text shrink-0" />
               <div className="flex-1">
                 <p className="font-semibold">{event.location}</p>
-                <button className="text-sm font-semibold text-primary-text hover:underline mt-1">View on map</button>
+                {map && (
+                  <a
+                    href={map}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-sm font-semibold text-primary-text hover:underline mt-1"
+                  >
+                    View on map<span className="sr-only"> (opens in a new window)</span>
+                  </a>
+                )}
               </div>
             </div>
           </section>
