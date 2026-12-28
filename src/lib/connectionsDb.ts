@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { mockParticipants } from '@/data/mockData';
 import type { ChatMessage, Event, Participant } from '@/types/event';
 import { fetchEventsByIds } from '@/lib/liveEvents';
+import { mergeHistory, withReaction } from '@/lib/chatMessages';
+import { uploadMedia, type PreparedMedia } from '@/lib/chatMedia';
 
 /**
  * Attendance, tags, connections and 1:1 chats for signed-in members, stored in Supabase
@@ -45,6 +47,8 @@ export interface ConnectionsDbState {
   connections: Map<string, DbConnection>;
   /** Messages per connection, keyed by the other person's id. Loaded when a chat is opened. */
   messages: Record<string, ChatMessage[]>;
+  /** Whether a chat's full history is here yet. Until then it must not look like an empty chat. */
+  chatStatus: Record<string, 'loading' | 'ready' | 'error'>;
   /** Real members we know a name and photo for (connections and co-attendees). */
   people: Map<string, Participant>;
   /** Ended events you registered for whose 72-hour tagging window is open now. */
@@ -60,6 +64,7 @@ const empty = (): ConnectionsDbState => ({
   signals: [],
   connections: new Map(),
   messages: {},
+  chatStatus: {},
   people: new Map(),
   toTag: [],
   events: new Map(),
@@ -108,7 +113,19 @@ export const findPerson = (id: string | null | undefined): Participant | null =>
   return state.people.get(id) ?? mockParticipants.find(p => p.id === id) ?? null;
 };
 
-const toMessage = (row: { id: string; sender_id: string; body: string; created_at: string }): ChatMessage => {
+interface MessageRow {
+  id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+  reply_to_id?: string | null;
+  media_path?: string | null;
+  media_type?: string | null;
+  media_width?: number | null;
+  media_height?: number | null;
+}
+
+const toMessage = (row: MessageRow): ChatMessage => {
   const author = findPerson(row.sender_id);
   return {
     id: row.id,
@@ -118,6 +135,15 @@ const toMessage = (row: { id: string; sender_id: string; body: string; created_a
     content: row.body,
     type: 'text',
     timestamp: new Date(row.created_at),
+    replyToId: row.reply_to_id ?? undefined,
+    media: row.media_path
+      ? {
+          type: row.media_type === 'video' ? 'video' : 'image',
+          path: row.media_path,
+          width: row.media_width ?? undefined,
+          height: row.media_height ?? undefined,
+        }
+      : undefined,
   };
 };
 
@@ -185,6 +211,7 @@ export async function refreshConnectionsDb(): Promise<void> {
 }
 
 let channel: RealtimeChannel | null = null;
+let reactionsChannel: RealtimeChannel | null = null;
 
 /** Start for a signed-in member (or stop with null). Called by ConnectionsDbSync on auth changes. */
 export async function startConnectionsDb(userId: string | null): Promise<void> {
@@ -193,6 +220,10 @@ export async function startConnectionsDb(userId: string | null): Promise<void> {
     supabase.removeChannel(channel);
     channel = null;
   }
+  if (reactionsChannel) {
+    supabase.removeChannel(reactionsChannel);
+    reactionsChannel = null;
+  }
   state = { ...empty(), userId };
   listeners.forEach(l => l());
   if (!userId) return;
@@ -200,10 +231,11 @@ export async function startConnectionsDb(userId: string | null): Promise<void> {
   await refreshConnectionsDb();
 
   // New messages in any of the member's chats (the policy only delivers rooms they belong to).
+  let connectedBefore = false;
   channel = supabase
     .channel(`messages-${userId}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-      const row = payload.new as { id: string; room_id: string; sender_id: string; body: string; created_at: string };
+      const row = payload.new as MessageRow & { room_id: string };
       const conn = [...state.connections.values()].find(c => c.roomId === row.room_id);
       if (!conn) {
         // A chat we don't know yet (a connection made on another device): reload.
@@ -217,8 +249,42 @@ export async function startConnectionsDb(userId: string | null): Promise<void> {
         set({ connections });
       }
     })
+    .subscribe(status => {
+      if (status !== 'SUBSCRIBED') return;
+      // Back online (a locked phone, a lost signal): fetch what arrived meanwhile.
+      if (connectedBefore) Object.keys(state.chatStatus).forEach(id => void loadMessagesDb(id));
+      connectedBefore = true;
+    });
+
+  // Reactions, on a channel of their own so messages never depend on it.
+  reactionsChannel = supabase
+    .channel(`reactions-${userId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, payload => {
+      const row = payload.new as Partial<ReactionRow & { room_id: string }>;
+      const conn = [...state.connections.values()].find(c => c.roomId === row.room_id);
+      if (conn && row.message_id && row.user_id) setReaction(conn.otherId, row as ReactionRow);
+    })
     .subscribe();
 }
+
+interface ReactionRow {
+  message_id: string;
+  user_id: string;
+  emoji: string | null;
+}
+
+const reactorId = (userId: string) => (userId === state.userId ? 'me' : userId);
+
+const setReaction = (otherId: string, r: ReactionRow) => {
+  const list = state.messages[otherId];
+  if (!list) return;
+  set({
+    messages: {
+      ...state.messages,
+      [otherId]: list.map(m => (m.id === r.message_id ? withReaction(m, reactorId(r.user_id), r.emoji) : m)),
+    },
+  });
+};
 
 const addMessage = (otherId: string, msg: ChatMessage) => {
   const list = state.messages[otherId] ?? [];
@@ -339,7 +405,9 @@ export async function removeConnectionDb(otherId: string, noRematch: boolean): P
   if (error) return error.message;
   const messages = { ...state.messages };
   delete messages[otherId];
-  set({ messages });
+  const chatStatus = { ...state.chatStatus };
+  delete chatStatus[otherId];
+  set({ messages, chatStatus });
   await refreshConnectionsDb();
   return null;
 }
@@ -376,32 +444,109 @@ export async function loadSharedPlanEventIds(otherId: string): Promise<string[]>
 
 // ── Chat ───────────────────────────────────────────────────────────────────
 
-export async function loadMessagesDb(otherId: string): Promise<void> {
-  const roomId = state.connections.get(otherId)?.roomId;
-  if (!roomId) return;
-  const { data } = await supabase
-    .from('messages')
-    .select('id, sender_id, body, created_at')
-    .eq('room_id', roomId)
-    .order('created_at', { ascending: true })
-    .limit(500);
-  if (!data) return;
-  set({ messages: { ...state.messages, [otherId]: data.map(toMessage) } });
+const PAGE = 1000;
+
+/** Every row, a page at a time (the database returns at most 1,000 per request). Null if any page fails. */
+async function allPages<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error || !data) return null;
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
 }
 
-export async function sendMessageDb(otherId: string, body: string): Promise<string | null> {
+const setChatStatus = (otherId: string, status: 'loading' | 'ready' | 'error') =>
+  set({ chatStatus: { ...state.chatStatus, [otherId]: status } });
+
+/** Loads a chat's whole history, from the first message, with its reactions. */
+export async function loadMessagesDb(otherId: string): Promise<void> {
+  const userId = state.userId;
+  const roomId = state.connections.get(otherId)?.roomId;
+  if (!roomId) return;
+  const wasReady = state.chatStatus[otherId] === 'ready';
+  if (!wasReady) setChatStatus(otherId, 'loading');
+  const [rows, reactions] = await Promise.all([
+    allPages<MessageRow>((from, to) =>
+      supabase.from('messages').select('*').eq('room_id', roomId).order('created_at').order('id').range(from, to)),
+    allPages<ReactionRow>((from, to) =>
+      supabase.from('message_reactions').select('message_id, user_id, emoji').eq('room_id', roomId)
+        .order('message_id').order('user_id').range(from, to)),
+  ]);
+  if (state.userId !== userId) return; // signed out meanwhile
+  if (!rows) {
+    if (!wasReady) setChatStatus(otherId, 'error');
+    return;
+  }
+  const onScreen = state.messages[otherId] ?? [];
+  const byMessage = new Map<string, ReactionRow[]>();
+  reactions?.forEach(r => byMessage.set(r.message_id, [...(byMessage.get(r.message_id) ?? []), r]));
+  const loaded = rows.map(row => {
+    // Reactions didn't load: keep the ones already showing.
+    if (!reactions) return { ...toMessage(row), reactions: onScreen.find(m => m.id === row.id)?.reactions };
+    return (byMessage.get(row.id) ?? []).reduce((m, r) => withReaction(m, reactorId(r.user_id), r.emoji), toMessage(row));
+  });
+  set({
+    messages: { ...state.messages, [otherId]: mergeHistory(loaded, onScreen) },
+    chatStatus: { ...state.chatStatus, [otherId]: 'ready' },
+  });
+}
+
+export async function sendMessageDb(
+  otherId: string,
+  body: string,
+  extra: { replyToId?: string; media?: PreparedMedia } = {},
+): Promise<string | null> {
   const userId = state.userId;
   const roomId = state.connections.get(otherId)?.roomId;
   const text = body.trim().slice(0, 2000);
-  if (!userId || !roomId || !text) return 'This chat is not available.';
+  if (!userId || !roomId || (!text && !extra.media)) return 'This chat is not available.';
+  let mediaPath: string | null = null;
+  if (extra.media) {
+    try {
+      mediaPath = await uploadMedia(roomId, extra.media);
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Your file did not send.';
+    }
+  }
   const { data, error } = await supabase
     .from('messages')
-    .insert({ room_id: roomId, sender_id: userId, body: text })
-    .select('id, sender_id, body, created_at')
+    .insert({
+      room_id: roomId,
+      sender_id: userId,
+      body: text,
+      ...(extra.replyToId && { reply_to_id: extra.replyToId }),
+      ...(extra.media && {
+        media_path: mediaPath,
+        media_type: extra.media.type,
+        media_width: extra.media.width ?? null,
+        media_height: extra.media.height ?? null,
+      }),
+    })
+    .select('*')
     .single();
   if (error || !data) return error?.message ?? 'Your message did not send.';
   addMessage(otherId, toMessage(data));
   return null;
+}
+
+/** Sets, replaces or (with null) takes back your reaction. Shows at once; undone if it doesn't save. */
+export async function reactToMessageDb(otherId: string, messageId: string, emoji: string | null): Promise<string | null> {
+  const userId = state.userId;
+  const roomId = state.connections.get(otherId)?.roomId;
+  if (!userId || !roomId) return 'This chat is not available.';
+  const before = state.messages[otherId]?.find(m => m.id === messageId)?.reactions?.find(r => r.userId === 'me')?.emoji ?? null;
+  setReaction(otherId, { message_id: messageId, user_id: userId, emoji });
+  const { error } = await supabase
+    .from('message_reactions')
+    .upsert(
+      { message_id: messageId, room_id: roomId, user_id: userId, emoji, updated_at: new Date().toISOString() },
+      { onConflict: 'message_id,user_id' },
+    );
+  if (!error) return null;
+  setReaction(otherId, { message_id: messageId, user_id: userId, emoji: before });
+  return error.message;
 }
 
 export async function markChatReadDb(otherId: string): Promise<void> {
