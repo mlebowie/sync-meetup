@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { useSocial } from '@/context/SocialContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 
-import { findPerson, loadMessagesDb, markChatReadDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { findPerson, loadMessagesDb, loadSharedPlanEventIds, markChatReadDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
 import { Send, MessageCircle, UsersRound, Check, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -15,7 +15,7 @@ import { Group } from '@/types/event';
 import ParticipantProfileDialog from './ParticipantProfileDialog';
 import SocialLinkIcons from './SocialLinkIcons';
 import { format, formatDistanceToNowStrict } from 'date-fns';
-import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, withinWeek } from '@/lib/connectionPrompts';
+import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, quietPlanEvents } from '@/lib/connectionPrompts';
 import { revealDelay, revealItem } from '@/lib/ctaStyles';
 import { getUserProfile } from '@/lib/userProfile';
 import { TaggedConnection } from '@/types/event';
@@ -218,6 +218,22 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const quietPlan = !showStarters && !!partner && hasGoneQuiet(thread, currentUser.id)
     ? conversationPrompts({ firstName, eventTitle: metTag?.eventTitle ?? '', category: metCategory }).plan
     : null;
+  // Plus an event this week from the interests you share (picked by the database, see loadSharedPlanEventIds).
+  const [shared, setShared] = useState<{ partnerId: string; ids: string[] } | null>(null);
+  const isQuiet = !!quietPlan;
+  useEffect(() => {
+    if (!open || !activeId || !isQuiet) return;
+    let current = true;
+    void loadSharedPlanEventIds(activeId).then(ids => {
+      if (current) setShared({ partnerId: activeId, ids });
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, activeId, isQuiet]);
+  const sharedEvents = (shared && shared.partnerId === activeId ? shared.ids : [])
+    .map(id => mockEvents.find(e => e.id === id))
+    .filter((e): e is typeof mockEvents[number] => !!e && e.id !== metTag?.eventId);
   // What you share: the event (with its date when we know it), your neighbourhood, your private note.
   const me = getUserProfile();
   const hood = (v?: string) => (v ?? '').split(',')[0].trim().toLowerCase();
@@ -527,7 +543,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                 {quietPlan && (
                   <div key={`quiet-${activeId}`} className={`mx-auto flex max-w-sm flex-col gap-2 pt-6 ${revealItem}`} style={revealDelay(0)}>
                     <p className="text-xs font-semibold text-muted-foreground">Make a plan with {firstName} this week</p>
-                    <PlanIdeas events={withinWeek(suggestions)} plan={quietPlan} onPick={fillDraft} />
+                    <PlanIdeas events={quietPlanEvents(suggestions, sharedEvents)} plan={quietPlan} onPick={fillDraft} />
                   </div>
                 )}
               </div>

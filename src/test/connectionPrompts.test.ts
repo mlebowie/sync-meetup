@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, withinWeek } from '@/lib/connectionPrompts';
+import { conversationPrompts, daysLeftLabel, planEvents, planInvite, reachOutDaysLeft, hasGoneQuiet, quietPlanEvents, withinWeek } from '@/lib/connectionPrompts';
 
 describe('conversationPrompts', () => {
   it('follows the interest of the event where they met', () => {
@@ -75,5 +75,22 @@ describe('hasGoneQuiet', () => {
   it('keeps only events in the next seven days', () => {
     const at = (d: number) => ({ date: new Date(now.getTime() + d * 86_400_000) });
     expect(withinWeek([at(2), at(8)], now)).toEqual([at(2)]);
+  });
+});
+
+describe('quietPlanEvents', () => {
+  const now = new Date('2026-12-24T12:00:00Z');
+  const ev = (id: string, d: number, title = id) => ({ id, title, category: 'x', date: new Date(now.getTime() + d * 86_400_000) });
+  const ids = (met: ReturnType<typeof ev>[], shared: ReturnType<typeof ev>[]) => quietPlanEvents(met, shared, now).map(e => e.id);
+
+  it('pairs the best match for where you met with one from your shared interests', () => {
+    expect(ids([ev('run', 1), ev('padel', 2)], [ev('salsa', 3)])).toEqual(['run', 'salsa']);
+    expect(ids([], [ev('salsa', 3)])).toEqual(['salsa']);
+  });
+
+  it('never repeats an event, and falls back to where you met', () => {
+    expect(ids([ev('run', 1), ev('padel', 2)], [ev('run-2', 3, 'Run'), ev('salsa', 4)])).toEqual(['run', 'salsa']);
+    expect(ids([ev('run', 1), ev('padel', 2)], [])).toEqual(['run', 'padel']);
+    expect(ids([ev('late', 9)], [ev('later', 10)])).toEqual([]);
   });
 });
