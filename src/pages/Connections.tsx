@@ -59,7 +59,7 @@ const Connections = () => {
   };
   const enriched = useMemo<EnrichedParticipant[]>(() => {
     // Everyone you have tagged after an event: connected if they tagged you back, otherwise a private pending tag.
-    const ids = new Set<string>(tags.map(t => t.participantId));
+    const ids = new Set<string>([...db.connections.keys(), ...tags.map(t => t.participantId)]);
     return Array.from(ids)
       .map(id => findPerson(id))
       .filter((p): p is Participant => Boolean(p))
@@ -70,7 +70,7 @@ const Connections = () => {
       }));
     // db.people: names and photos of real members arrive after the first render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tags, isConnected, db.people]);
+  }, [tags, isConnected, db.people, db.connections]);
 
   const counts = useMemo(
     () => ({

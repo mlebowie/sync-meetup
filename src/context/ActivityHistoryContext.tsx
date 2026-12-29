@@ -173,8 +173,9 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
   const hasTaggedMe = useCallback((id: string) => testOn || db.connections.has(id), [testOn, db.connections]);
 
   const isConnected = useCallback((id: string) => {
-    return tags.some(t => t.participantId === id) && hasTaggedMe(id);
-  }, [tags, hasTaggedMe]);
+    // The connection itself is what counts: your tag goes if its event is ever deleted.
+    return db.connections.has(id) || (tags.some(t => t.participantId === id) && hasTaggedMe(id));
+  }, [tags, hasTaggedMe, db.connections]);
 
   const connectionIds = useMemo(
     () => new Set([

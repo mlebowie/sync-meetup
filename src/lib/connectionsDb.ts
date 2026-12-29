@@ -432,9 +432,16 @@ export async function allowRematchDb(otherId: string): Promise<string | null> {
   return error ? error.message : null;
 }
 
+/** The interests a connection picked, without religion and spirituality. Empty for anyone else. */
+export async function loadConnectionInterests(otherId: string): Promise<string[]> {
+  if (!state.userId || !isDbId(otherId)) return [];
+  const { data, error } = await supabase.rpc('connection_interests', { p_other_id: otherId });
+  return error || !data ? [] : data;
+}
+
 /**
  * Events this week from the interests you and a connection share, soonest first. The database
- * compares them and returns events only, so neither of you sees what the other picked.
+ * compares them and returns events only.
  */
 export async function loadSharedPlanEventIds(otherId: string): Promise<string[]> {
   if (!state.userId || !isDbId(otherId)) return [];

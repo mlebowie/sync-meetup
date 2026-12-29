@@ -193,6 +193,9 @@ max={maxDob}
 
           <div className="space-y-2">
             <Label>Interests</Label>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Your connections can see these, except Religion and Spirituality.
+            </p>
             <div className="flex flex-wrap gap-2">
               {ONBOARDING_INTERESTS.map(i => {
                 const active = interests.includes(i.id);

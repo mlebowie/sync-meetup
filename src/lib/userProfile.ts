@@ -22,6 +22,13 @@ export const ONBOARDING_INTERESTS: { id: string; label: string; icon: string; ke
   { id: 'charity', label: 'Charity & non-profit', icon: '❤️', keywords: ['charity', 'volunteer', 'non-profit'] },
 ];
 
+/** Sensitive interests: used for your own feed only, never shown to anyone else. */
+export const PRIVATE_INTERESTS = ['religion', 'spirituality'];
+
+/** What a connection can see of someone's interests. The database leaves the private ones out too. */
+export const visibleInterests = (ids: string[]) =>
+  ONBOARDING_INTERESTS.filter(i => ids.includes(i.id) && !PRIVATE_INTERESTS.includes(i.id));
+
 export const INTEREST_GROUPS: { label: string; interestIds: string[] }[] = [
   { label: 'Outdoors & movement', interestIds: ['sports', 'dance', 'outdoors', 'health-wellness'] },
   { label: 'Food & social', interestIds: ['social-networking', 'dining-cooking', 'popup-events'] },
