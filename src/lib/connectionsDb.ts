@@ -100,7 +100,7 @@ export const toPerson = (id: string, firstName: string | null | undefined, photo
   return { id, name, avatar: photo || initialAvatar(name) };
 };
 
-const rememberPeople = (list: Participant[]) => {
+export const rememberPeople = (list: Participant[]) => {
   if (!list.length) return;
   const people = new Map(state.people);
   list.forEach(p => people.set(p.id, p));
@@ -294,6 +294,14 @@ const addMessage = (otherId: string, msg: ChatMessage) => {
 
 // ── Attendance ─────────────────────────────────────────────────────────────
 
+const attendanceListeners = new Set<() => void>();
+/** Called once a registration, or its cancellation, is in the database. */
+export const onAttendanceSaved = (listener: () => void) => {
+  attendanceListeners.add(listener);
+  return () => attendanceListeners.delete(listener);
+};
+const attendanceSaved = () => attendanceListeners.forEach(l => l());
+
 /**
  * Saves a registration. Returns 'gone' when the event no longer exists in the database
  * (deleted, e.g. a duplicate), so the caller can drop it from the device's list.
@@ -305,7 +313,7 @@ export async function registerAttendanceDb(eventId: string): Promise<'gone' | vo
   attendance.set(eventId, { confirmed: false });
   set({ attendance });
   const { error } = await supabase.from('attendance').insert({ user_id: userId, event_id: eventId });
-  if (!error || error.code === '23505') return; // saved, or already registered
+  if (!error || error.code === '23505') return attendanceSaved(); // saved, or already registered
   if (error.code === '23503') {
     // No such event any more: forget it here without reloading everything.
     const without = new Map(state.attendance);
@@ -337,6 +345,7 @@ export async function unregisterAttendanceDb(eventId: string): Promise<void> {
   attendance.delete(eventId);
   set({ attendance });
   await supabase.from('attendance').delete().eq('user_id', userId).eq('event_id', eventId);
+  attendanceSaved();
 }
 
 /** "I made it": opens tagging for this event. Returns the reason when the database refuses. */

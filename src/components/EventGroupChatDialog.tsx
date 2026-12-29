@@ -7,12 +7,16 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { initials } from '@/lib/invites';
 import { Input } from '@/components/ui/input';
 import { useSocial } from '@/context/SocialContext';
+import { findPerson, isDbId } from '@/lib/connectionsDb';
+import { loadEventChat, openEventChat, useEventChatsDb } from '@/lib/eventChatsDb';
 import { Send, Sparkles, Image as ImageIcon, Clock, AlarmClock } from 'lucide-react';
 import { format, differenceInHours, formatDistanceToNowStrict } from 'date-fns';
-import { mockParticipants } from '@/data/mockData';
 import ParticipantProfileDialog from './ParticipantProfileDialog';
 
 const CHAT_LIFETIME_HOURS = 48;
+/** An event with no end time counts as 3 hours long, as in the database. */
+const UNKNOWN_END_HOURS = 3;
+const HOUR = 60 * 60 * 1000;
 const notifiedExpiry = new Set<string>();
 
 interface Props {
@@ -35,15 +39,21 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
 
+  const eventChats = useEventChatsDb();
+  // A live event's chat is shared by everyone registered; the database says when it closes.
+  const shared = !!event && isDbId(event.id);
+  const closesAt = event ? eventChats.chats.get(event.id)?.closesAt : undefined;
+  const status = shared && event ? eventChats.status[event.id] ?? 'loading' : 'ready';
+  const [sending, setSending] = useState(false);
+
   const icebreaker = event ? getIcebreaker(event) : '';
 
   const expiresAt = useMemo(
-    () => (event ? new Date((event.endDate ?? event.date).getTime() + CHAT_LIFETIME_HOURS * 60 * 60 * 1000) : null),
-    [event]
+    () => closesAt ?? (event ? new Date((event.endDate?.getTime() ?? event.date.getTime() + UNKNOWN_END_HOURS * HOUR) + CHAT_LIFETIME_HOURS * HOUR) : null),
+    [event, closesAt]
   );
   const hoursRemaining = expiresAt ? differenceInHours(expiresAt, now) : 0;
-  // An event over several days ends on its last day.
-  const eventEnded = event ? now.getTime() >= (event.endDate ?? event.date).getTime() : false;
+  const eventEnded = expiresAt ? now.getTime() >= expiresAt.getTime() - CHAT_LIFETIME_HOURS * HOUR : false;
   const isExpired = expiresAt ? now.getTime() >= expiresAt.getTime() : false;
   const inFinal24h = eventEnded && !isExpired && hoursRemaining <= 24;
 
@@ -72,6 +82,10 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
     ensureGroupChat(event.id, seedGroupChat(event));
   }, [event, open, ensureGroupChat]);
 
+  const sharedId = open && shared && event ? event.id : null;
+  useEffect(() => (sharedId ? openEventChat(sharedId) : undefined), [sharedId]);
+  useEffect(() => setDraft(''), [event?.id]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [event, groupChats]);
@@ -80,16 +94,24 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
   const messages = groupChats[event.id]?.messages || [];
   const hostName = event.organizer?.name || 'The host';
 
-  const handleSend = (e?: React.FormEvent) => {
+  const send = async (content: string, type: 'text' | 'meme') => {
+    setSending(true);
+    const sent = await sendGroupMessage(event.id, content, type);
+    setSending(false);
+    return sent;
+  };
+
+  const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!draft.trim()) return;
-    sendGroupMessage(event.id, draft.trim(), 'text');
-    setDraft('');
+    const content = draft.trim();
+    if (!content || sending) return;
+    // Kept in the box until it has sent.
+    if (await send(content, 'text')) setDraft(prev => (prev.trim() === content ? '' : prev));
   };
 
   const sendMeme = () => {
     const url = memes[Math.floor(Math.random() * memes.length)];
-    sendGroupMessage(event.id, url, 'meme');
+    void send(url, 'meme');
   };
 
   return (
@@ -153,6 +175,20 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
                 </div>
               </div>
             )}
+            {status === 'loading' && messages.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">Loading the chat...</p>
+            )}
+            {status === 'error' && messages.length === 0 && (
+              <div className="py-6 text-center text-sm text-muted-foreground">
+                <p>The chat didn't load.</p>
+                <Button type="button" variant="link" onClick={() => void loadEventChat(event.id)}>Try again</Button>
+              </div>
+            )}
+            {status === 'ready' && shared && messages.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No messages yet. Everyone registered on SYNC can read what you write here.
+              </p>
+            )}
             {messages.map(m => {
               const isMe = m.authorId === currentUser.id;
               const isBot = m.authorId === 'sync-bot';
@@ -166,9 +202,7 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
                 );
               }
               const openProfile = () => {
-                const p = mockParticipants.find(x => x.id === m.authorId)
-                  ?? event.participants?.find(x => x.id === m.authorId)
-                  ?? null;
+                const p = event.participants?.find(x => x.id === m.authorId) ?? findPerson(m.authorId);
                 if (p) setProfileParticipant(p);
               };
               return (
@@ -206,7 +240,7 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
         )}
 
         <form onSubmit={handleSend} className="p-3 border-t flex gap-2">
-          <Button type="button" variant="outline" size="icon" onClick={sendMeme} title="Send a meme" disabled={isExpired}>
+          <Button type="button" variant="outline" size="icon" onClick={sendMeme} title="Send a meme" disabled={isExpired || sending || status !== 'ready'}>
             <ImageIcon className="h-4 w-4" />
           </Button>
           <Input
@@ -214,9 +248,10 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
             onChange={e => setDraft(e.target.value)}
             placeholder={isExpired ? 'Chat has ended' : 'Respond to the icebreaker...'}
             className="flex-1"
-            disabled={isExpired}
+            maxLength={2000}
+            disabled={isExpired || status !== 'ready'}
           />
-          <Button type="submit" size="icon" disabled={!draft.trim() || isExpired}>
+          <Button type="submit" size="icon" aria-label="Send" disabled={!draft.trim() || isExpired || sending || status !== 'ready'}>
             <Send className="h-4 w-4" />
           </Button>
         </form>

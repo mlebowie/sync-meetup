@@ -60,6 +60,7 @@ const Privacy = () => (
             'The events you register for, and whether you confirmed you went.',
             'The people you tag after an event. Tags are private: the person you tag never finds out unless they tag you too.',
             'Your connections (two people who tagged each other after the same event) and the messages, reactions, photos and videos in your one-to-one chats. Only the two of you can see a chat.',
+            'The messages you send in an event\'s group chat, and the events you invite your connections to.',
           ]}
         />
         <P>
@@ -72,7 +73,7 @@ const Privacy = () => (
         </P>
         <P>
           Some things stay only on your device and never reach us: the events you save, your event ratings, photos you
-          add to events, your private notes about connections, event group chats and the contact details you enter for
+          add to events, your private notes about connections and the contact details you enter for
           calendar reminders.
         </P>
 
@@ -100,7 +101,9 @@ const Privacy = () => (
         <P>
           <strong className="text-foreground">Other members.</strong> For 72 hours after an event, other members who
           confirmed they went can see your first name and photo, so they can tag you. Your connections can see your
-          first name and photo. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
+          first name and photo. Members registered for the same event can read what you write in its group chat, with
+          your first name and photo, until 48 hours after the event ends. When you invite a connection to an event, they
+          see that it came from you. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
           profile.
         </P>
         <P>
@@ -124,6 +127,9 @@ const Privacy = () => (
         <P>
           We keep your account for as long as you use SYNC. When SYNC moves from this test version to a mobile app, your
           account carries over with your profile, connections and messages, so you won't need to sign up again.
+        </P>
+        <P>
+          We delete an event's group chat within a day of it closing, which is 48 hours after the event ends.
         </P>
         <P>
           You can delete your account yourself at the bottom of your profile; we email you a link to confirm first.

@@ -1,16 +1,19 @@
 import { Event } from '@/types/event';
-import { mockParticipants } from '@/data/mockData';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useInvites } from '@/context/InvitesContext';
+import { findPerson, useConnectionsDb } from '@/lib/connectionsDb';
 import { initials, namesSummary } from '@/lib/invites';
 import { cn } from '@/lib/utils';
 
 /** Avatars and "You invited Priya and Tom" for an event; nothing if no one is invited. */
 const InvitedSummary = ({ event, className, emptyText }: { event: Event; className?: string; emptyText?: string }) => {
-  const { getInvited } = useInvites();
+  const { getInvited, getAccepted } = useInvites();
+  useConnectionsDb(); // re-render when names load
+  const accepted = new Set(getAccepted(event.id));
   const people = getInvited(event.id)
-    .map(id => mockParticipants.find(p => p.id === id))
+    .map(findPerson)
     .filter((p): p is NonNullable<typeof p> => !!p);
+  const going = people.filter(p => accepted.has(p.id));
 
   if (people.length === 0) {
     return emptyText ? <span className={cn('text-xs text-muted-foreground', className)}>{emptyText}</span> : null;
@@ -28,6 +31,7 @@ const InvitedSummary = ({ event, className, emptyText }: { event: Event; classNa
       </div>
       <span className="text-xs text-muted-foreground truncate">
         You invited {namesSummary(people.map(p => p.name))}
+        {going.length > 0 && ` · ${going.length === people.length && people.length > 1 ? 'all' : namesSummary(going.map(p => p.name))} going`}
       </span>
     </div>
   );

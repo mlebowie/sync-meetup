@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, MessageCircle, Search, User } from 'lucide-react';
 import { unreadChatCount, useConnectionsDb } from '@/lib/connectionsDb';
+import { unreadEventChatCount, useEventChatsDb } from '@/lib/eventChatsDb';
 
 interface Props {
   /** Opens the messages panel when the current page has one (the homepage); otherwise we go home and open it there. */
@@ -26,7 +27,7 @@ const active =
 const BottomNav = ({ onOpenMessages, searchOpen = false, onToggleSearch }: Props) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const unreadChats = unreadChatCount(useConnectionsDb());
+  const unreadChats = unreadChatCount(useConnectionsDb()) + unreadEventChatCount(useEventChatsDb());
 
   // Leave room at the bottom of every page so the bar never covers the last items.
   useEffect(() => {
