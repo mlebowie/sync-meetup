@@ -15,6 +15,7 @@ import { saveAccountProfile, syncProfileWithAccount } from '@/lib/authProfile';
 import { pillField, primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { resetFilterTour } from '@/lib/filterTour';
 import {
+  ABOUT_YOU_PATH,
   MAX_INTERESTS,
   MIN_INTERESTS,
   clearDraftInterests,
@@ -26,7 +27,7 @@ import {
 } from '@/lib/onboarding';
 import { CITIES, CITY_NEIGHBORHOODS, NATIONALITIES, cityOfNeighbourhood, neighbourhoodOptions } from '@/lib/onboardingData';
 import { prepareProfilePhoto } from '@/lib/profilePhoto';
-import { takeReturnTo } from '@/lib/returnTo';
+import { setReturnTo, takeReturnTo } from '@/lib/returnTo';
 import {
   INTEREST_GROUPS,
   ONBOARDING_INTERESTS,
@@ -54,7 +55,8 @@ const heading = 'font-display text-[22px] leading-7 font-light tracking-[0.015em
  * Onboarding, the same for everyone: interests, account, about you (can be skipped), a short tour
  * of how SYNC works. The account is created at step two, so nothing is lost if someone leaves after that.
  * New Google members come back here from the home page (OnboardingGate) to add their date of birth and
- * consent. /onboarding?step=about shows only "About you", from the reminder on Home.
+ * consent. /onboarding?step=about shows only "About you", from the reminder on Home or an email. It also
+ * asks for a date of birth and interests when an older account has none; signed out, it goes to log-in first.
  */
 const Onboarding = () => {
   const navigate = useNavigate();
@@ -88,6 +90,9 @@ const Onboarding = () => {
   const [nationality, setNationality] = useState('');
   const [location, setLocation] = useState('Porto');
   const [neighborhood, setNeighborhood] = useState('');
+  // Asked in "About you" only when missing (older accounts). Fixed when the step opens, so a field
+  // doesn't vanish as it's filled.
+  const [asks, setAsks] = useState({ dob: false, interests: false });
 
   const interestsById = useMemo(() => new Map(ONBOARDING_INTERESTS.map(i => [i.id, i])), []);
 
@@ -98,6 +103,9 @@ const Onboarding = () => {
     setNationality(p.nationality ?? '');
     setLocation(p.location || 'Porto');
     setNeighborhood(p.neighborhood ?? '');
+    setDob(p.dateOfBirth ?? '');
+    setInterests(p.interests ?? []);
+    setAsks({ dob: !p.dateOfBirth, interests: !p.interests?.length });
     setStep('about');
   };
 
@@ -121,6 +129,12 @@ const Onboarding = () => {
           navigate('/', { replace: true });
           return;
         }
+      } else if (aboutOnly) {
+        // Opened from an email while signed out: log in first, then come back here.
+        if (cancelled) return;
+        setReturnTo(ABOUT_YOU_PATH);
+        navigate('/login', { replace: true });
+        return;
       }
       if (!cancelled) setReady(true);
     })();
@@ -291,8 +305,19 @@ const Onboarding = () => {
   const saveAbout = (event: React.FormEvent) => {
     event.preventDefault();
     if (!profile) return;
+    // Everything here can be left empty, but what is filled in has to be valid.
+    if (asks.dob && dob && !(calculateAge(dob) >= 18)) {
+      toast({ title: 'You must be at least 18', description: 'SYNC is for adults aged 18 and over.', variant: 'destructive' });
+      return;
+    }
+    if (asks.interests && interests.length > 0 && interests.length < MIN_INTERESTS) {
+      toast({ title: 'Choose at least three', description: 'Three to five interests help us make useful recommendations.' });
+      return;
+    }
     const next: UserProfile = {
       ...profile,
+      ...(asks.dob ? { dateOfBirth: dob } : {}),
+      ...(asks.interests ? { interests } : {}),
       photo,
       lastName: lastName.trim().slice(0, 60),
       nationality: nationality.trim().slice(0, 60),
@@ -309,6 +334,43 @@ const Onboarding = () => {
     setAboutYouReminder(!!missingAboutYou(next));
     afterAbout();
   };
+
+  const interestPicker = (
+    <div className="space-y-6">
+      {INTEREST_GROUPS.map(group => (
+        <fieldset key={group.label}>
+          {/* Same size as the interest pills (15px). */}
+          <legend className="mb-2.5 text-[15px] font-semibold uppercase text-muted-foreground">{group.label}</legend>
+          <div className="flex flex-wrap gap-2">
+            {group.interestIds.map(id => {
+              const interest = interestsById.get(id);
+              if (!interest) return null;
+              const selected = interests.includes(id);
+              return (
+                // Larger than the app's small tags so they read well next to the 16px buttons;
+                // selected fills sage at 80%.
+                <Button
+                  key={id}
+                  type="button"
+                  variant="tag"
+                  size="tag"
+                  className={cn(
+                    'h-10 gap-1.5 px-4 text-[15px]',
+                    selected && 'bg-[#9EAFAB]/80 text-[#1F110C] hover:bg-[#9EAFAB]/80 hover:text-[#1F110C]',
+                  )}
+                  onClick={() => toggleInterest(id)}
+                  disabled={!selected && interests.length >= MAX_INTERESTS}
+                  aria-pressed={selected}
+                >
+                  <span aria-hidden="true">{interest.icon}</span>{interest.label}
+                </Button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+    </div>
+  );
 
   if (!ready) return <main className="min-h-screen bg-background" aria-busy="true" />;
 
@@ -357,40 +419,7 @@ const Onboarding = () => {
               <p className="mt-3 text-sm text-muted-foreground">Personalise your home feed with events you actually want to go to.</p>
               <p className="mt-1 text-sm text-muted-foreground">You can change them any time in your profile.</p>
             </div>
-            <div className="space-y-6">
-              {INTEREST_GROUPS.map(group => (
-                <fieldset key={group.label}>
-                  {/* Same size as the interest pills (15px). */}
-                  <legend className="mb-2.5 text-[15px] font-semibold uppercase text-muted-foreground">{group.label}</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {group.interestIds.map(id => {
-                      const interest = interestsById.get(id);
-                      if (!interest) return null;
-                      const selected = interests.includes(id);
-                      return (
-                        // Larger than the app's small tags so they read well next to the 16px buttons;
-                        // selected fills sage at 80%.
-                        <Button
-                          key={id}
-                          type="button"
-                          variant="tag"
-                          size="tag"
-                          className={cn(
-                            'h-10 gap-1.5 px-4 text-[15px]',
-                            selected && 'bg-[#9EAFAB]/80 text-[#1F110C] hover:bg-[#9EAFAB]/80 hover:text-[#1F110C]',
-                          )}
-                          onClick={() => toggleInterest(id)}
-                          disabled={!selected && interests.length >= MAX_INTERESTS}
-                          aria-pressed={selected}
-                        >
-                          <span aria-hidden="true">{interest.icon}</span>{interest.label}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ))}
-            </div>
+            {interestPicker}
             <p className="mt-6 text-center text-sm font-medium text-primary" aria-live="polite">{interests.length} of 5 selected</p>
             <div className="mt-8 flex w-full flex-col items-center">
               <Button type="button" onClick={continueFromInterests} className={primaryCta}>
@@ -525,6 +554,20 @@ const Onboarding = () => {
                 <Label htmlFor="neighborhood">Neighbourhood</Label>
                 {CITY_NEIGHBORHOODS[location] ? <TypeaheadSelect pill id="neighborhood" value={neighborhood} onChange={value => { setNeighborhood(value); const city = cityOfNeighbourhood(value); if (city && city !== location) setLocation(city); }} placeholder="Select a neighbourhood" {...neighbourhoodOptions(location)} emptyText="No matching neighbourhoods" /> : <Input className={pillField} id="neighborhood" value={neighborhood} onChange={event => setNeighborhood(event.target.value)} disabled={!location} />}
               </div>
+              {asks.dob && (
+                <div>
+                  <Label htmlFor="about-dob">Date of birth</Label>
+                  <Input className={pillField} id="about-dob" type="date" value={dob} onChange={e => setDob(e.target.value)} max={maxDob} autoComplete="bday" aria-describedby="about-dob-hint" />
+                  <p id="about-dob-hint" className="mt-1 text-xs text-muted-foreground">You must be 18 or older. Other members don't see this.</p>
+                </div>
+              )}
+              {asks.interests && (
+                <div role="group" aria-labelledby="about-interests" className="pt-2">
+                  <p id="about-interests" className="mb-4 text-sm font-medium text-foreground">Choose 3–5 interests</p>
+                  {interestPicker}
+                  <p className="mt-4 text-sm font-medium text-primary" aria-live="polite">{interests.length} of 5 selected</p>
+                </div>
+              )}
 
               <div className="flex w-full flex-col items-center pt-3">
                 <Button type="submit" className={primaryCta}>{aboutOnly ? 'Save' : 'Next'}</Button>

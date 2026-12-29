@@ -4,14 +4,14 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getUserProfile } from '@/lib/userProfile';
 import { getFilterTourState } from '@/lib/filterTour';
-import { hasAboutYouReminder, missingAboutYou, setAboutYouReminder } from '@/lib/onboarding';
+import { ABOUT_YOU_PATH, hasAboutYouReminder, missingAboutYou, setAboutYouReminder } from '@/lib/onboarding';
 
 interface Props {
   /** The "Your feed is set to" banner still has its turn: one banner at a time. */
   feedBannerPossible: boolean;
 }
 
-/** On Home for members who skipped "About you" in onboarding, until it's filled in or closed. */
+/** On Home for every member with profile details missing, until they're filled in or it's closed. */
 const AboutYouBanner = ({ feedBannerPossible }: Props) => {
   const [open, setOpen] = useState(
     () => hasAboutYouReminder() && !(feedBannerPossible && getFilterTourState() === 'unseen'),
@@ -35,11 +35,11 @@ const AboutYouBanner = ({ feedBannerPossible }: Props) => {
           <div>
             <h3 id="about-you-title" className="text-lg font-light tracking-[0.015em] text-foreground">Finish your profile</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add your {missing} so people you meet at events can recognise you.
+              Add your {missing}, so we can pick the right events and people you meet can recognise you.
             </p>
           </div>
           <Button asChild className="h-12 shrink-0 self-start rounded-full px-6 text-base font-normal sm:self-auto">
-            <Link to="/onboarding?step=about">Add details</Link>
+            <Link to={ABOUT_YOU_PATH}>Add details</Link>
           </Button>
         </div>
       </div>
