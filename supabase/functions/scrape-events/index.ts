@@ -1,5 +1,6 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { shortenPhotoLinks } from './photos.ts';
 
 const FIRECRAWL_API = 'https://api.firecrawl.dev/v2';
 
@@ -574,7 +575,8 @@ async function scrapeListing(url: string): Promise<RawEvent[]> {
     timeout: 30_000,
     formats: ['markdown'],
   });
-  const markdown = compactMarkdown(data?.markdown ?? data?.data?.markdown ?? '');
+  const { markdown: page, fullPhotoUrl } = shortenPhotoLinks(data?.markdown ?? data?.data?.markdown ?? '');
+  const markdown = compactMarkdown(page);
   if (markdown.trim().length < 50) return [];
 
   const request = {
@@ -620,7 +622,7 @@ async function scrapeListing(url: string): Promise<RawEvent[]> {
     return [];
   }
   const events = Array.isArray(json?.events) ? (json.events as RawEvent[]) : [];
-  return events.slice(0, MAX_EVENTS_PER_PAGE);
+  return events.slice(0, MAX_EVENTS_PER_PAGE).map((e) => ({ ...e, image_url: fullPhotoUrl(e.image_url) }));
 }
 
 // Only tokens that do not exist as ordinary English words. Words shared with
