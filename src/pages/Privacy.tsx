@@ -35,7 +35,7 @@ const Privacy = () => (
         <h1 className="font-display text-[28px] leading-9 font-light tracking-[0.015em] text-foreground sm:text-4xl">
           Privacy policy
         </h1>
-        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 28 December 2026</p>
+        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 30 December 2026</p>
 
         <P>This policy covers SYNC, both the test version you are using now and the mobile app that will follow it.</P>
 
@@ -103,7 +103,8 @@ const Privacy = () => (
           confirmed they went can see your first name and photo, so they can tag you. Your connections can see your
           first name and photo. Members registered for the same event can read what you write in its group chat, with
           your first name and photo, until 48 hours after the event ends. When you invite a connection to an event, they
-          see that it came from you. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
+          see that it came from you. If you register for an event a connection invited you to, they see that you're
+          going. If you choose "Not this time", we save your answer but don't tell them. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
           profile.
         </P>
         <P>
