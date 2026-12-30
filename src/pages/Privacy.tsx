@@ -35,7 +35,7 @@ const Privacy = () => (
         <h1 className="font-display text-[28px] leading-9 font-light tracking-[0.015em] text-foreground sm:text-4xl">
           Privacy policy
         </h1>
-        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 28 December 2026</p>
+        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 30 December 2026</p>
 
         <P>This policy covers SYNC, both the test version you are using now and the mobile app that will follow it.</P>
 
@@ -59,7 +59,7 @@ const Privacy = () => (
           items={[
             'The events you register for, and whether you confirmed you went.',
             'The people you tag after an event. Tags are private: the person you tag never finds out unless they tag you too.',
-            'Your connections (two people who tagged each other after the same event) and the messages, reactions, photos and videos in your one-to-one chats. Only the two of you can see a chat.',
+            'Your connections (two people who tagged each other after the same event) and the messages, reactions, photos and videos in your one-to-one chats. Only the two of you can see a chat. We remove location data from photos you send, but not from videos.',
           ]}
         />
         <P>
@@ -100,7 +100,9 @@ const Privacy = () => (
         <P>
           <strong className="text-foreground">Other members.</strong> For 72 hours after an event, other members who
           confirmed they went can see your first name and photo, so they can tag you. Your connections can see your
-          first name and photo. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
+          first name and photo. From 6 January 2027 they can also see the interests you pick, except Religion and
+          Spirituality, which we never show to other members. You can change your interests in your profile at any
+          time. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
           profile.
         </P>
         <P>
