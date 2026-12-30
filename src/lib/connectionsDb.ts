@@ -55,6 +55,8 @@ export interface ConnectionsDbState {
   toTag: { eventId: string; confirmed: boolean; closesAt: Date; endedAt: Date }[];
   /** Events behind your tags, connections and tagging windows (they may have left the feed). */
   events: Map<string, Event>;
+  /** Published events you registered for, ended ones included, except those you said you didn't go to. */
+  registeredEvents: Event[];
 }
 
 const empty = (): ConnectionsDbState => ({
@@ -68,6 +70,7 @@ const empty = (): ConnectionsDbState => ({
   people: new Map(),
   toTag: [],
   events: new Map(),
+  registeredEvents: [],
 });
 
 let state: ConnectionsDbState = empty();
@@ -153,7 +156,7 @@ export async function refreshConnectionsDb(): Promise<void> {
   const userId = state.userId;
   if (!userId) return;
   const [att, sig, conn, rooms, due] = await Promise.all([
-    supabase.from('attendance').select('event_id, confirmed_at').eq('user_id', userId),
+    supabase.from('attendance').select('event_id, confirmed_at, did_not_go_at').eq('user_id', userId),
     supabase.from('signals').select('tagged_id, event_id, created_at').eq('tagger_id', userId),
     supabase.from('connections').select('user_a, user_b, first_event_id, created_at'),
     supabase.rpc('my_chat_rooms'),
@@ -202,12 +205,17 @@ export async function refreshConnectionsDb(): Promise<void> {
     ...toTag.map(t => t.eventId),
   ]);
   const missing = [...wanted].filter(id => !state.events.has(id));
-  const fetched = await fetchEventsByIds(missing);
+  // The calendar keeps showing events you went to after they leave the feed.
+  const registeredIds = (att.data ?? []).filter(r => !r.did_not_go_at).map(r => r.event_id);
+  const [fetched, registeredEvents] = await Promise.all([
+    fetchEventsByIds(missing),
+    fetchEventsByIds(registeredIds, { approvedOnly: true }),
+  ]);
   if (state.userId !== userId) return;
   const events = new Map(state.events);
   fetched.forEach(e => events.set(e.id, e));
 
-  set({ attendance, signals, connections, toTag, events, ready: true });
+  set({ attendance, signals, connections, toTag, events, registeredEvents, ready: true });
 }
 
 let channel: RealtimeChannel | null = null;
@@ -360,7 +368,10 @@ export async function declineAttendanceDb(eventId: string): Promise<string | nul
   if (!state.userId || !isDbId(eventId)) return null;
   const { error } = await supabase.rpc('decline_attendance', { p_event_id: eventId });
   if (error) return error.message;
-  set({ toTag: state.toTag.filter(t => t.eventId !== eventId) });
+  set({
+    toTag: state.toTag.filter(t => t.eventId !== eventId),
+    registeredEvents: state.registeredEvents.filter(e => e.id !== eventId),
+  });
   return null;
 }
 

@@ -15,6 +15,21 @@ import { mockParticipants } from '@/data/mockData';
 import { useEvents } from '@/context/EventsContext';
 import { Event, PastAttendance } from '@/types/event';
 import { startTime24 } from '@/lib/startTime';
+import { isDbId, useConnectionsDb } from '@/lib/connectionsDb';
+import { pickAttendedEvents } from '@/lib/attendedEvents';
+import { standInPhoto } from '@/lib/liveEvents';
+
+/** A real event you registered for, as an attended-event card. */
+const toAttendance = (e: Event): PastAttendance & { imageUrl: string } => ({
+  eventId: e.id,
+  title: e.title,
+  category: e.category,
+  location: e.venueName ?? e.location,
+  seriesId: e.seriesId,
+  date: e.date,
+  coAttendeeIds: [],
+  imageUrl: e.imageUrl,
+});
 
 /** Build a minimal Event from a past attendance so the recap dialog can run on it. */
 const toRecapEvent = (h: PastAttendance): Event => ({
@@ -49,8 +64,14 @@ const CalendarPage = () => {
   const rotatingEvents = mockEvents;
   const wishlist = getWishlistedEvents(rotatingEvents);
 
-  const { history } = useActivityHistory();
-  const attendedEvents = isDefault ? [] : history.slice(0, 3);
+  const { history, testOn } = useActivityHistory();
+  const db = useConnectionsDb();
+  // Real events first; in admin test mode the demo events only fill what's left.
+  const attendedEvents: (PastAttendance & { imageUrl?: string })[] = isDefault
+    ? []
+    : [...pickAttendedEvents(db.registeredEvents).map(toAttendance), ...history].slice(0, 3);
+  // Real events can be rated and tagged only while their 72-hour window is open.
+  const canReflect = (id: string) => testOn || !isDbId(id) || db.toTag.some(t => t.eventId === id);
   const [recapEvent, setRecapEvent] = useState<Event | null>(null);
 
   return (
@@ -94,12 +115,12 @@ const CalendarPage = () => {
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 {attendedEvents.map(h => {
-                const photo = photoForAttendance(h, mockEvents);
+                const photo = h.imageUrl ?? photoForAttendance(h, mockEvents);
                 return (
                   <div key={h.eventId} className="rounded-xl border bg-event-card text-event-card-foreground overflow-hidden hover:shadow-card-hover transition-shadow">
                     {photo && (
                       <div className="h-32 w-full overflow-hidden">
-                        <img src={photo} alt={h.title} className="h-full w-full object-cover" loading="lazy" />
+                        <img src={photo} alt={h.title} className="h-full w-full object-cover" loading="lazy" onError={standInPhoto} />
                       </div>
                     )}
                     <div className="p-4">
@@ -119,15 +140,17 @@ const CalendarPage = () => {
                           </span>
                         )}
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mt-3 w-full bg-transparent"
-                        onClick={() => setRecapEvent(toRecapEvent(h))}
-                      >
-                        <Camera className="h-3.5 w-3.5 mr-1.5" />
-                        Rate, tag &amp; add photo
-                      </Button>
+                      {canReflect(h.eventId) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-3 w-full bg-transparent"
+                          onClick={() => setRecapEvent(toRecapEvent(h))}
+                        >
+                          <Camera className="h-3.5 w-3.5 mr-1.5" />
+                          Rate, tag &amp; add photo
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
