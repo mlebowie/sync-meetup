@@ -203,10 +203,12 @@ export async function fetchLiveEvents(): Promise<{ events: Event[]; updatedAt: D
 }
 
 /** Specific events by id, including ones that have ended (for after-event tagging and "Met at"). */
-export async function fetchEventsByIds(ids: string[]): Promise<Event[]> {
+export async function fetchEventsByIds(ids: string[], { approvedOnly = false } = {}): Promise<Event[]> {
   if (!ids.length) return [];
+  const query = supabase.from('events').select('*').in('id', ids.slice(0, 200));
   const [{ data, error }, hosts] = await Promise.all([
-    supabase.from('events').select('*').in('id', ids.slice(0, 200)),
+    // Admins can read rejected and hidden events too; approvedOnly shows them what members see.
+    approvedOnly ? query.eq('review_status', 'approved') : query,
     loadHostDetails(),
   ]);
   if (error || !data) return [];
