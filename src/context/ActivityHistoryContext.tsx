@@ -1,23 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useMemo, useState, ReactNode, useCallback } from 'react';
 import { PastAttendance, TaggedConnection } from '@/types/event';
-import { useAdmin } from '@/hooks/useAdmin';
-import { getUserProfile } from '@/lib/userProfile';
 import { isDbId, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
-import { DEMO_CONNECTION_TAGS, DEMO_PAST_ATTENDANCE, isTestMode, lastTestMode, rememberTestMode, setSamplePeopleOn } from '@/lib/testMode';
-
-const TEST_TAGS_KEY = 'sync.testTags.v1';
-
-/** Test mode keeps your tags across reloads, so a demo survives a refresh. */
-const loadTestTags = (): TaggedConnection[] => {
-  try {
-    const raw = window.localStorage.getItem(TEST_TAGS_KEY);
-    const list = raw ? (JSON.parse(raw) as TaggedConnection[]) : [];
-    return list.map(t => ({ ...t, taggedAt: new Date(t.taggedAt) }));
-  } catch {
-    return [];
-  }
-};
 
 interface ActivityHistoryValue {
   history: PastAttendance[];
@@ -33,14 +17,12 @@ interface ActivityHistoryValue {
   /** Tagged-after-event connections (mutual = full connection unlocked). */
   tags: TaggedConnection[];
   tagAttendee: (t: TaggedConnection) => void;
-  /** Simulate that some attendees have already tagged the user back. */
+  /** They tagged you back, so you are connected. */
   hasTaggedMe: (participantId: string) => boolean;
   /** Two-way tagged connection — strongest signal, unlocks DMs. */
   isConnected: (participantId: string) => boolean;
   /** Everyone you are connected with: you tagged each other after the same event. */
   connectionIds: Set<string>;
-  /** Admin test mode is on (sample people and demo shortcuts). */
-  testOn: boolean;
 }
 
 const ActivityHistoryContext = createContext<ActivityHistoryValue | null>(null);
@@ -53,48 +35,8 @@ export const useActivityHistory = () => {
 
 
 export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) => {
-  const [ownHistory, setHistory] = useState<PastAttendance[]>([]);
+  const [history, setHistory] = useState<PastAttendance[]>([]);
   const [ownTags, setOwnTags] = useState<TaggedConnection[]>([]);
-
-  // Test mode (admins on their own profile, src/lib/testMode.ts): demo connections, and every tag is returned.
-  const { loading: adminLoading, isAdmin, email: sessionEmail } = useAdmin();
-  const [profileVersion, setProfileVersion] = useState(0);
-  useEffect(() => {
-    const bump = () => setProfileVersion(v => v + 1);
-    window.addEventListener('sync:profile-changed', bump);
-    return () => window.removeEventListener('sync:profile-changed', bump);
-  }, []);
-  const testOn = useMemo(
-    () => {
-      const profileEmail = getUserProfile()?.email ?? null;
-      // While the admin check loads, use the last answer for this profile; then the real one.
-      if (adminLoading) return lastTestMode(profileEmail);
-      const on = isTestMode({ isAdmin, sessionEmail, profileEmail });
-      rememberTestMode(profileEmail, on);
-      return on;
-    },
-    // profileVersion: re-check when the profile on this device changes (e.g. right after signing in).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [adminLoading, isAdmin, sessionEmail, profileVersion],
-  );
-
-  // Sample people appear on events only in test mode.
-  useEffect(() => setSamplePeopleOn(testOn), [testOn]);
-
-  // Test mode: the past events where you met your demo connections, for "Familiar faces" on cards.
-  const history = useMemo<PastAttendance[]>(() => {
-    if (!testOn) return ownHistory;
-    const demo = DEMO_PAST_ATTENDANCE.filter(d => !ownHistory.some(h => h.eventId === d.eventId)).map(d => ({
-      eventId: d.eventId,
-      title: d.title,
-      category: d.category,
-      location: d.location,
-      coAttendeeIds: d.coAttendeeIds,
-      attendeeCount: d.coAttendeeIds.length + 1,
-      date: new Date(Date.now() - d.daysAgo * 24 * 60 * 60 * 1000),
-    }));
-    return [...ownHistory, ...demo];
-  }, [testOn, ownHistory]);
 
   // Signed-in members: tags you sent and your connections come from the database.
   const db = useConnectionsDb();
@@ -116,19 +58,7 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
     });
   }, [db.userId, db.signals, db.connections, db.events, events]);
 
-  const tags = useMemo<TaggedConnection[]>(() => {
-    if (!testOn) return [...dbTags, ...ownTags];
-    const demo = DEMO_CONNECTION_TAGS
-      .filter(d => !ownTags.some(t => t.participantId === d.participantId))
-      .map(d => ({
-        participantId: d.participantId,
-        eventId: d.eventId,
-        eventTitle: d.eventTitle,
-        eventCategory: d.eventCategory,
-        taggedAt: new Date(Date.now() - d.daysAgo * 24 * 60 * 60 * 1000),
-      }));
-    return [...demo, ...dbTags, ...ownTags];
-  }, [testOn, ownTags, dbTags]);
+  const tags = useMemo<TaggedConnection[]>(() => [...dbTags, ...ownTags], [dbTags, ownTags]);
 
   const addAttendance = useCallback((a: PastAttendance) => {
     setHistory(prev => [a, ...prev]);
@@ -168,9 +98,8 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
       : [...prev, t]);
   }, [db.userId]);
 
-  // In test mode every sample person tags you back, so any tag on them unlocks a conversation.
-  // Real members: only a connection (a mutual tag) shows; a one-way tag towards you stays private.
-  const hasTaggedMe = useCallback((id: string) => (testOn && !isDbId(id)) || db.connections.has(id), [testOn, db.connections]);
+  // Only a connection (a mutual tag) shows; a one-way tag towards you stays private.
+  const hasTaggedMe = useCallback((id: string) => db.connections.has(id), [db.connections]);
 
   const isConnected = useCallback((id: string) => {
     return tags.some(t => t.participantId === id) && hasTaggedMe(id);
@@ -196,8 +125,7 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
     hasTaggedMe,
     isConnected,
     connectionIds,
-    testOn,
-  }), [history, addAttendance, seriesCount, crossedPathsWith, topCoAttendees, categoryAffinity, tags, tagAttendee, hasTaggedMe, isConnected, connectionIds, testOn]);
+  }), [history, addAttendance, seriesCount, crossedPathsWith, topCoAttendees, categoryAffinity, tags, tagAttendee, hasTaggedMe, isConnected, connectionIds]);
 
   return (
     <ActivityHistoryContext.Provider value={value}>{children}</ActivityHistoryContext.Provider>

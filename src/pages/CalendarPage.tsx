@@ -8,12 +8,9 @@ import ComingUpSection from '@/components/ComingUpSection';
 import CheckedInSection from '@/components/CheckedInSection';
 import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { Button } from '@/components/ui/button';
-import { getUserProfile } from '@/lib/userProfile';
 import { useWishlist } from '@/context/WishlistContext';
-import { useActivityHistory } from '@/context/ActivityHistoryContext';
-import { mockParticipants } from '@/data/mockData';
 import { useEvents } from '@/context/EventsContext';
-import { Event, PastAttendance } from '@/types/event';
+import { Event } from '@/types/event';
 import { startTime24 } from '@/lib/startTime';
 import { useEventMedia } from '@/context/EventMediaContext';
 import { useConnectionsDb } from '@/lib/connectionsDb';
@@ -22,40 +19,15 @@ import { eventDayLabel } from '@/lib/eventDay';
 import { standInPhoto } from '@/lib/liveEvents';
 import { secondaryCta } from '@/lib/ctaStyles';
 
-/** Build a minimal Event from a past attendance so the recap dialog can run on it. */
-const toRecapEvent = (h: PastAttendance): Event => ({
-  id: h.eventId,
-  title: h.title,
-  description: '',
-  date: h.date,
-  time: '',
-  location: h.location ?? '',
-  imageUrl: '',
-  source: 'meetup',
-    vibe: 'social',
-  groupSize: 'medium',
-  maxParticipants: 0,
-  currentParticipants: h.coAttendeeIds.length,
-  participants: mockParticipants.filter(p => h.coAttendeeIds.includes(p.id)),
-  category: h.category,
-  tags: [],
-});
-
 const CalendarPage = () => {
-  const isDefault = !getUserProfile();
   const { getWishlistedEvents } = useWishlist();
   const { allEvents: mockEvents } = useEvents();
   const rotatingEvents = mockEvents;
   const wishlist = getWishlistedEvents(rotatingEvents);
 
-  const { history } = useActivityHistory();
   const db = useConnectionsDb();
   const { photosFor } = useEventMedia();
-  // Real registrations from the account. The sample history (admin test mode) only fills an empty list.
-  const pastEvents = useMemo(() => {
-    const real = pastEventsFor(db);
-    return real.length || isDefault ? real : history.slice(0, 3).map(toRecapEvent);
-  }, [db, history, isDefault]);
+  const pastEvents = useMemo(() => pastEventsFor(db), [db]);
   const [recapEvent, setRecapEvent] = useState<Event | null>(null);
 
   return (

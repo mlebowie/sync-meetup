@@ -39,7 +39,6 @@ vi.mock('@/integrations/supabase/client', () => {
 import { __resetConnectionsDb, getConnectionsDb, loadMessagesDb, reactToMessageDb, sendMessageDb, startConnectionsDb } from '@/lib/connectionsDb';
 import { groupReactions, mergeHistory, messageTime, quoteText, withReaction } from '@/lib/chatMessages';
 import { mediaProblem } from '@/lib/chatMedia';
-import { readSampleChats, saveSampleChats } from '@/lib/sampleChats';
 import type { ChatMessage } from '@/types/event';
 
 const row = (n: number) => ({ id: `m${n}`, sender_id: n % 2 ? ME : ANA, body: `Message ${n}`, created_at: new Date(Date.UTC(2026, 0, 1) + n * 60_000).toISOString() });
@@ -134,16 +133,5 @@ describe('messages', () => {
     expect(mediaProblem(file('a.mov', 'video/quicktime', 20))).toBeNull();
     expect(mediaProblem(file('a.mov', 'video/quicktime', 26))).toContain('25MB');
     expect(mediaProblem(file('a.pdf', 'application/pdf'))).toContain('Choose a photo');
-  });
-});
-
-describe('sample chats', () => {
-  it('survive a reload, for their own account only', () => {
-    saveSampleChats('me-1', { 7: { withId: '7', messages: [msg('hi', 1), msg('clip', 2, { media: { type: 'video', url: 'blob:x' } })] } });
-    const back = readSampleChats('me-1')['7'].messages;
-    expect(back[0].timestamp).toEqual(new Date(2026, 0, 1, 0, 1));
-    expect(back[1].media).toEqual({ type: 'video' });
-    expect(readSampleChats('me-2')).toEqual({});
-    expect(readSampleChats(null)).toEqual({});
   });
 });

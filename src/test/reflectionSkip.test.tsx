@@ -5,7 +5,7 @@ import PostEventReflectionDialog from '@/components/PostEventReflectionDialog';
 import { Event } from '@/types/event';
 
 vi.mock('@/context/ActivityHistoryContext', () => ({
-  useActivityHistory: () => ({ tagAttendee: vi.fn(), hasTaggedMe: () => false, testOn: false }),
+  useActivityHistory: () => ({ tagAttendee: vi.fn(), hasTaggedMe: () => false }),
 }));
 vi.mock('@/context/EventRatingContext', () => ({ useEventRatings: () => ({ rateEvent: vi.fn(), myRating: () => undefined }) }));
 vi.mock('@/context/EventMediaContext', () => ({ useEventMedia: () => ({ addPhoto: vi.fn() }) }));

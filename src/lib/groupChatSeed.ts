@@ -1,4 +1,4 @@
-import { ChatMessage, Event } from '@/types/event';
+import { Event } from '@/types/event';
 
 // Keyed by the event categories (the onboarding interests); older labels kept for older events.
 export const icebreakersByCategory: Record<string, string> = {
@@ -21,22 +21,3 @@ export const icebreakersByCategory: Record<string, string> = {
 
 export const getIcebreaker = (event: Event) =>
   icebreakersByCategory[event.category] || 'Introduce yourself in one sentence.';
-
-export const seedGroupChat = (event: Event): ChatMessage[] => {
-  // The icebreaker is pinned at the top of the chat, so it isn't repeated as a message.
-  // No message is written in the host's name: real hosts aren't in the chat yet. Sample attendees
-  // (and their hellos) exist only in admin test mode.
-  return [
-    ...event.participants.slice(0, 2).map((p, i) => ({
-      id: `seed-${event.id}-${p.id}`,
-      authorId: p.id,
-      authorName: p.name,
-      authorAvatar: p.avatar,
-      content: i === 0
-        ? 'Hi everyone, really looking forward to this.'
-        : 'Same here. First time joining, see you there.',
-      type: 'text' as const,
-      timestamp: new Date(event.date.getTime() - 23 * 60 * 60 * 1000 + i * 60000),
-    })),
-  ];
-};
