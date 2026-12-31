@@ -11,7 +11,7 @@ const toast = vi.fn();
 vi.mock('@/context/ActivityHistoryContext', () => ({
   useActivityHistory: () => ({ tagAttendee: vi.fn(), hasTaggedMe: (id: string) => mutualIds.has(id), testOn: false }),
 }));
-vi.mock('@/context/EventRatingContext', () => ({ useEventRatings: () => ({ rateEvent: vi.fn() }) }));
+vi.mock('@/context/EventRatingContext', () => ({ useEventRatings: () => ({ rateEvent: vi.fn(), myRating: () => undefined }) }));
 vi.mock('@/context/EventMediaContext', () => ({ useEventMedia: () => ({ addPhoto: vi.fn() }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 vi.mock('@/lib/userProfile', () => ({ getUserProfile: () => null }));

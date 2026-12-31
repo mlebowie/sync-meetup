@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Heart, Bell, Calendar, MapPin, Compass, Sparkles, Camera } from 'lucide-react';
+import { ArrowLeft, Heart, Bell, Calendar, MapPin } from 'lucide-react';
 import { format } from 'date-fns';
 import Header from '@/components/Header';
 import EventCard from '@/components/EventCard';
@@ -15,6 +15,12 @@ import { mockParticipants } from '@/data/mockData';
 import { useEvents } from '@/context/EventsContext';
 import { Event, PastAttendance } from '@/types/event';
 import { startTime24 } from '@/lib/startTime';
+import { useEventMedia } from '@/context/EventMediaContext';
+import { useConnectionsDb } from '@/lib/connectionsDb';
+import { pastEventsFor } from '@/lib/pastEvents';
+import { eventDayLabel } from '@/lib/eventDay';
+import { standInPhoto } from '@/lib/liveEvents';
+import { secondaryCta } from '@/lib/ctaStyles';
 
 /** Build a minimal Event from a past attendance so the recap dialog can run on it. */
 const toRecapEvent = (h: PastAttendance): Event => ({
@@ -35,13 +41,6 @@ const toRecapEvent = (h: PastAttendance): Event => ({
   tags: [],
 });
 
-/** Look up a real event photo for a past attendance (by series, then by title). */
-const photoForAttendance = (h: PastAttendance, mockEvents: Event[]): string | undefined => {
-  const bySeries = mockEvents.find(e => e.seriesId && e.seriesId === h.seriesId);
-  if (bySeries) return bySeries.imageUrl;
-  return mockEvents.find(e => e.title === h.title)?.imageUrl;
-};
-
 const CalendarPage = () => {
   const isDefault = !getUserProfile();
   const { getWishlistedEvents } = useWishlist();
@@ -50,7 +49,13 @@ const CalendarPage = () => {
   const wishlist = getWishlistedEvents(rotatingEvents);
 
   const { history } = useActivityHistory();
-  const attendedEvents = isDefault ? [] : history.slice(0, 3);
+  const db = useConnectionsDb();
+  const { photosFor } = useEventMedia();
+  // Real registrations from the account. The sample history (admin test mode) only fills an empty list.
+  const pastEvents = useMemo(() => {
+    const real = pastEventsFor(db);
+    return real.length || isDefault ? real : history.slice(0, 3).map(toRecapEvent);
+  }, [db, history, isDefault]);
   const [recapEvent, setRecapEvent] = useState<Event | null>(null);
 
   return (
@@ -69,69 +74,56 @@ const CalendarPage = () => {
         {/* Coming Up */}
         <ComingUpSection allEvents={rotatingEvents} />
 
-        {/* Attended events */}
+        {/* Past events */}
         <section className="mb-10">
-          <div className="flex items-center gap-2 mb-4">
-            <Calendar className="h-5 w-5 text-primary" />
-            <h2 className="text-xl font-light tracking-[0.015em]">Last attended events</h2>
-            {attendedEvents.length > 0 && (
-              <span className="text-sm text-muted-foreground">({attendedEvents.length})</span>
+          <h2 className="mb-4 text-xl font-light tracking-[0.015em]">
+            Past events
+            {pastEvents.length > 0 && (
+              <span className="ml-2 text-sm font-normal tracking-normal text-muted-foreground">({pastEvents.length})</span>
             )}
-          </div>
+          </h2>
 
-          {attendedEvents.length === 0 ? (
+          {pastEvents.length === 0 ? (
             <div className="text-center py-14 border border-dashed rounded-2xl bg-card/40">
-              <Compass className="h-10 w-10 mx-auto text-muted-foreground/40 mb-3" />
-              <p className="text-muted-foreground mb-1">No events attended yet.</p>
-              <p className="text-sm text-muted-foreground/70 mb-5">Find something happening near you.</p>
-              <Button asChild variant="hero">
-                <Link to="/">
-                  <Sparkles className="h-4 w-4 mr-2" />
-                  Discover events
-                </Link>
+              <p className="text-muted-foreground mb-1">No past events yet.</p>
+              <p className="text-sm text-muted-foreground mb-5">Events you attend appear here once they end.</p>
+              <Button asChild>
+                <Link to="/">Discover events</Link>
               </Button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-{attendedEvents.map(h => {
-                const photo = photoForAttendance(h, mockEvents);
-                return (
-                  <div key={h.eventId} className="rounded-xl border bg-event-card text-event-card-foreground overflow-hidden hover:shadow-card-hover transition-shadow">
-                    {photo && (
-                      <div className="h-32 w-full overflow-hidden">
-                        <img src={photo} alt={h.title} className="h-full w-full object-cover" loading="lazy" />
+              {pastEvents.map(e => (
+                <div key={e.id} className="flex flex-col rounded-xl border bg-event-card text-event-card-foreground overflow-hidden hover:shadow-card-hover transition-shadow">
+                  {(photosFor(e.id)[0]?.url || e.imageUrl) && (
+                    <img
+                      src={photosFor(e.id)[0]?.url || e.imageUrl}
+                      alt=""
+                      className="h-32 w-full object-cover"
+                      loading="lazy"
+                      onError={standInPhoto}
+                    />
+                  )}
+                  <div className="flex flex-1 flex-col p-4">
+                    <p className="font-medium text-sm line-clamp-2">{e.title}</p>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
+                      <Calendar className="h-3 w-3" />
+                      {eventDayLabel(e)}
+                    </div>
+                    {(e.venueName || e.location) && (
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1.5 min-w-0">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{e.venueName || e.location}</span>
                       </div>
                     )}
-                    <div className="p-4">
-                      <p className="font-medium text-sm line-clamp-2">{h.title}</p>
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
-                        <Calendar className="h-3 w-3" />
-                        {format(h.date, 'EEE, MMM d')}
-                      </div>
-                      <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground font-medium">
-                          {h.category}
-                        </span>
-                        {h.location && (
-                          <span className="text-xs text-muted-foreground flex items-center gap-0.5 truncate">
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{h.location}</span>
-                          </span>
-                        )}
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="mt-3 w-full bg-transparent"
-                        onClick={() => setRecapEvent(toRecapEvent(h))}
-                      >
-                        <Camera className="h-3.5 w-3.5 mr-1.5" />
-                        Rate, tag &amp; add photo
-                      </Button>
+                    <div className="mt-auto pt-1">
+                      <button type="button" className={secondaryCta} onClick={() => setRecapEvent(e)}>
+                        Rate, tag and add photo
+                      </button>
                     </div>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           )}
         </section>

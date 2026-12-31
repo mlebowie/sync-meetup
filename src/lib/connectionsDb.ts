@@ -39,8 +39,8 @@ export interface ConnectionsDbState {
   /** Signed-in member's id; null when signed out (everything else is then empty). */
   userId: string | null;
   ready: boolean;
-  /** Live event ids the member registered for, and which of them they confirmed. */
-  attendance: Map<string, { confirmed: boolean }>;
+  /** Live event ids the member registered for, and which of them they confirmed or said they missed. */
+  attendance: Map<string, { confirmed: boolean; didNotGo?: boolean }>;
   /** Tags the member sent (never the ones they received). */
   signals: DbSignal[];
   /** Mutual tags, keyed by the other person's id. */
@@ -153,7 +153,7 @@ export async function refreshConnectionsDb(): Promise<void> {
   const userId = state.userId;
   if (!userId) return;
   const [att, sig, conn, rooms, due] = await Promise.all([
-    supabase.from('attendance').select('event_id, confirmed_at').eq('user_id', userId),
+    supabase.from('attendance').select('event_id, confirmed_at, did_not_go_at').eq('user_id', userId),
     supabase.from('signals').select('tagged_id, event_id, created_at').eq('tagger_id', userId),
     supabase.from('connections').select('user_a, user_b, first_event_id, created_at'),
     supabase.rpc('my_chat_rooms'),
@@ -161,8 +161,8 @@ export async function refreshConnectionsDb(): Promise<void> {
   ]);
   if (state.userId !== userId) return; // signed out meanwhile
 
-  const attendance = new Map<string, { confirmed: boolean }>();
-  (att.data ?? []).forEach(r => attendance.set(r.event_id, { confirmed: !!r.confirmed_at }));
+  const attendance: ConnectionsDbState['attendance'] = new Map();
+  (att.data ?? []).forEach(r => attendance.set(r.event_id, { confirmed: !!r.confirmed_at, didNotGo: !!r.did_not_go_at }));
 
   const signals: DbSignal[] = (sig.data ?? []).map(r => ({
     taggedId: r.tagged_id,
@@ -195,8 +195,9 @@ export async function refreshConnectionsDb(): Promise<void> {
     endedAt: new Date(r.end_time),
   }));
 
-  // Load the events we need names for and don't have yet.
+  // Load the events we need names for and don't have yet (every registration, for past events on the calendar).
   const wanted = new Set<string>([
+    ...attendance.keys(),
     ...signals.map(x => x.eventId),
     ...[...connections.values()].map(c => c.firstEventId).filter((id): id is string => !!id),
     ...toTag.map(t => t.eventId),
@@ -360,7 +361,9 @@ export async function declineAttendanceDb(eventId: string): Promise<string | nul
   if (!state.userId || !isDbId(eventId)) return null;
   const { error } = await supabase.rpc('decline_attendance', { p_event_id: eventId });
   if (error) return error.message;
-  set({ toTag: state.toTag.filter(t => t.eventId !== eventId) });
+  const attendance = new Map(state.attendance);
+  attendance.set(eventId, { confirmed: false, didNotGo: true });
+  set({ attendance, toTag: state.toTag.filter(t => t.eventId !== eventId) });
   return null;
 }
 

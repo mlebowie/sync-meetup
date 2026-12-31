@@ -45,6 +45,7 @@ export interface EventRow {
   pet_friendly: boolean | null;
   good_first_event?: boolean | null;
   updated_at: string;
+  review_status?: string | null;
   created_at?: string | null;
   reviewed_at?: string | null;
 }
@@ -112,6 +113,8 @@ export function rowToEvent(row: EventRow): Event {
     description: row.description || `${row.category ?? 'Social'} event in Porto. Details on ${source}.`,
     date,
     endDate: row.ends_at && isMultiDay(row.starts_at, row.ends_at) ? new Date(row.ends_at) : undefined,
+    endsAt: row.ends_at ? new Date(row.ends_at) : undefined,
+    hidden: row.review_status === 'rejected',
     time: timeLabel(date, row.time_label),
     location: row.location || row.venue_name || 'Porto, Portugal',
     venueName: row.venue_name?.trim() || undefined,
