@@ -12,7 +12,6 @@ import { useEventRatings, FriendRating } from '@/context/EventRatingContext';
 import { useEventMedia } from '@/context/EventMediaContext';
 import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
-import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { prepareProfilePhoto } from '@/lib/profilePhoto';
@@ -48,7 +47,7 @@ const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
 );
 
 const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startAt = 'rate' }: Props) => {
-  const { tagAttendee, hasTaggedMe, testOn } = useActivityHistory();
+  const { tagAttendee, hasTaggedMe } = useActivityHistory();
   const { rateEvent, myRating } = useEventRatings();
   const { addPhoto } = useEventMedia();
   const { toast } = useToast();
@@ -63,9 +62,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const [photoCaption, setPhotoCaption] = useState('');
   // Signed-in members at a live event: attendance is confirmed and tags are saved in the database.
   const db = useConnectionsDb();
-  // In admin test mode too once the event has started: only a trial run on an upcoming event uses sample people.
-  const started = !!event && new Date(event.date).getTime() <= Date.now();
-  const realMode = !!db.userId && isDbId(event?.id) && (!testOn || started);
+  const realMode = !!db.userId && isDbId(event?.id);
   const [realOptions, setRealOptions] = useState<Participant[]>([]);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,16 +108,11 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, event?.id]);
 
-  // Everyone the user could have met at this event: confirmed co-attendees first,
-  // then the rest of the attendee pool.
-  const options = useMemo<Participant[]>(() => {
-    if (realMode) return realOptions;
-    const base = event?.participants ?? [];
-    const seen = new Set(base.map(p => p.id));
-    // The wider sample pool is for admin test mode only; real members see real co-attendees.
-    const extra = testOn ? mockParticipants.filter(p => !seen.has(p.id)) : [];
-    return [...base, ...extra];
-  }, [event?.participants, testOn, realMode, realOptions]);
+  // Members see the people who were there, from the database.
+  const options = useMemo<Participant[]>(
+    () => (realMode ? realOptions : event?.participants ?? []),
+    [event?.participants, realMode, realOptions],
+  );
 
   if (!event) return null;
 
@@ -153,6 +145,11 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   };
 
   const goToPick = async () => {
+    // Back to rate an event they already tagged people from: nothing left to ask there.
+    if (realMode && db.signals.some(x => x.eventId === event.id)) {
+      setStep('photo');
+      return;
+    }
     if (realMode) await loadPick(event.id);
     setStep('pick');
   };

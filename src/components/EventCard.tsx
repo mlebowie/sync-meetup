@@ -22,7 +22,6 @@ import { vibeMeta } from '@/lib/vibe';
 import { useWishlist } from '@/context/WishlistContext';
 import { useAttending } from '@/context/AttendingContext';
 import { useSocial } from '@/context/SocialContext';
-import { seedGroupChat } from '@/lib/groupChatSeed';
 import { cn } from '@/lib/utils';
 import { Calendar06, Clock01, Marker02 } from './icons/StratisIcons';
 import { useToast } from '@/hooks/use-toast';
@@ -195,7 +194,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const registerAttendance = () => {
     toggleAttending(event.id);
     onAttend?.(event.id);
-    ensureGroupChat(event.id, seedGroupChat(event));
+    ensureGroupChat(event.id, []);
     setConfirmOpen(true);
     // Drop the user into the event group chat 10s after registering
     if (onOpenGroupChat) {

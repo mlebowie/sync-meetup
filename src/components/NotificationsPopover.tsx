@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,12 +12,12 @@ import { useSocial } from '@/context/SocialContext';
 import { reachOutDaysLeft } from '@/lib/connectionPrompts';
 import { useAttending } from '@/context/AttendingContext';
 import { useToast } from '@/hooks/use-toast';
-import { dismissedTagReminders, findPerson, isDbId, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
+import { dueReflections, findPerson, isDbId, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
 import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
 import { formatDistanceToNow } from 'date-fns';
-import { getTestRecaps, subscribeTestRecaps } from '@/lib/testMode';
+import { useEventRatings } from '@/context/EventRatingContext';
 
 type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan' | 'message';
 interface Notif {
@@ -70,6 +70,7 @@ const NotificationsPopover = ({
   const { attending, setAttending } = useAttending();
   const { toast } = useToast();
   const [reflectEvent, setReflectEvent] = useState<Event | null>(null);
+  const [reflectStart, setReflectStart] = useState<'rate' | 'pick'>('rate');
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [waitlistStep, setWaitlistStep] = useState<0 | 1 | 2>(0);
   const [waitlistEvent, setWaitlistEvent] = useState<Event | null>(null);
@@ -79,6 +80,7 @@ const NotificationsPopover = ({
   const { tags, connectionIds } = useActivityHistory();
   const { dms, currentUser } = useSocial();
   const db = useConnectionsDb();
+  const { myRating } = useEventRatings();
   const planReminders = useMemo<Notif[]>(() => {
     const out: Notif[] = [];
     connectionIds.forEach(id => {
@@ -126,27 +128,6 @@ const NotificationsPopover = ({
     return out;
   }, [db.connections, db.people]);
 
-  // Test mode: "How was it?" notifications that arrive 10 seconds after registering (src/lib/testMode.ts).
-  const testRecapList = useSyncExternalStore(subscribeTestRecaps, getTestRecaps);
-  const testRecaps = useMemo<Notif[]>(
-    () =>
-      testRecapList.flatMap(r => {
-        const ev = mockEvents.find(e => e.id === r.eventId);
-        return ev
-          ? [{
-              id: `test-recap-${r.eventId}-${r.at}`,
-              type: 'reflect' as const,
-              title: `How was ${ev.title}?`,
-              body: 'Rate it and tag who you clicked with.',
-              when: new Date(r.at),
-              read: false,
-              eventId: r.eventId,
-            }]
-          : [];
-      }),
-    [testRecapList, mockEvents],
-  );
-
   const notifications = useMemo<Notif[]>(() => {
     const now = Date.now();
     const list: Notif[] = [];
@@ -156,28 +137,34 @@ const NotificationsPopover = ({
       .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now && !(db.userId && isDbId(e.id)))
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
-    // Signed-in members: each live event you registered for, while its 72 hours of tagging are open.
-    const dbReflect: Notif[] = db.toTag.flatMap(t => {
-      // Already tagged someone from this event: nothing left to ask.
-      if (db.signals.some(x => x.eventId === t.eventId) || dismissedTagReminders().includes(t.eventId)) return [];
+    // Signed-in members: each live event you registered for, from when it ends until it is rated and
+    // you have tagged someone (or its 72 hours are over).
+    const dbReflect: Notif[] = dueReflections(db, id => !!myRating(id), now).flatMap(t => {
       const ev = db.events.get(t.eventId) ?? mockEvents.find(e => e.id === t.eventId);
       if (!ev) return [];
-      return [{
-        id: `reflect-${t.eventId}`,
-        type: 'reflect' as const,
-        title: `Who did you click with at ${ev.title}?`,
-        body: `Tag up to 3 people. ${timeLeftLabel(t.closesAt, now)}.`,
-        when: t.endedAt,
-        read: false,
-        eventId: t.eventId,
-      }];
+      const left = timeLeftLabel(t.closesAt, now);
+      const base = { when: t.endedAt, read: false, eventId: t.eventId };
+      return [t.needsRating
+        ? {
+            ...base,
+            id: `rate-${t.eventId}`,
+            type: 'rate' as const,
+            title: `How was ${ev.title}?`,
+            body: t.needsTags ? `Rate and review it, then tag up to 3 people. ${left}.` : `Rate and review it. ${left}.`,
+          }
+        : {
+            ...base,
+            id: `reflect-${t.eventId}`,
+            type: 'reflect' as const,
+            title: `Who did you click with at ${ev.title}?`,
+            body: `Tag up to 3 people. ${left}.`,
+          }];
     });
 
-    // Test-mode recaps always show.
-    const tests = [...messageNotifs, ...testRecaps, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
+    const current = [...messageNotifs, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
 
     // No notifications until the member has registered for and attended an event.
-    if (!attendedPast) return tests.sort((a, b) => b.when.getTime() - a.when.getTime());
+    if (!attendedPast) return current.sort((a, b) => b.when.getTime() - a.when.getTime());
 
     // Post-event tag and rate, for the latest real event the member registered for and attended.
     const pastEvent = attendedPast;
@@ -202,10 +189,10 @@ const NotificationsPopover = ({
       });
     }
 
-    return [...tests, ...list.filter(n => !dismissed.has(n.id))]
+    return [...current, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
     // mockEvents is a dependency so notifications point at live events once they load.
-  }, [attending, dismissed, mockEvents, testRecaps, planReminders, messageNotifs, db.toTag, db.events, db.userId, db.signals]);
+  }, [attending, dismissed, mockEvents, myRating, planReminders, messageNotifs, db.toTag, db.events, db.userId, db.signals]);
 
   const unread = notifications.length;
 
@@ -217,10 +204,14 @@ const NotificationsPopover = ({
       navigate(`/?messages=1&with=${encodeURIComponent(n.participantId)}`);
       return;
     }
-    if (n.type === 'reflect') {
+    if (n.type === 'reflect' || n.type === 'rate') {
       const ev = (n.eventId && db.events.get(n.eventId)) || mockEvents.find(e => e.id === n.eventId);
-      if (ev) setReflectEvent(ev);
-      setDismissed(prev => new Set(prev).add(n.id));
+      if (ev) {
+        setReflectStart(n.type === 'rate' ? 'rate' : 'pick');
+        setReflectEvent(ev);
+      }
+      // Members' reminders stay until the event is rated and tagged, so closing or skipping loses nothing.
+      if (!db.userId) setDismissed(prev => new Set(prev).add(n.id));
       onOpenChange(false);
       return;
     }
@@ -310,6 +301,7 @@ const NotificationsPopover = ({
       <PostEventReflectionDialog
         event={reflectEvent}
         open={!!reflectEvent}
+        startAt={reflectStart}
         onOpenChange={(o) => !o && setReflectEvent(null)}
       />
 

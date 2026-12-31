@@ -30,7 +30,7 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
   const { userId } = useConnectionsDb();
 
   if (!participant) return null;
-  // Your own card: the signed-in account (or the sample user in admin test mode).
+  // Your own card: the signed-in account.
   const isMe = participant.id === currentUser.id || (!!userId && participant.id === userId);
   // The one relationship: a connection (both tagged each other after the same event). No one-way following.
   const mutual = isConnected(participant.id);

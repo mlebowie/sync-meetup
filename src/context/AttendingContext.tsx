@@ -1,9 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, ReactNode, useCallback } from 'react';
 import { Event } from '@/types/event';
-import { getUserProfile } from '@/lib/userProfile';
-import { scheduleTestRecap } from '@/lib/testMode';
-import { useAdmin } from '@/hooks/useAdmin';
-import { toast } from '@/hooks/use-toast';
 import { registerAttendanceDb, unregisterAttendanceDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -88,21 +84,6 @@ export const AttendingProvider = ({ children }: { children: ReactNode }) => {
     });
     return () => sub.subscription.unsubscribe();
   }, []);
-
-  // Test mode only (admins on their own profile): 10 seconds after registering, a "How was it?"
-  // notification arrives (src/lib/testMode.ts).
-  const { isAdmin, email: sessionEmail } = useAdmin();
-  const seenAttending = useRef<Set<string>>(attending);
-  useEffect(() => {
-    const added = [...attending].filter(id => !seenAttending.current.has(id));
-    seenAttending.current = attending;
-    const access = { isAdmin, sessionEmail, profileEmail: getUserProfile()?.email ?? null };
-    added.forEach(id =>
-      scheduleTestRecap(id, access, () =>
-        toast({ title: 'How was your event?', description: 'Open notifications to rate it. (Test mode)' }),
-      ),
-    );
-  }, [attending, isAdmin, sessionEmail]);
 
   // Signed-in members: registrations for live events are also saved in the database (so other
   // attendees can tag you afterwards), and registrations made on another device show up here.

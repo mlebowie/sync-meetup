@@ -18,9 +18,9 @@ describe('connectionsDb', () => {
     expect(toPerson('x', '  ', 'https://x/y.jpg')).toMatchObject({ name: 'SYNC member', avatar: 'https://x/y.jpg' });
   });
 
-  it('finds sample people but nobody unknown', () => {
-    expect(findPerson('1')?.id).toBe('1');
-    expect(findPerson('8ad43fcb-1636-48e8-81cb-8a30c8cda12d')).toBeNull();
+  it('finds nobody it has not loaded', () => {
+    expect(findPerson('1')).toBeNull();
+    expect(findPerson('11111111-1111-1111-1111-111111111111')).toBeNull();
     expect(findPerson(null)).toBeNull();
   });
 
@@ -32,7 +32,7 @@ describe('connectionsDb', () => {
   });
 });
 
-import { dueTagReminder, timeLeftLabel } from '@/lib/connectionsDb';
+import { dueReflections, timeLeftLabel } from '@/lib/connectionsDb';
 
 describe('tag reminder', () => {
   const now = Date.UTC(2026, 11, 3, 12);
@@ -47,13 +47,16 @@ describe('tag reminder', () => {
     expect(timeLeftLabel(h(0.4), now)).toBe('Less than an hour left');
   });
 
-  it('picks the open window closing soonest, skipping events already tagged and closed ones', () => {
+  it('reminds until an event is both rated and tagged, the one closing soonest first', () => {
     const toTag = [window('a', 50), window('b', 10), window('c', -1), window('d', 5)];
     const signals = [{ taggedId: 'x', eventId: 'd', createdAt: h(-1) }];
-    expect(dueTagReminder({ toTag, signals }, now, [])?.eventId).toBe('b');
-    expect(dueTagReminder({ toTag: [window('d', 5)], signals }, now, [])).toBeNull();
-    expect(dueTagReminder({ toTag: [], signals: [] }, now, [])).toBeNull();
-    // "No one this time" on b: the next one closing is a.
-    expect(dueTagReminder({ toTag, signals }, now, ['b'])?.eventId).toBe('a');
+    const due = (rated: string[], dismissed: string[] = []) =>
+      dueReflections({ toTag, signals }, id => rated.includes(id), now, dismissed).map(t => [t.eventId, t.needsRating, t.needsTags]);
+    // Tagged but not rated (d): still asks for the rating. Closed (c): gone.
+    expect(due([])).toEqual([['d', true, false], ['b', true, true], ['a', true, true]]);
+    // Rated and tagged: done. Rated only: still asks who they met.
+    expect(due(['d', 'b'])).toEqual([['b', false, true], ['a', true, true]]);
+    // "No one this time" finishes the tagging, not the rating.
+    expect(due(['b'], ['a', 'b'])).toEqual([['d', true, false], ['a', true, false]]);
   });
 });

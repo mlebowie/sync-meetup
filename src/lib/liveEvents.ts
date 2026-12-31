@@ -1,10 +1,9 @@
 import { OrganizerLinks, loadOrganizerAvatars, loadOrganizerLinks, organizerKey } from '@/lib/organizerProfiles';
 import { supabase } from '@/integrations/supabase/client';
 import { SECTION_TAG_PREFIX, sectionsFromTags } from '@/lib/spotlight';
-import { Event, Participant, GroupSize, Recurrence } from '@/types/event';
+import { Event, GroupSize, Recurrence } from '@/types/event';
 import { toVibe } from '@/lib/vibe';
 import { normalizeCategory } from '@/lib/categories';
-import { mockParticipants, mockWomenParticipantIds } from '@/data/mockData';
 import { startTime24, time24 } from '@/lib/startTime';
 import { isMultiDay } from '@/lib/lisbonTime';
 
@@ -65,17 +64,6 @@ function hash(str: string): number {
   return h;
 }
 
-const womenParticipants = mockParticipants.filter((p) => mockWomenParticipantIds.includes(p.id));
-
-/** Sample attendee faces for admin test mode only; women-only events only ever show women. */
-export function sampleFacesFor(id: string, womenOnly = false): Participant[] {
-  const pool = womenOnly ? womenParticipants : mockParticipants;
-  const h = hash(id);
-  const count = Math.min(2 + (h % 3), pool.length);
-  const start = h % pool.length;
-  return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
-}
-
 function timeLabel(date: Date, raw: string | null): string {
   // Start time only, 24-hour clock ("18:30"), even when the label is a range.
   if (raw && /\d/.test(raw)) return startTime24(raw);
@@ -125,7 +113,7 @@ export function rowToEvent(row: EventRow): Event {
     groupSize: (row.group_size as GroupSize) ?? 'medium',
     maxParticipants: capacity,
     currentParticipants: attendees,
-    // No real attendee list yet: faces are added only in admin test mode (EventsContext).
+    // Members registered on SYNC are added in EventsContext.
     participants: [],
     category: normalizeCategory(row.category, row.title),
     tags: visibleTags.length ? visibleTags : [row.category || 'social'],
