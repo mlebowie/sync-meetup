@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { prepareProfilePhoto } from '@/lib/profilePhoto';
 import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
@@ -48,7 +49,7 @@ const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
 
 const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startAt = 'rate' }: Props) => {
   const { tagAttendee, hasTaggedMe, testOn } = useActivityHistory();
-  const { rateEvent } = useEventRatings();
+  const { rateEvent, myRating } = useEventRatings();
   const { addPhoto } = useEventMedia();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -62,7 +63,9 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const [photoCaption, setPhotoCaption] = useState('');
   // Signed-in members at a live event: attendance is confirmed and tags are saved in the database.
   const db = useConnectionsDb();
-  const realMode = !!db.userId && isDbId(event?.id) && !testOn;
+  // In admin test mode too once the event has started: only a trial run on an upcoming event uses sample people.
+  const started = !!event && new Date(event.date).getTime() <= Date.now();
+  const realMode = !!db.userId && isDbId(event?.id) && (!testOn || started);
   const [realOptions, setRealOptions] = useState<Participant[]>([]);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,8 +92,10 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   useEffect(() => {
     if (open) {
       setStep('rate');
-      setRating(null);
-      setComment('');
+      // Rated before: start from that answer, so opening this again never wipes a saved review.
+      const saved = event ? myRating(event.id) : undefined;
+      setRating(saved?.value ?? null);
+      setComment(saved?.comment ?? '');
       setPicked([]);
       setTagged([]);
       setPhotoUrl(null);
@@ -211,12 +216,19 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     setStep('photo');
   };
 
-  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPhotoUrl(String(reader.result));
-    reader.readAsDataURL(file);
+    e.target.value = ''; // so the same photo can be picked again
+    // Made smaller (and iPhone HEIC converted), so it shows everywhere and fits this device's storage.
+    setBusy(true);
+    try {
+      setPhotoUrl(await prepareProfilePhoto(file, 1200));
+    } catch {
+      toast({ title: "That photo didn't open", description: 'Try a JPG or PNG instead.', variant: 'destructive' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const finishPhoto = (post: boolean) => {
@@ -401,7 +413,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
             </div>
 
             <div className="mt-2 flex flex-col items-center">
-              <Button className="h-12 w-full text-base font-normal" disabled={!photoUrl} onClick={() => finishPhoto(true)}>Post photo</Button>
+              <Button className="h-12 w-full text-base font-normal" disabled={!photoUrl || busy} onClick={() => finishPhoto(true)}>{busy ? 'Preparing photo' : 'Post photo'}</Button>
               <button type="button" onClick={() => finishPhoto(false)} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={3} />

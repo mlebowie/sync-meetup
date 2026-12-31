@@ -168,9 +168,9 @@ export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) =
       : [...prev, t]);
   }, [db.userId]);
 
-  // In test mode everyone tags you back, so any tag unlocks a conversation.
+  // In test mode every sample person tags you back, so any tag on them unlocks a conversation.
   // Real members: only a connection (a mutual tag) shows; a one-way tag towards you stays private.
-  const hasTaggedMe = useCallback((id: string) => testOn || db.connections.has(id), [testOn, db.connections]);
+  const hasTaggedMe = useCallback((id: string) => (testOn && !isDbId(id)) || db.connections.has(id), [testOn, db.connections]);
 
   const isConnected = useCallback((id: string) => {
     return tags.some(t => t.participantId === id) && hasTaggedMe(id);
