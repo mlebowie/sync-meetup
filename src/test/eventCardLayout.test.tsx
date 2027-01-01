@@ -82,6 +82,15 @@ describe('event card layouts', () => {
     expect(screen.getAllByRole('button', { name: 'Invite a friend' }).length).toBeGreaterThan(0);
   });
 
+  it('the feature photo carries the labels, title, organiser, date and place', () => {
+    const { container } = renderCard('feature');
+    const photo = container.querySelector('img')!.closest('div')!;
+    for (const text of ['Board games night', 'Games Club', '€5', '19:00', 'Café Porto']) {
+      expect(photo.textContent).toContain(text);
+    }
+    expect(photo.textContent).not.toContain('View more');
+  });
+
   it('only the feature card offers an invite before you are going', () => {
     renderCard();
     expect(screen.queryByRole('button', { name: 'Invite a friend' })).toBeNull();
