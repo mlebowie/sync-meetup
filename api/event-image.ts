@@ -1,6 +1,6 @@
 /**
  * The picture in an event's link preview (/api/event-image?id=<event id>): the event's own photo, 1200×630,
- * with the SYNC pins on a dusty pink circle in the corner. A JPEG, because WhatsApp skips previews with a large image file.
+ * with the SYNC pins on a dusty pink circle in the middle. A JPEG, because WhatsApp skips previews with a large image file.
  * The title, date and place are not drawn on it: apps show those next to the picture (see event-preview.ts).
  */
 import sharp from 'sharp';
@@ -10,12 +10,11 @@ const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishabl
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
-const BADGE = 136;
-const BADGE_MARGIN = 28;
+const BADGE = 250;
 const BLUSH = '#EBD3D3';
 const MAX_BYTES = 15 * 1024 * 1024;
 
-/** The event's photo with the SYNC pins (public/icon-512.png) over its bottom right corner, as a JPEG. */
+/** The event's photo with the SYNC pins (public/icon-512.png) over the middle, as a JPEG. */
 export async function composeEventImage(photo: Buffer, pins: Buffer): Promise<Buffer> {
   // Turned the right way up first, so phone photos are measured as people see them.
   const upright = await sharp(photo).rotate().flatten({ background: BLUSH }).toBuffer({ resolveWithObject: true });
@@ -37,7 +36,7 @@ export async function composeEventImage(photo: Buffer, pins: Buffer): Promise<Bu
   const badge = await sharp(circle).composite([{ input: symbol, gravity: 'centre' }]).png().toBuffer();
 
   return sharp(await picture.png().toBuffer())
-    .composite([{ input: badge, left: WIDTH - BADGE - BADGE_MARGIN, top: HEIGHT - BADGE - BADGE_MARGIN }])
+    .composite([{ input: badge, gravity: 'centre' }])
     .jpeg({ quality: 78, mozjpeg: true })
     .toBuffer();
 }

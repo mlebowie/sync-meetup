@@ -15,8 +15,8 @@ describe('event link preview picture', () => {
     expect(out.length).toBeLessThan(300_000);
     const { data, info } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
     const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
-    const [r, g, b] = at(1104, 480); // the pink circle, above the pins
+    const [r, g, b] = at(600, 205); // the pink circle, above the pins
     expect(Math.abs(r - 235) + Math.abs(g - 211) + Math.abs(b - 211)).toBeLessThan(12);
-    expect(at(600, 200)[2]).toBeGreaterThan(150); // the photo itself, not darkened
+    expect(at(600, 100)[2]).toBeGreaterThan(150); // the photo itself, not darkened
   });
 });
