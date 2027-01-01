@@ -58,5 +58,7 @@ describe('tag reminder', () => {
     expect(due(['d', 'b'])).toEqual([['b', false, true], ['a', true, true]]);
     // "No one this time" finishes the tagging, not the rating.
     expect(due(['b'], ['a', 'b'])).toEqual([['d', true, false], ['a', true, false]]);
+    // Went through to the end, skipping everything: never asks again.
+    expect(dueReflections({ toTag, signals }, () => false, now, [], id => id !== 'a').map(t => t.eventId)).toEqual(['a']);
   });
 });

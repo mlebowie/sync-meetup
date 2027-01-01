@@ -7,6 +7,7 @@ import { Event } from '@/types/event';
 // Who tagged you back, set per test.
 let mutualIds = new Set<string>();
 const toast = vi.fn();
+const finishReviewDb = vi.fn(async (_id: string) => {});
 
 vi.mock('@/context/ActivityHistoryContext', () => ({
   useActivityHistory: () => ({ tagAttendee: vi.fn(), hasTaggedMe: (id: string) => mutualIds.has(id) }),
@@ -19,6 +20,7 @@ vi.mock('@/data/mockData', () => ({ mockParticipants: [] }));
 vi.mock('@/lib/connectionsDb', () => ({
   confirmAttendanceDb: vi.fn(),
   dismissTagReminder: vi.fn(),
+  finishReviewDb: (id: string) => finishReviewDb(id),
   isDbId: () => false,
   loadTaggablePeople: vi.fn(),
   sendTagsDb: vi.fn(),
@@ -62,6 +64,7 @@ describe('closing the matches screen', () => {
     mutualIds = new Set(['p1']);
     reachMatches(['Ana Silva']);
     expect(screen.getByText('You tagged each other')).toBeInTheDocument();
+    expect(finishReviewDb).toHaveBeenCalledWith('e1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
@@ -87,9 +90,12 @@ describe('closing the matches screen', () => {
     expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Your new connections are waiting' }));
   });
 
-  it('closes straight away when nobody tagged you back', () => {
+  it('skipping the photo finishes with a confirmation when nobody tagged you back', () => {
     reachMatches(['Ana Silva']);
-    // No matches: the photo step closes the dialog itself.
+    expect(screen.getByText("You're all set")).toBeInTheDocument();
+    expect(finishReviewDb).toHaveBeenCalledWith('e1');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByText('Say hello before you go?')).not.toBeInTheDocument();
   });

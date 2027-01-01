@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { prepareProfilePhoto } from '@/lib/profilePhoto';
-import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, finishReviewDb, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
   event: Event | null;
@@ -32,7 +32,7 @@ const RATING_OPTIONS: { value: FriendRating; label: string }[] = [
   { value: 'no', label: 'Probably not' },
 ];
 
-type Step = 'rate' | 'pick' | 'photo' | 'chat';
+type Step = 'rate' | 'pick' | 'photo' | 'chat' | 'done';
 
 /** Three small dots under the buttons: where you are in the three optional steps, without a "Step N of 3" label. */
 const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
@@ -228,7 +228,9 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     }
   };
 
+  // The last step: posting or skipping both finish the event, so nothing asks about it again.
   const finishPhoto = (post: boolean) => {
+    void finishReviewDb(event.id);
     if (post && photoUrl) {
       const profile = getUserProfile();
       addPhoto({
@@ -249,7 +251,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
       setStep('chat');
       return;
     }
-    onOpenChange(false);
+    setStep('done');
   };
 
   // Open the 1:1 chat with them. Pages that host messages pass onOpenDM; anywhere else (the
@@ -414,6 +416,19 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
               <button type="button" onClick={() => finishPhoto(false)} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={3} />
+          </>
+        )}
+
+        {step === 'done' && (
+          <>
+            <DialogHeader className="items-center text-center sm:text-center">
+              <DialogTitle>You're all set</DialogTitle>
+              <DialogDescription className="text-center">
+                <span className="block">We won't ask about {event.title} again.</span>
+                <span className="mt-3 block">It stays under Past events in your calendar.</span>
+              </DialogDescription>
+            </DialogHeader>
+            <Button className="mt-2 h-12 w-full text-base font-normal" onClick={() => onOpenChange(false)}>Done</Button>
           </>
         )}
 
