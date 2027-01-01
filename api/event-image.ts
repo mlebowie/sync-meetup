@@ -1,6 +1,6 @@
 /**
  * The picture in an event's link preview (/api/event-image?id=<event id>): the event's own photo, 1200×630,
- * with the SYNC pins on a dusty pink circle in the middle. A JPEG, because WhatsApp skips previews with a large image file.
+ * with the SYNC pins in the middle. A JPEG, because WhatsApp skips previews with a large image file.
  * The title, date and place are not drawn on it: apps show those next to the picture (see event-preview.ts).
  */
 import sharp from 'sharp';
@@ -10,7 +10,7 @@ const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishabl
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
-const BADGE = 250;
+const PINS_HEIGHT = 340;
 const BLUSH = '#EBD3D3';
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -28,15 +28,9 @@ export async function composeEventImage(photo: Buffer, pins: Buffer): Promise<Bu
     picture = picture.blur(28).modulate({ brightness: 0.7 }).composite([{ input: whole, gravity: 'centre' }]);
   }
 
-  // The circle keeps the ruby pins readable on any photo, dark or light.
-  const circle = Buffer.from(
-    `<svg width="${BADGE}" height="${BADGE}"><circle cx="50%" cy="50%" r="50%" fill="${BLUSH}"/></svg>`,
-  );
-  const symbol = await sharp(pins).trim().resize({ height: Math.round(BADGE * 0.62) }).toBuffer();
-  const badge = await sharp(circle).composite([{ input: symbol, gravity: 'centre' }]).png().toBuffer();
-
+  const symbol = await sharp(pins).trim().resize({ height: PINS_HEIGHT }).toBuffer();
   return sharp(await picture.png().toBuffer())
-    .composite([{ input: badge, gravity: 'centre' }])
+    .composite([{ input: symbol, gravity: 'centre' }])
     .jpeg({ quality: 78, mozjpeg: true })
     .toBuffer();
 }

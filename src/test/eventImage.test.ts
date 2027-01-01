@@ -15,8 +15,10 @@ describe('event link preview picture', () => {
     expect(out.length).toBeLessThan(300_000);
     const { data, info } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
     const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
-    const [r, g, b] = at(600, 205); // the pink circle, above the pins
-    expect(Math.abs(r - 235) + Math.abs(g - 211) + Math.abs(b - 211)).toBeLessThan(12);
+    // Ruby pins in the middle, with the photo showing right around them (no background of their own).
+    const middleRow = Array.from({ length: 300 }, (_, i) => at(450 + i, 230));
+    expect(middleRow.some(([r, g, b]) => r > 130 && g < 80 && b < 90)).toBe(true);
+    for (const x of [440, 760]) expect(at(x, 315)[2]).toBeGreaterThan(at(x, 315)[0] + 60);
     expect(at(600, 100)[2]).toBeGreaterThan(150); // the photo itself, not darkened
   });
 });
