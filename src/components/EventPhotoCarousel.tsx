@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Heart, ChevronLeft, ChevronRight, Star } from 'lucide-react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Heart, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { secondaryLink } from '@/lib/ctaStyles';
 import { useEventMedia } from '@/context/EventMediaContext';
 import { cn } from '@/lib/utils';
 import { standInPhoto } from '@/lib/liveEvents';
@@ -19,7 +21,9 @@ interface Props {
  * engagement. Falls back to the event's original banner when nobody posted yet.
  */
 const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: Props) => {
-  const { photosFor, toggleLike } = useEventMedia();
+  const { photosFor, toggleLike, removePhoto } = useEventMedia();
+  const { toast } = useToast();
+  const [removing, setRemoving] = useState(false);
   const photos = photosFor(eventId);
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(false);
@@ -33,6 +37,17 @@ const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: 
       const next = (prev + delta + photos.length) % photos.length;
       return next;
     });
+  };
+
+  const remove = async () => {
+    if (!current) return;
+    setRemoving(true);
+    const removed = await removePhoto(current);
+    setRemoving(false);
+    if (removed) setLightbox(false);
+    toast(removed
+      ? { title: 'Photo removed', description: 'Nobody can see it any more.' }
+      : { title: "Your photo wasn't removed", description: 'Please try again in a moment.', variant: 'destructive' });
   };
 
   return (
@@ -54,16 +69,16 @@ const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: 
 
         {current && (
           <>
-            {safeIndex === 0 && (
-              <span className="absolute top-14 left-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-accent text-accent-foreground">
-                <Star className="h-3 w-3" /> Top photo
+            {safeIndex === 0 && photos.length > 1 && current.likes > 0 && (
+              <span data-top className="absolute top-14 left-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-accent text-accent-foreground">
+                Top photo
               </span>
             )}
 
             {/* Owner credit + likes */}
             <div data-credit className="absolute bottom-12 left-3 right-3 flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-white/90 truncate drop-shadow">
-                📷 by {current.ownerName}
+                Photo by {current.ownerName}
               </span>
               <button
                 type="button"
@@ -112,11 +127,12 @@ const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: 
       {current && (
         <Dialog open={lightbox} onOpenChange={setLightbox}>
           <DialogContent className="max-w-2xl p-0 overflow-hidden">
+            <DialogTitle className="sr-only">Photo from {alt}</DialogTitle>
             <img src={current.url} alt={current.caption || alt} className="w-full max-h-[70vh] object-contain bg-black" />
             <div className="p-4 flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-sm text-foreground">{current.caption || alt}</p>
-                <p className="text-xs text-muted-foreground mt-1">Posted by {current.ownerName}</p>
+                <p className="text-xs text-muted-foreground mt-1">Photo by {current.ownerName}{current.shared ? '' : '. Only on this device.'}</p>
               </div>
               <button
                 type="button"
@@ -127,6 +143,11 @@ const EventPhotoCarousel = ({ eventId, fallbackUrl, alt, className, children }: 
                 {current.likes}
               </button>
             </div>
+            {current.ownerId === 'me' && (
+              <button type="button" disabled={removing} onClick={() => void remove()} className={cn(secondaryLink, 'mb-3 mt-0')}>
+                Remove photo
+              </button>
+            )}
           </DialogContent>
         </Dialog>
       )}

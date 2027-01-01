@@ -39,9 +39,9 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const profile = getUserProfile();
-      addPhoto({
+      const problem = await addPhoto({
         eventId: attendance.eventId,
         url: String(reader.result),
         caption: caption.trim() || undefined,
@@ -49,6 +49,10 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
         ownerName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'You',
         ownerAvatar: profile?.photo,
       });
+      if (problem) {
+        toast({ title: "Your photo wasn't shared", description: problem, variant: 'destructive' });
+        return;
+      }
       setCaption('');
       toast({
         title: 'Photo added to the recap',

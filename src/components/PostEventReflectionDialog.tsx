@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { secondaryLink } from '@/lib/ctaStyles';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { MessageCircle, Lock, Heart } from 'lucide-react';
+import { MessageCircle, Lock } from 'lucide-react';
 import PhotoSourceMenu from './PhotoSourceMenu';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { useEventRatings, FriendRating } from '@/context/EventRatingContext';
@@ -228,10 +228,11 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     }
   };
 
-  const finishPhoto = (post: boolean) => {
+  const finishPhoto = async (post: boolean) => {
     if (post && photoUrl) {
       const profile = getUserProfile();
-      addPhoto({
+      setBusy(true);
+      const problem = await addPhoto({
         eventId: event.id,
         url: photoUrl,
         caption: photoCaption.trim() || undefined,
@@ -239,10 +240,14 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
         ownerName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'You',
         ownerAvatar: profile?.photo,
       });
-      toast({
-        title: 'Photo posted',
-        description: 'It now headlines the event card. The most-liked photo gets featured first.',
-      });
+      setBusy(false);
+      if (problem) {
+        toast({ title: "Your photo wasn't shared", description: problem, variant: 'destructive' });
+        return;
+      }
+      toast(realMode
+        ? { title: 'Photo shared', description: 'Others who confirmed they went can see it. Find it under Past events on your calendar.' }
+        : { title: 'Photo added', description: 'It is saved on this device.' });
     }
     const mutuals = picked.filter(hasTaggedMe);
     if (mutuals.length > 0) {
@@ -384,7 +389,9 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
             <DialogHeader>
               <DialogTitle>Share a photo from {event.title}</DialogTitle>
               <DialogDescription>
-                Your photo headlines the event card. The most-liked photo gets featured first, credited to whoever posted it.
+                {realMode
+                  ? 'Others who confirmed they went will see it with your first name. Check that the people in it are happy to be shown.'
+                  : 'It is saved on this device.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -404,14 +411,14 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
                 placeholder="Caption (optional)"
                 maxLength={100}
               />
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Heart className="h-3 w-3" /> Attendees can like photos. The top one leads the carousel.
-              </p>
+              {realMode && (
+                <p className="text-xs text-muted-foreground">The most-liked photo comes first. You can remove yours at any time.</p>
+              )}
             </div>
 
             <div className="mt-2 flex flex-col items-center">
-              <Button className="h-12 w-full text-base font-normal" disabled={!photoUrl || busy} onClick={() => finishPhoto(true)}>{busy ? 'Preparing photo' : 'Post photo'}</Button>
-              <button type="button" onClick={() => finishPhoto(false)} className={secondaryLink}>Skip</button>
+              <Button className="h-12 w-full text-base font-normal" disabled={!photoUrl || busy} onClick={() => void finishPhoto(true)}>{busy ? 'One moment' : 'Share photo'}</Button>
+              <button type="button" disabled={busy} onClick={() => void finishPhoto(false)} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={3} />
           </>
