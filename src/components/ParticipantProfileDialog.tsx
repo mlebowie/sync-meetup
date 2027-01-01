@@ -7,13 +7,14 @@ import { useConnectionsDb } from '@/lib/connectionsDb';
 import { MapPin, Check, UserPlus, MessageCircle, Repeat, Trophy, Users, Calendar } from 'lucide-react';
 
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { format, formatDistanceToNow } from 'date-fns';
 import AttendedEventsMap from './AttendedEventsMap';
 import { visibleSocialLinks } from '@/lib/socialLinks';
 import SocialLinkIcons from './SocialLinkIcons';
 import RemoveConnectionDialog from './RemoveConnectionDialog';
-import { isDbId } from '@/lib/connectionsDb';
+import { isDbId, loadConnectionInterests } from '@/lib/connectionsDb';
+import { visibleInterests } from '@/lib/userProfile';
 
 
 interface Props {
@@ -29,11 +30,25 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
   const [removeOpen, setRemoveOpen] = useState(false);
   const { userId } = useConnectionsDb();
 
+  // What your connection picked, for connections only.
+  const id = participant?.id;
+  const connected = !!id && isConnected(id);
+  const [picked, setPicked] = useState<{ id: string; interests: string[] } | null>(null);
+  useEffect(() => {
+    if (!open || !id || !connected || !isDbId(id)) return;
+    let current = true;
+    loadConnectionInterests(id).then(interests => current && setPicked({ id, interests }));
+    return () => { current = false; };
+  }, [open, id, connected]);
+
   if (!participant) return null;
   // Your own card: the signed-in account.
   const isMe = participant.id === currentUser.id || (!!userId && participant.id === userId);
   // The one relationship: a connection (both tagged each other after the same event). No one-way following.
-  const mutual = isConnected(participant.id);
+  const mutual = connected;
+  const interests = mutual
+    ? visibleInterests(isDbId(participant.id) ? (picked?.id === participant.id ? picked.interests : []) : participant.interests ?? [])
+    : [];
   // Past events you've both been to: from the database for real members, sample history otherwise.
   const crossed = participant.sharedEvents ?? crossedPathsWith(participant.id);
   // Social links show to connections only, with no hint to anyone else.
@@ -64,9 +79,17 @@ const ParticipantProfileDialog = ({ participant, open, onOpenChange, onOpenDM }:
             </div>
           )}
           {hasLinks && <SocialLinkIcons links={links} className="mt-3 gap-3" />}
+          {interests.length > 0 && (
+            <ul aria-label={`${participant.name}'s interests`} className="mt-4 flex flex-wrap justify-center gap-1.5">
+              {interests.map(i => (
+                <li key={i.id} className="px-2.5 py-1 text-xs rounded-full bg-primary/10 text-primary font-medium">
+                  {i.icon} {i.label}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        {/* Activity-history-first profile — no external interest tags */}
         {/* On your own card there's no one to cross paths with: just your count. */}
         <div className={isMe ? 'grid grid-cols-1 gap-3 mt-5' : 'grid grid-cols-2 gap-3 mt-5'}>
           <div className="bg-secondary/40 rounded-xl p-3 text-center">

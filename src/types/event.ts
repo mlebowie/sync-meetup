@@ -26,6 +26,8 @@ export interface Participant {
   bio?: string;
   neighborhood?: string;
   preferredActivities?: string[];
+  /** Interest ids (sample people only; a real connection's are loaded when their card opens). */
+  interests?: string[];
   pastEvents?: string[];
   /** Past event titles / series this user reliably shows up to */
   recurringSeries?: string[];

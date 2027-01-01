@@ -35,7 +35,7 @@ const Privacy = () => (
         <h1 className="font-display text-[28px] leading-9 font-light tracking-[0.015em] text-foreground sm:text-4xl">
           Privacy policy
         </h1>
-        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 28 December 2026</p>
+        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 29 December 2026</p>
 
         <P>This policy covers SYNC, both the test version you are using now and the mobile app that will follow it.</P>
 
@@ -100,8 +100,8 @@ const Privacy = () => (
         <P>
           <strong className="text-foreground">Other members.</strong> For 72 hours after an event, other members who
           confirmed they went can see your first name and photo, so they can tag you. Your connections can see your
-          first name and photo. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
-          profile.
+          first name, photo and the interests you pick, except Religion and Spirituality, which we never show to
+          anyone. Nobody else sees your tags, connections or messages, and nobody sees the rest of your profile.
         </P>
         <P>
           <strong className="text-foreground">Services that run SYNC.</strong>

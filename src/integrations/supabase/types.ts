@@ -767,6 +767,10 @@ export type Database = {
         Args: { p_other_id: string; p_no_rematch?: boolean }
         Returns: undefined
       }
+      connection_interests: {
+        Args: { p_other_id: string }
+        Returns: string[] | null
+      }
       shared_plan_events: {
         Args: { p_other_id: string }
         Returns: { event_id: string }[]

@@ -25,6 +25,7 @@ import { getUserProfile } from '@/lib/userProfile';
 import { TaggedConnection } from '@/types/event';
 import ConnectionNoteField from './ConnectionNoteField';
 import { lastMetAt, metOn } from '@/lib/connectionNotes';
+import { FRIEND_ORDERS, groupFriends, type FriendOrder, type Met } from '@/lib/friendGroups';
 
 interface Props {
   open: boolean;
@@ -93,6 +94,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   // Re-render when real connections, names or messages load.
   const db = useConnectionsDb();
   const [metFilterOn, setMetFilterOn] = useState(true);
+  const [friendOrder, setFriendOrder] = useState<FriendOrder>('latest');
 
   useEffect(() => {
     if (open) setMetFilterOn(!!metAtEventTitle);
@@ -289,6 +291,11 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const sameHood = !!me?.neighborhood && hood(me.neighborhood) === hood(partner?.neighborhood);
   const initials = (name?: string) => (name ?? '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const daysLeft = metTag ? daysLeftLabel(reachOutDaysLeft(metTag.taggedAt)) : null;
+  // Where and when you met, or the day you connected if that event is no longer in SYNC.
+  const metOf = (id: string): Met => {
+    const connectedOn = db.connections.get(id)?.createdAt;
+    return lastMetAt(id, tags, history, db.events) ?? (connectedOn ? { title: null, date: connectedOn } : null);
+  };
   const lastMet = activeId ? lastMetAt(activeId, tags, history, db.events) : null;
   const metDate = metEvent?.date ?? history.find(h => h.eventId === metTag?.eventId)?.date;
 
@@ -347,7 +354,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
           <DialogDescription>Chats with people and event groups</DialogDescription>
         </DialogHeader>
 
-        <aside className={cn('w-full lg:w-60 lg:border-r flex-col min-w-0', mobileThread ? 'hidden lg:flex' : 'flex')}>
+        <aside className={cn('w-full lg:w-72 lg:border-r flex-col min-w-0', mobileThread ? 'hidden lg:flex' : 'flex')}>
           <div className="hidden lg:block p-3 border-b">
             <h3 className="font-display text-sm">Messages</h3>
           </div>
@@ -420,7 +427,25 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                   </p>
                 </div>
               ) : (
-                mutualIds.map(id => {
+                <>
+                {/* Only worth sorting once there is more than one friend. */}
+                {mutualIds.length > 1 && (
+                  <label className="flex items-center gap-1 px-3 pt-2 text-xs text-muted-foreground">
+                    Sort by
+                    <select
+                      value={friendOrder}
+                      onChange={e => setFriendOrder(e.target.value as FriendOrder)}
+                      className="h-9 bg-transparent font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                    >
+                      {FRIEND_ORDERS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    </select>
+                  </label>
+                )}
+                {groupFriends(mutualIds, metOf, friendOrder).map(group => (
+                <div key={group.label ?? 'all'} role="group" aria-label={group.label ?? 'Friends'}>
+                {group.label && <h4 className="px-3 pt-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h4>}
+                {group.ids.map(id => {
+                  const met = metOf(id);
                   const p = findPerson(id);
                   if (!p) return null;
                   const last = dms[id]?.messages?.[dms[id].messages.length - 1];
@@ -434,19 +459,31 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                       className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-secondary/50 transition-colors ${activeId === id ? 'bg-secondary' : ''}`}
                     >
                       <img src={p.avatar} alt={p.name} className="w-8 h-8 rounded-full object-cover" />
+                      {/* Name and where you met, then the latest and when. Sorted by event, the heading names it. */}
                       <div className="min-w-0 flex-1">
-                        <p className={`text-sm truncate ${db.connections.get(id)?.unread ? 'font-semibold' : ''}`}>{p.name}</p>
-                        {rowDaysLeft ? (
-                          <p className="text-[11px] font-medium text-primary-text truncate">Make a plan · {rowDaysLeft}</p>
-                        ) : last && (
-                          <p className="text-[11px] text-muted-foreground truncate">
-                            {formatDistanceToNowStrict(new Date(last.timestamp), { addSuffix: true })}
-                          </p>
-                        )}
+                        <p className="flex items-baseline justify-between gap-2">
+                          <span className={cn('min-w-0 truncate text-sm', db.connections.get(id)?.unread && 'font-semibold')}>{p.name}</span>
+                          {met?.title && friendOrder !== 'event' && (
+                            <span className="min-w-0 max-w-[60%] truncate text-[11px]" title={met.title}>{met.title}</span>
+                          )}
+                        </p>
+                        <p className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                          {rowDaysLeft ? (
+                            <span className="min-w-0 truncate font-medium text-primary-text">Make a plan · {rowDaysLeft}</span>
+                          ) : (
+                            <span className="min-w-0 truncate">
+                              {last && formatDistanceToNowStrict(new Date(last.timestamp), { addSuffix: true })}
+                            </span>
+                          )}
+                          {met && <span className="shrink-0">{!met.title && 'Connected '}{metOn(met.date)}</span>}
+                        </p>
                       </div>
                     </button>
                   );
-                })
+                })}
+                </div>
+                ))}
+                </>
               )
             )}
 
