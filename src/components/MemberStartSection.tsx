@@ -80,11 +80,11 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
     return (
       <section className="py-8" aria-label="Your start in Porto" aria-busy="true">
         <div className="container px-4 md:px-6">
-          <div className="max-w-6xl mx-auto">
-            <div className="flex flex-col gap-3 max-w-3xl">
+          <div>
+            <div className="flex flex-col gap-3">
               <div className="h-7 w-48 rounded-md bg-muted animate-pulse" />
               <div className="overflow-hidden rounded-2xl bg-sage-deep/15 animate-pulse">
-                <div className="h-[340px] bg-sage-deep/20 md:h-[400px]" />
+                <div className="h-[340px] bg-sage-deep/20 md:h-[400px] lg:h-[480px]" />
                 <div className="h-[116px] md:h-[72px]" />
               </div>
             </div>
@@ -97,11 +97,11 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
   return (
     <section className="py-8" aria-label="Your start in Porto">
       <div className="container px-4 md:px-6">
-        <div id="first-event" className="max-w-6xl mx-auto scroll-mt-32">
+        <div id="first-event" className="scroll-mt-32">
 
           {/* New members: an easy first event. After that: something on today. Either can be swapped for a random pick. */}
           {(isNew || featured) && (
-            <div className="flex flex-col gap-3 max-w-3xl">
+            <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-xl font-light tracking-[0.015em] text-foreground">{heading}</h2>

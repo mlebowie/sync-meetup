@@ -545,7 +545,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       >
         {/* The photo fills the width of the card, with everything but the buttons on it,
             like the event details screen. It grows if a long title or many labels need the room. */}
-        <div className="relative flex min-h-[340px] flex-col justify-between overflow-hidden bg-espresso md:min-h-[400px]">
+        <div className="relative flex min-h-[340px] flex-col justify-between overflow-hidden bg-espresso md:min-h-[400px] lg:min-h-[480px]">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
@@ -578,7 +578,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         <div
           className={cn(
             'px-4 pb-4 md:px-6 md:pb-5',
-            !waitlist && !askAboutTicket && 'md:grid md:grid-cols-[2fr_1fr] md:items-end md:gap-x-2.5',
+            !waitlist && !askAboutTicket && 'md:grid md:grid-cols-[2fr_1fr] lg:max-w-3xl md:items-end md:gap-x-2.5',
           )}
         >
           {actionsBlock}
