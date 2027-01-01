@@ -310,3 +310,26 @@
     display: none;
   }
 }
+
+/*
+ * Members' home feed on the sunset photo (FeedBackdrop): light text straight on the photo,
+ * and the usual dark text on every light card, pill and bar.
+ */
+.feed-night {
+  --background: 340 45% 13%;
+  --foreground: 45 57% 97%;
+  --muted-foreground: 20 30% 86%;
+  --primary-text: 0 37.5% 87.5%;
+  --primary-hover: 0 37.5% 93%;
+  color: hsl(var(--foreground));
+}
+.feed-night :is(.bg-event-card, .bg-card, .bg-card\/95, .bg-muted, .bg-popover, .feed-surface) {
+  --background: 45 57% 97%;
+  --foreground: 20 25% 14%;
+  --muted-foreground: 25 12% 38%;
+  --primary-text: 345.7 60% 27.5%;
+  --primary-hover: 345.5 55.6% 33.5%;
+}
+.feed-night :is(.bg-event-card, .bg-card, .bg-card\/95, .bg-popover) {
+  color: hsl(var(--foreground));
+}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import Header from '@/components/Header';
+import FeedBackdrop from '@/components/FeedBackdrop';
 import Hero from '@/components/Hero';
 import ParticipantProfileDialog from '@/components/ParticipantProfileDialog';
 import EventGroupChatDialog from '@/components/EventGroupChatDialog';
@@ -325,7 +326,7 @@ const Index = () => {
     ));
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className={isGuest ? 'min-h-screen bg-background' : 'min-h-screen'}>
       <Header onOpenMessages={() => { setDmInitialId(null); setDmMetAt(null); setDmOpen(true); }} />
       <SharedEventOpener
         guest={isGuest}
@@ -343,7 +344,8 @@ const Index = () => {
           />
         </>
       ) : (
-        <>
+        <div className="feed-night">
+          <FeedBackdrop />
           {/* 1) Rate the event and tag who you clicked with, while the 72 hours after it are open */}
           {cardEvent && !alreadyTagged && (
             <section className="py-6">
@@ -510,8 +512,7 @@ const Index = () => {
           >
             <MessageCircle className="h-5 w-5" />
           </Button>
-
-        </>
+        </div>
       )}
 
 
@@ -544,7 +545,7 @@ const Index = () => {
         startAt={reflecting?.startAt}
       />
 
-      <footer className="bg-secondary/50 py-8 mt-12">
+      <footer className={`py-8 mt-12 ${isGuest ? 'bg-secondary/50' : 'bg-secondary'}`}>
         <div className="container px-4 md:px-6 text-center">
           <div className="flex items-center justify-center mb-4">
             <img src={syncWordmark} alt="SYNC" className="h-8 w-auto" />

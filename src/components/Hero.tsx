@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, Pause, Play } from 'lucide-react';
+import { HERO_PHOTO, heroPhotoSrcSet } from '@/lib/heroPhoto';
 import { clamp, prefersReducedMotion, useScrollProgress } from '@/hooks/use-scroll-progress';
 
 /**
@@ -9,14 +10,6 @@ import { clamp, prefersReducedMotion, useScrollProgress } from '@/hooks/use-scro
  * hides itself and the photo below shows instead.
  */
 const VIDEO = { webm: '/hero.webm', mp4: '/hero.mp4', poster: '/hero-poster.jpg' };
-
-/**
- * Placeholder still: sunset over the Douro from a Porto miradouro, people in silhouette.
- * Pavol Svantner on Unsplash (Unsplash License, free for commercial use):
- * https://unsplash.com/photos/IdlhTcYldV8
- */
-const PHOTO = 'https://images.unsplash.com/photo-1619165165475-af0902f4124d?auto=format&fit=crop&q=70';
-const photoSrcSet = [800, 1280, 1920, 2560].map(w => `${PHOTO}&w=${w} ${w}w`).join(', ');
 
 const LINES = [
   "Find out what's going on in Porto.",
@@ -74,8 +67,8 @@ const Hero = () => {
         <div className="sticky top-0 h-screen h-[100dvh] overflow-hidden gradient-hero">
           <div aria-hidden className="absolute inset-0 pointer-events-none will-change-transform" style={bg}>
             <img
-              src={`${PHOTO}&w=1920`}
-              srcSet={photoSrcSet}
+              src={`${HERO_PHOTO}&w=1920`}
+              srcSet={heroPhotoSrcSet}
               sizes="100vw"
               alt=""
               className="hero-pan absolute inset-0 h-full w-full object-cover object-[center_70%]"

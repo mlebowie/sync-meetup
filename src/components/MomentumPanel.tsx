@@ -21,7 +21,7 @@ const MomentumPanel = () => {
   const topCategory = Object.entries(categoryAffinity()).sort((a, b) => b[1] - a[1])[0]?.[0];
 
   return (
-    <section className="py-8 md:py-12 bg-secondary/30">
+    <section className="py-8 md:py-12">
       <div className="container px-4 md:px-6">
         <div className="max-w-5xl mx-auto">
           <div className="flex items-baseline justify-between mb-5">

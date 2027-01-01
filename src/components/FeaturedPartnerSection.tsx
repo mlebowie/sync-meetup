@@ -184,7 +184,7 @@ const FeaturedPartnerSection = ({ filters, onAttend, onParticipantClick, onOpenG
         </div>
         {partners.length > 1 && (
           /* Stays under the filter bar (its bottom edge is 125px down) while the section is on screen. */
-          <div className="sticky top-[124px] z-30 -mx-4 mb-3 bg-background px-4 py-2 md:hidden">
+          <div className="sticky top-[124px] z-30 pointer-events-none -mx-4 mb-3 px-4 py-2 [&>*]:pointer-events-auto md:hidden">
             <PartnerSelect
               withEvents={partners.filter(name => eventsOfPartner(upcoming, name, listed).length > 0)}
               withoutEvents={partners.filter(name => eventsOfPartner(upcoming, name, listed).length === 0)}
