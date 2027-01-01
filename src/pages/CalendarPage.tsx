@@ -12,11 +12,10 @@ import { useWishlist } from '@/context/WishlistContext';
 import { useEvents } from '@/context/EventsContext';
 import { Event } from '@/types/event';
 import { startTime24 } from '@/lib/startTime';
-import { useEventMedia } from '@/context/EventMediaContext';
+import EventPhotoCarousel from '@/components/EventPhotoCarousel';
 import { useConnectionsDb } from '@/lib/connectionsDb';
 import { pastEventsFor } from '@/lib/pastEvents';
 import { eventDayLabel } from '@/lib/eventDay';
-import { standInPhoto } from '@/lib/liveEvents';
 import { secondaryCta } from '@/lib/ctaStyles';
 
 const CalendarPage = () => {
@@ -26,7 +25,6 @@ const CalendarPage = () => {
   const wishlist = getWishlistedEvents(rotatingEvents);
 
   const db = useConnectionsDb();
-  const { photosFor } = useEventMedia();
   const pastEvents = useMemo(() => pastEventsFor(db), [db]);
   const [recapEvent, setRecapEvent] = useState<Event | null>(null);
 
@@ -67,15 +65,13 @@ const CalendarPage = () => {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {pastEvents.map(e => (
                 <div key={e.id} className="flex flex-col rounded-xl border bg-event-card text-event-card-foreground overflow-hidden hover:shadow-card-hover transition-shadow">
-                  {(photosFor(e.id)[0]?.url || e.imageUrl) && (
-                    <img
-                      src={photosFor(e.id)[0]?.url || e.imageUrl}
-                      alt=""
-                      className="h-32 w-full object-cover"
-                      loading="lazy"
-                      onError={standInPhoto}
-                    />
-                  )}
+                  {/* Photos from the people who went; the event's own picture until there is one. */}
+                  <EventPhotoCarousel
+                    eventId={e.id}
+                    fallbackUrl={e.imageUrl}
+                    alt={e.title}
+                    className="h-44 [&_[data-credit]]:bottom-4 [&_[data-top]]:top-3"
+                  />
                   <div className="flex flex-1 flex-col p-4">
                     <p className="font-medium text-sm line-clamp-2">{e.title}</p>
                     <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
