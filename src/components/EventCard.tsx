@@ -574,13 +574,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
             <div className="mt-2 w-full">{whenWhere(true)}</div>
           </div>
         </div>
-        {/* From tablets up, "Invite a friend" sits on the same line as the other two buttons. */}
-        <div
-          className={cn(
-            'px-4 pb-4 md:px-6 md:pb-5',
-            !waitlist && !askAboutTicket && 'md:grid md:grid-cols-[2fr_1fr] lg:max-w-3xl md:items-end md:gap-x-2.5',
-          )}
-        >
+        <div className="px-4 pb-4 md:px-6 md:pb-5">
           {actionsBlock}
         </div>
         {dialogs}

@@ -85,7 +85,7 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
               <div className="h-7 w-48 rounded-md bg-muted animate-pulse" />
               <div className="overflow-hidden rounded-2xl bg-sage-deep/15 animate-pulse">
                 <div className="h-[340px] bg-sage-deep/20 md:h-[400px] lg:h-[480px]" />
-                <div className="h-[116px] md:h-[72px]" />
+                <div className="h-[116px] md:h-[124px]" />
               </div>
             </div>
           </div>
