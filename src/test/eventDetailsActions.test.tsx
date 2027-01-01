@@ -50,4 +50,12 @@ describe('event details', () => {
     show({ onInvite, guest: true });
     expect(screen.queryByRole('button', { name: 'Invite a friend' })).toBeNull();
   });
+
+  it('offers Share to story to everyone', () => {
+    const { unmount } = show({ onInvite: vi.fn() });
+    expect(screen.getByRole('button', { name: 'Share to story' })).toBeTruthy();
+    unmount();
+    show({ guest: true });
+    expect(screen.getByRole('button', { name: 'Share to story' })).toBeTruthy();
+  });
 });

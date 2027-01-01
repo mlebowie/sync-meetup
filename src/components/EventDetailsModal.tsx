@@ -4,11 +4,12 @@ import type { PlatformWaitlist } from '@/lib/waitlist';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Event, Participant } from '@/types/event';
-import { Star, MessageSquare, Heart, Quote, Lock, MessageCircle, Forward, ExternalLink, Ticket, UserPlus } from 'lucide-react';
+import { Star, MessageSquare, Heart, Quote, Lock, MessageCircle, Forward, ExternalLink, Ticket, UserPlus, ImagePlus } from 'lucide-react';
 import { useWishlist } from '@/context/WishlistContext';
 import { cn } from '@/lib/utils';
 import { Calendar06, Clock01, Marker02 } from './icons/StratisIcons';
 import OrganizerDetailsDialog from './OrganizerDetailsDialog';
+import ShareStoryDialog from './ShareStoryDialog';
 import EventPhotoCarousel from './EventPhotoCarousel';
 import { useEventRatings } from '@/context/EventRatingContext';
 import { getUserProfile } from '@/lib/userProfile';
@@ -69,6 +70,9 @@ const sourceNames: Record<string, string> = {
 };
 
 
+const secondaryButton =
+  'h-10 flex-auto bg-blush border-primary-text px-3 text-sm font-medium text-primary-text hover:bg-blush hover:text-primary-text hover:brightness-95';
+
 // V1: switch on once the friend-worthy score is defined and based on real answers, not sample data.
 const SHOW_FRIEND_SCORE = false;
 
@@ -100,6 +104,7 @@ const EventDetailsModal = ({
   const testimonials = ratings.filter(r => r.eventId === event.id && r.comment?.trim());
   const myName = getUserProfile()?.firstName?.trim() || 'A member';
   const [orgOpen, setOrgOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const testimonialsRef = useRef<HTMLElement>(null);
   
   const { toast } = useToast();
@@ -333,17 +338,18 @@ const EventDetailsModal = ({
           </section>
           )}
 
-          {onInvite && !guest && (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-full bg-blush border-primary-text text-sm font-medium text-primary-text hover:bg-blush hover:text-primary-text hover:brightness-95"
-              onClick={onInvite}
-            >
-              <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
-              Invite a friend
+          <div className="flex flex-wrap gap-2.5">
+            {onInvite && !guest && (
+              <Button type="button" variant="outline" className={secondaryButton} onClick={onInvite}>
+                <UserPlus className="mr-2 h-4 w-4" aria-hidden="true" />
+                Invite a friend
+              </Button>
+            )}
+            <Button type="button" variant="outline" className={secondaryButton} onClick={() => setStoryOpen(true)}>
+              <ImagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
+              Share to story
             </Button>
-          )}
+          </div>
         </div>
 
         {waitlist && (
@@ -403,6 +409,7 @@ const EventDetailsModal = ({
         </div>
       </DialogContent>
       {org && <OrganizerDetailsDialog organizer={org} open={orgOpen} onOpenChange={setOrgOpen} />}
+      <ShareStoryDialog event={event} open={storyOpen} onOpenChange={setStoryOpen} />
     </Dialog>
   );
 };
