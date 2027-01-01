@@ -89,7 +89,7 @@ export function rowToEvent(row: EventRow): Event {
     : knownCapacity > 0 ? Math.max(knownCapacity, going + 1) : 0;
   // Sold-out events show as full, so the card offers the waitlist instead of registration.
   const attendees = soldOut ? capacity : going;
-  const source = (['meetup', 'eventbrite', 'luma', 'agenda-porto', 'porto-coffee-week', 'expat-girls-porto', 'partner', 'fisga', 'ma-to'] as const).includes(
+  const source = (['meetup', 'eventbrite', 'luma', 'agenda-porto', 'porto-coffee-week', 'expat-girls-porto', 'partner', 'fisga', 'ma-to', 'look-sharp'] as const).includes(
     row.source as 'meetup',
   )
     ? (row.source as Event['source'])
