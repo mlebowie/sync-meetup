@@ -74,6 +74,15 @@ describe('share to story', () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Event link copied' })));
   });
 
+  it('says so when the link could not be copied', async () => {
+    phone(true);
+    writeText.mockRejectedValue(new Error('not allowed'));
+    show();
+    await screen.findByRole('img');
+    fireEvent.click(screen.getByRole('button', { name: 'Share picture' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't copy the event link" })));
+  });
+
   it('says nothing when the share menu is closed', async () => {
     phone(true);
     share.mockRejectedValue(new DOMException('', 'AbortError'));

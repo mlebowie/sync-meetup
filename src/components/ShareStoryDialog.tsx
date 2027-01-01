@@ -86,7 +86,11 @@ const ShareStoryDialog = ({ event, open, onOpenChange }: Props) => {
       a.download = picture.file.name;
       a.click();
     }
-    if (await copied) toast({ title: 'Event link copied', description: 'Paste it into a link sticker on your story.' });
+    toast(
+      (await copied)
+        ? { title: 'Event link copied', description: 'Paste it into a link sticker on your story.' }
+        : { title: "Couldn't copy the event link", description: 'Copy it with the share arrow on the event instead.' },
+    );
   };
 
   return (
