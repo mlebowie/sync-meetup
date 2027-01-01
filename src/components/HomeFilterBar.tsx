@@ -1,5 +1,5 @@
-import { ReactNode, RefObject, useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, RotateCcw } from 'lucide-react';
+import { ReactNode, RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { Vibe } from '@/types/event';
 import { ONBOARDING_INTERESTS } from '@/lib/userProfile';
 import { FeedFilters, TIME_LABELS } from '@/lib/feedFilters';
@@ -50,9 +50,22 @@ export const toggleInterestFilter = (f: FeedFilters, profileInterests: string[],
 export const interestsPillLabel = (f: FeedFilters) =>
   f.interests.length ? `Interests (${f.interests.length})` : f.anyInterest ? 'All interests' : 'My interests';
 
+/**
+ * Keeps the pills on one line: if they don't fit, "Filters" becomes an icon, and on the
+ * narrowest phones the padding shrinks too. Set on the element itself, before it is painted.
+ */
+export const fitToolbar = (el: HTMLElement) => {
+  const overflows = () => el.scrollWidth > el.clientWidth;
+  el.dataset.compact = 'false';
+  el.dataset.tight = 'false';
+  if (overflows()) el.dataset.compact = 'true';
+  if (overflows()) el.dataset.tight = 'true';
+};
+
+// `grow` shares the spare width between the pills, so the row always ends at the page edge.
 const pill = (on: boolean) =>
   cn(
-    'inline-flex shrink-0 items-center justify-center gap-1 min-h-9 rounded-full px-2.5 sm:px-3 text-[13px] sm:text-sm whitespace-nowrap transition-colors',
+    'inline-flex grow shrink-0 items-center justify-center gap-1 min-h-9 rounded-full px-3 group-data-[tight=true]/bar:px-1.5 text-[13px] sm:text-sm whitespace-nowrap transition-colors',
     on ? 'bg-primary text-primary-foreground font-semibold' : 'bg-muted text-muted-foreground font-medium hover:bg-muted/80',
   );
 
@@ -70,7 +83,7 @@ const Row = ({ on, onClick, children }: { on: boolean; onClick: () => void; chil
 );
 
 /**
- * The home feed's one filter bar: four pills in a single row, each opening a short list.
+ * The home feed's one filter bar: four pills filling a single row, each opening a short list.
  * It pins under the header while you scroll and drives every section below it.
  */
 const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, interestsRef, inclusivityRef }: Props) => {
@@ -80,6 +93,21 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
   const otherCount = OTHERS.filter(o => value[o.key]).length;
   const customInterests = value.interests.length > 0 || !!value.anyInterest;
   const [timeOpen, setTimeOpen] = useState(false);
+
+  // After every render (a label may have changed) and whenever the width or font changes.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (toolbarRef.current) fitToolbar(toolbarRef.current);
+  });
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    void document.fonts?.ready.then(() => fitToolbar(el));
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => fitToolbar(el));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // A zero-height marker above the bar: once it scrolls under the header, the bar is pinned.
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -104,9 +132,9 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
         }`}
       >
         <div className="container px-4 md:px-6">
-          <div role="toolbar" aria-label="Filter your feed" className="flex items-center gap-1 py-3 sm:gap-2">
+          <div ref={toolbarRef} role="toolbar" aria-label="Filter your feed" className="group/bar flex items-center gap-1 py-3 sm:gap-2">
             {/* Interests, with Reset beside it. */}
-            <div ref={interestsRef} className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <div ref={interestsRef} className="flex grow shrink-0 items-center gap-0.5 sm:gap-1">
               <Popover>
                 <PopoverTrigger asChild>
                   <button type="button" className={pill(customInterests)} aria-haspopup="menu">
@@ -199,13 +227,16 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
             </Popover>
 
             {/* Other filters: any number. */}
-            <div ref={inclusivityRef} className="shrink-0">
+            <div ref={inclusivityRef} className="flex grow shrink-0">
               <Popover>
                 <PopoverTrigger asChild>
                   <button type="button" className={pill(otherCount > 0)} aria-haspopup="menu">
-                    <span>
-                      <span className="sm:hidden">Filters</span>
-                      <span className="hidden sm:inline">Other filters</span>
+                    <span className="inline-flex items-center whitespace-pre">
+                      <SlidersHorizontal className="hidden h-4 w-4 group-data-[compact=true]/bar:block" aria-hidden="true" />
+                      <span className="group-data-[compact=true]/bar:sr-only">
+                        <span className="sm:hidden">Filters</span>
+                        <span className="hidden sm:inline">Other filters</span>
+                      </span>
                       {otherCount > 0 && ` (${otherCount})`}
                     </span>
                     <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
