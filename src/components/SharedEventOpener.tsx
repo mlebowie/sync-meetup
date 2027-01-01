@@ -35,7 +35,8 @@ const SharedEventOpener = ({ guest, onAttend, onParticipantClick, onOpenGroupCha
     setSearchParams(next, { replace: true });
   }, [linkedId, loading, events, searchParams, setSearchParams]);
 
-  if (!event) return null;
+  // Opens once the link above is cleared: the open details then put the event's link in the address bar.
+  if (!event || linkedId) return null;
   return (
     <div hidden>
       <EventCard
