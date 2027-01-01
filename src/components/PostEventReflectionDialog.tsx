@@ -14,7 +14,7 @@ import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { prepareProfilePhoto } from '@/lib/profilePhoto';
+import { photoProblem, prepareProfilePhoto } from '@/lib/profilePhoto';
 import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, finishReviewDb, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
@@ -217,12 +217,12 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = ''; // so the same photo can be picked again
-    // Made smaller (and iPhone HEIC converted), so it shows everywhere and fits this device's storage.
+    // Made smaller (and camera HEIC converted), so it shows everywhere and fits this device's storage.
     setBusy(true);
     try {
       setPhotoUrl(await prepareProfilePhoto(file, 1200));
-    } catch {
-      toast({ title: "That photo didn't open", description: 'Try a JPG or PNG instead.', variant: 'destructive' });
+    } catch (error) {
+      toast({ ...photoProblem(error), variant: 'destructive' });
     } finally {
       setBusy(false);
     }

@@ -9,7 +9,7 @@ import PastEventRecapDialog from './PastEventRecapDialog';
 import FindFirstEventPrompt from './FindFirstEventPrompt';
 
 const ActivityFeed = () => {
-  const { history, seriesCount } = useActivityHistory();
+  const { history } = useActivityHistory();
   const { photosFor } = useEventMedia();
   const [recap, setRecap] = useState<PastAttendance | null>(null);
 
@@ -29,13 +29,14 @@ const ActivityFeed = () => {
           )}
 
           <ol className="space-y-3">
-            {items.map((h, idx) => {
+            {items.map(h => {
               const co = h.coAttendeeIds
                 .map(id => mockParticipants.find(p => p.id === id))
                 .filter(Boolean)
                 .slice(0, 4);
-              const seriesIdx = h.seriesId
-                ? items.slice(idx).filter(x => x.seriesId === h.seriesId).length
+              // Which time this was: how many of the series they had been to by then.
+              const nth = h.seriesId
+                ? history.filter(x => x.seriesId === h.seriesId && x.date.getTime() <= h.date.getTime()).length
                 : 0;
               const photoCount = photosFor(h.eventId).length;
               return (
@@ -53,9 +54,9 @@ const ActivityFeed = () => {
                       >
                         {h.title}
                       </button>
-                      {h.seriesId && (
+                      {nth > 1 && (
                         <span className="px-2 py-0.5 text-[11px] rounded-full bg-primary/10 text-primary font-medium">
-                          {ordinal(seriesCount(h.seriesId) - seriesIdx + 1)} time
+                          {ordinal(nth)} time
                         </span>
                       )}
                       {photoCount > 0 && (
@@ -65,7 +66,7 @@ const ActivityFeed = () => {
                           className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full border border-border text-muted-foreground hover:text-primary hover:border-primary/40"
                         >
                           <Camera className="h-3 w-3" />
-                          {photoCount} photos
+                          {photoCount} {photoCount === 1 ? 'photo' : 'photos'}
                         </button>
                       )}
                     </div>

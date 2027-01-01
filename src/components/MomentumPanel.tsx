@@ -12,7 +12,8 @@ const MomentumPanel = () => {
     series[h.seriesId] ??= { title: h.title, count: 0 };
     series[h.seriesId].count += 1;
   });
-  const topSeries = Object.values(series).sort((a, b) => b.count - a.count)[0];
+  // A habit starts at the second time.
+  const topSeries = Object.values(series).filter(s => s.count > 1).sort((a, b) => b.count - a.count)[0];
 
   const topPeople = topCoAttendees().slice(0, 3)
     .map(c => mockParticipants.find(p => p.id === c.id))
@@ -38,7 +39,7 @@ const MomentumPanel = () => {
                 Showing up
               </div>
               <div className="text-3xl font-bold text-foreground">{last30}</div>
-              <p className="text-sm text-muted-foreground mt-1">events attended this month</p>
+              <p className="text-sm text-muted-foreground mt-1">{last30 === 1 ? 'event' : 'events'} in the last 30 days</p>
               {topCategory && (
                 <p className="text-xs text-muted-foreground mt-2">Mostly {topCategory.toLowerCase()}</p>
               )}
@@ -52,7 +53,7 @@ const MomentumPanel = () => {
                 {topSeries?.title || 'Pick a recurring event'}
               </div>
               <p className="text-sm text-muted-foreground mt-1">
-                {topSeries ? `${topSeries.count}× in a row` : 'Find one below to build a habit'}
+                {topSeries ? `You've been ${topSeries.count} times` : 'Find one below to build a habit'}
               </p>
             </div>
 

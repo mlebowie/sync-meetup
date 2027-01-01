@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
 import { Check } from 'lucide-react';
 import { useEvents } from '@/context/EventsContext';
 import { useAttending } from '@/context/AttendingContext';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
+import { useConnectionsDb } from '@/lib/connectionsDb';
 import { activitySteps } from '@/lib/memberStart';
+import { pastEventsFor } from '@/lib/pastEvents';
 import { cn } from '@/lib/utils';
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
@@ -15,7 +18,10 @@ const ActivityLogCard = () => {
   const { getAttendingEvents } = useAttending();
   const { tags, isConnected } = useActivityHistory();
 
-  const joined = getAttendingEvents(events);
+  // Past events leave the feed two hours after they start, so those come from the account.
+  const db = useConnectionsDb();
+  const past = useMemo(() => pastEventsFor(db), [db]);
+  const joined = [...past, ...getAttendingEvents(events).filter(e => !past.some(p => p.id === e.id))];
   const mutual = new Set(tags.filter(t => isConnected(t.participantId)).map(t => t.participantId)).size;
   const { steps, attended } = activitySteps(joined, mutual);
   const doneCount = steps.filter(s => s.done).length;
