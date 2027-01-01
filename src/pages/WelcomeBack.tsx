@@ -8,7 +8,7 @@ import { primaryCta, secondaryLink } from '@/lib/ctaStyles';
 import { cn } from '@/lib/utils';
 import { ONBOARDING_INTERESTS, getUserProfile, saveUserProfile } from '@/lib/userProfile';
 import { NATIONALITIES, neighbourhoodOptions } from '@/lib/onboardingData';
-import { prepareProfilePhoto } from '@/lib/profilePhoto';
+import { photoProblem, prepareProfilePhoto } from '@/lib/profilePhoto';
 import {
   CheckinOnboardingEvent,
   fetchPendingCheckinOnboarding,
@@ -106,8 +106,8 @@ const WelcomeBack = () => {
     if (!file) return;
     try {
       setPhoto(await prepareProfilePhoto(file));
-    } catch {
-      toast({ title: "Couldn't read that photo", description: 'Try a JPEG or PNG photo instead.', variant: 'destructive' });
+    } catch (error) {
+      toast({ ...photoProblem(error), variant: 'destructive' });
     }
   };
 

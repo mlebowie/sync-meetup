@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
-import { prepareProfilePhoto } from '@/lib/profilePhoto';
+import { photoProblem, prepareProfilePhoto } from '@/lib/profilePhoto';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,8 +46,8 @@ const EditProfileDialog = ({ open, onOpenChange, profile, onSaved }: EditProfile
     }
     try {
       setPhoto(await prepareProfilePhoto(file));
-    } catch {
-      toast({ title: "Couldn't read that photo", description: 'Try a JPEG or PNG photo instead.', variant: 'destructive' });
+    } catch (error) {
+      toast({ ...photoProblem(error), variant: 'destructive' });
     }
   };
 

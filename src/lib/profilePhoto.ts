@@ -2,49 +2,77 @@
  * Profile photos: every upload becomes a small JPEG (at most 600px), because the profile lives in
  * browser storage (about 5MB in all) and is saved with the account.
  *
- * iPhone photos are often HEIC, which most browsers (Chrome, Firefox, Edge) can't display. Those
- * are converted to JPEG first; the converter loads only when an HEIC photo is picked.
+ * Phone cameras (iPhone, Samsung and others) often save HEIC, which most browsers can't display. Those
+ * are converted to JPEG here; the converter loads only when such a photo is picked.
  */
+import { isInAppBrowser } from '@/lib/install';
 
-const isHeic = (file: File) => /hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+/** HEIC by its content: Android and in-app browsers often pass a photo on without its real name or type. */
+export const looksHeic = (head: Uint8Array): boolean => {
+  const text = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  if (text(4, 8) !== 'ftyp') return false;
+  const size = ((head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3]) >>> 0;
+  const brands = text(8, Math.min(size, head.length));
+  return !/avif|avis/.test(brands) && /hei[cxms]|hev[cxms]|mif1|msf1/.test(brands);
+};
 
-const readAsDataUrl = (blob: Blob): Promise<string> =>
+const loadImage = (blob: Blob): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () => resolve(String(reader.result));
-    reader.readAsDataURL(blob);
-  });
-
-const loadImage = (src: string): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('unreadable'));
-    img.src = src;
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('unreadable'));
+    };
+    img.src = url;
   });
 
-/** Thrown when a photo can't be read in this browser, so the page can say so instead of saving it. */
-export class UnreadablePhotoError extends Error {}
+/**
+ * Thrown when a photo can't be used: 'missing' when the browser handed over no picture at all
+ * (some in-app browsers do this with the camera), 'format' when it can't be read here.
+ */
+export class UnreadablePhotoError extends Error {
+  constructor(message: string, readonly reason: 'missing' | 'format' = 'format') {
+    super(message);
+  }
+}
+
+/** What to tell someone whose photo didn't work, and what to do about it. */
+export const photoProblem = (error: unknown, inApp = isInAppBrowser()): { title: string; description: string } => {
+  if (error instanceof UnreadablePhotoError && error.reason === 'missing') {
+    return {
+      title: "The photo didn't come through",
+      description: inApp
+        ? 'This app\'s browser may be blocking it. Open sync-meetup.app in Chrome or Safari and try again.'
+        : 'Save it to your phone first, then choose it from your photos.',
+    };
+  }
+  return { title: "That photo didn't open", description: 'Try another one, or upload a screenshot of it.' };
+};
 
 /** The picture drawn at most `maxSize` px on its longest side. Drawing it again also drops its location data. */
 const drawPicture = async (file: File, maxSize: number): Promise<HTMLCanvasElement> => {
-  let blob: Blob = file;
-  if (isHeic(file)) {
-    try {
-      const { default: heic2any } = await import('heic2any');
-      const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 });
-      blob = Array.isArray(converted) ? converted[0] : converted;
-    } catch {
-      // Safari can show HEIC itself; let the browser try below.
-    }
+  let head: Uint8Array;
+  try {
+    head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+  } catch {
+    throw new UnreadablePhotoError('This photo could not be read from the phone.', 'missing');
   }
+  if (!head.length) throw new UnreadablePhotoError('This photo is empty.', 'missing');
 
   let img: HTMLImageElement;
   try {
-    img = await loadImage(await readAsDataUrl(blob));
+    // Every browser opens JPEG, PNG and WebP; Safari opens HEIC too.
+    img = await loadImage(file);
   } catch {
-    throw new UnreadablePhotoError('This photo format cannot be read here.');
+    if (!looksHeic(head)) throw new UnreadablePhotoError('This photo format cannot be read here.');
+    try {
+      const { heicTo } = await import('heic-to');
+      img = await loadImage(await heicTo({ blob: file, type: 'image/jpeg', quality: 0.85 }));
+    } catch {
+      throw new UnreadablePhotoError('This photo format cannot be read here.');
+    }
   }
 
   const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
@@ -54,6 +82,7 @@ const drawPicture = async (file: File, maxSize: number): Promise<HTMLCanvasEleme
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new UnreadablePhotoError('This photo could not be prepared.');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  URL.revokeObjectURL(img.src);
   return canvas;
 };
 

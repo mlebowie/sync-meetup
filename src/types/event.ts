@@ -12,6 +12,8 @@ export interface PastAttendance {
   coAttendeeIds: string[];
   /** Human-readable location of the event */
   location?: string;
+  /** The event's own picture (real events). */
+  imageUrl?: string;
   /** Total people who showed up to this occurrence */
   attendeeCount?: number;
   /** Approximate coordinates for map pins */
