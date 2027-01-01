@@ -18,6 +18,7 @@ import { shareEvent } from '@/lib/shareEvent';
 import { startTime24 } from '@/lib/startTime';
 import { eventDayLabel } from '@/lib/eventDay';
 import { mapUrl } from '@/lib/mapUrl';
+import { alsoOnLinks, ticketUrl } from '@/lib/ticketing';
 
 /** "Meetup", "Eventbrite", "Lu.ma" or the site's name, for "Also on" links. */
 function platformName(url: string): string {
@@ -171,12 +172,12 @@ const EventDetailsModal = ({
             <p className="text-sm md:text-base leading-relaxed text-foreground whitespace-pre-line">{extendedDescription}</p>
             {(event.registerUrl || event.sourceUrl) && (
               <a
-                href={event.partner ? (event.registerUrl || event.sourceUrl) : event.sourceUrl || event.registerUrl}
+                href={ticketUrl(event)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-text underline-offset-2 hover:underline"
               >
-                {event.partner || event.source === 'partner' ? 'Register' : `View on ${sourceNames[event.source] ?? event.source}`}
+                {event.registerUrl || event.partner || event.source === 'partner' ? 'Register' : `View on ${sourceNames[event.source] ?? event.source}`}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>
             )}
@@ -191,10 +192,10 @@ const EventDetailsModal = ({
                 Join their WhatsApp group
               </a>
             )}
-            {!event.partner && event.alsoOn && event.alsoOn.length > 0 && (
+            {!event.partner && alsoOnLinks(event).length > 0 && (
               <p className="mt-2 text-sm text-sage-deep">
                 Also on{' '}
-                {event.alsoOn.map((url, i) => (
+                {alsoOnLinks(event).map((url, i) => (
                   <span key={url}>
                     {i > 0 && ' · '}
                     <a href={url} target="_blank" rel="noopener noreferrer" className="underline text-primary-text">

@@ -5,6 +5,15 @@ import { Event } from '@/types/event';
 export const ticketUrl = (event: Pick<Event, 'registerUrl' | 'sourceUrl'>) =>
   event.registerUrl || event.sourceUrl || undefined;
 
+/**
+ * Other pages listing the same event. Once the curator sets the organiser's own
+ * link, Agenda Porto pages are left out: they are listings, not where people sign up.
+ */
+export const alsoOnLinks = (event: Pick<Event, 'registerUrl' | 'alsoOn'>): string[] =>
+  (event.alsoOn ?? []).filter(
+    (url) => url !== event.registerUrl && !(event.registerUrl && /^https?:\/\/(www\.)?agenda-porto\.pt(\/|$)/.test(url)),
+  );
+
 /** "Eventbrite", "Meetup", "Lu.ma" or the site's host name. */
 export function siteName(url: string | undefined): string {
   if (!url) return 'the organiser\'s site';
