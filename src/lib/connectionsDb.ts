@@ -52,6 +52,8 @@ export interface ConnectionsDbState {
   people: Map<string, Participant>;
   /** Ended events you registered for whose 72-hour tagging window is open now. */
   toTag: { eventId: string; confirmed: boolean; closesAt: Date; endedAt: Date }[];
+  /** Events whose after-event steps you went through to the end (skipping counts): no more reminders. */
+  finishedReviews: Set<string>;
   /** Events behind your tags, connections and tagging windows (they may have left the feed). */
   events: Map<string, Event>;
 }
@@ -66,6 +68,7 @@ const empty = (): ConnectionsDbState => ({
   chatStatus: {},
   people: new Map(),
   toTag: [],
+  finishedReviews: new Set(),
   events: new Map(),
 });
 
@@ -151,12 +154,14 @@ const toMessage = (row: MessageRow): ChatMessage => {
 export async function refreshConnectionsDb(): Promise<void> {
   const userId = state.userId;
   if (!userId) return;
-  const [att, sig, conn, rooms, due] = await Promise.all([
+  const [att, sig, conn, rooms, due, fin] = await Promise.all([
     supabase.from('attendance').select('event_id, confirmed_at, did_not_go_at').eq('user_id', userId),
     supabase.from('signals').select('tagged_id, event_id, created_at').eq('tagger_id', userId),
     supabase.from('connections').select('user_a, user_b, first_event_id, created_at'),
     supabase.rpc('my_chat_rooms'),
     supabase.rpc('my_events_to_tag'),
+    // On its own, so registrations still load if this column isn't there yet.
+    supabase.from('attendance').select('event_id, review_finished_at').eq('user_id', userId),
   ]);
   if (state.userId !== userId) return; // signed out meanwhile
 
@@ -207,7 +212,7 @@ export async function refreshConnectionsDb(): Promise<void> {
   const events = new Map(state.events);
   fetched.forEach(e => events.set(e.id, e));
 
-  set({ attendance, signals, connections, toTag, events, ready: true });
+  set({ attendance, signals, connections, toTag, events, finishedReviews: new Set((fin.data ?? []).filter(r => r.review_finished_at).map(r => r.event_id)), ready: true });
 }
 
 let channel: RealtimeChannel | null = null;
@@ -364,6 +369,36 @@ export async function declineAttendanceDb(eventId: string): Promise<string | nul
   attendance.set(eventId, { confirmed: false, didNotGo: true });
   set({ attendance, toTag: state.toTag.filter(t => t.eventId !== eventId) });
   return null;
+}
+
+const FINISHED_KEY = 'sync.reviewFinished.v1';
+
+/** Finished on this device, kept per account: covers a save that failed, and events without an account. */
+const finishedHere = (): string[] => {
+  try {
+    return JSON.parse(window.localStorage.getItem(FINISHED_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+};
+const finishedKey = (eventId: string) => `${state.userId ?? 'guest'}:${eventId}`;
+
+/** The member reached the end of the after-event steps for this event, so nothing asks about it again. */
+export const isReviewFinished = (eventId: string): boolean =>
+  state.finishedReviews.has(eventId) || finishedHere().includes(finishedKey(eventId));
+
+/** End of the after-event steps: stops the reminders in the app, and the emails and pushes. */
+export async function finishReviewDb(eventId: string): Promise<void> {
+  try {
+    const key = finishedKey(eventId);
+    window.localStorage.setItem(FINISHED_KEY, JSON.stringify([key, ...finishedHere().filter(k => k !== key)].slice(0, 50)));
+  } catch {
+    // Storage blocked: the account keeps it.
+  }
+  set({ finishedReviews: new Set(state.finishedReviews).add(eventId) });
+  if (!state.userId || !isDbId(eventId)) return;
+  const { error } = await supabase.rpc('finish_event_review', { p_event_id: eventId });
+  if (error) console.warn('Finished review not saved to the account:', error.message);
 }
 
 // ── Tagging ────────────────────────────────────────────────────────────────
@@ -611,16 +646,17 @@ export type DueReflection = ConnectionsDbState['toTag'][number] & { needsRating:
 /**
  * Events to remind the member about while their 72 hours are open, the one closing soonest first.
  * An event stays until both parts are done: a rating saved, and someone tagged (or "No one this
- * time"). Pressing Skip on either part does neither, so the reminder stays.
+ * time"), or the member went through to the end, skipping or not. Closing halfway keeps the reminder.
  */
 export const dueReflections = (
   s: Pick<ConnectionsDbState, 'toTag' | 'signals'>,
   isRated: (eventId: string) => boolean,
   now = Date.now(),
   dismissed: string[] = dismissedTagReminders(),
+  isFinished: (eventId: string) => boolean = isReviewFinished,
 ): DueReflection[] =>
   s.toTag
-    .filter(t => t.closesAt.getTime() > now)
+    .filter(t => t.closesAt.getTime() > now && !isFinished(t.eventId))
     .map(t => ({
       ...t,
       needsRating: !isRated(t.eventId),

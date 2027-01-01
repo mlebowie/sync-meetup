@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState, ReactNode, useCallback } 
 import { PastAttendance, TaggedConnection } from '@/types/event';
 import { isDbId, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
+import { pastEventsFor, toPastAttendance } from '@/lib/pastEvents';
 
 interface ActivityHistoryValue {
   history: PastAttendance[];
@@ -35,12 +36,17 @@ export const useActivityHistory = () => {
 
 
 export const ActivityHistoryProvider = ({ children }: { children: ReactNode }) => {
-  const [history, setHistory] = useState<PastAttendance[]>([]);
+  const [ownHistory, setHistory] = useState<PastAttendance[]>([]);
   const [ownTags, setOwnTags] = useState<TaggedConnection[]>([]);
 
   // Signed-in members: tags you sent and your connections come from the database.
   const db = useConnectionsDb();
   const { allEvents: events } = useEvents();
+  // Their past events too: the same list as the calendar's.
+  const history = useMemo<PastAttendance[]>(() => {
+    const saved = db.userId ? pastEventsFor({ attendance: db.attendance, events: db.events }).map(toPastAttendance) : [];
+    return [...saved, ...ownHistory.filter(h => !saved.some(s => s.eventId === h.eventId))];
+  }, [db.userId, db.attendance, db.events, ownHistory]);
   const dbTags = useMemo<TaggedConnection[]>(() => {
     if (!db.userId) return [];
     return db.signals.map(s => {

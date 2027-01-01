@@ -14,8 +14,8 @@ import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { prepareProfilePhoto } from '@/lib/profilePhoto';
-import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { photoProblem, prepareProfilePhoto } from '@/lib/profilePhoto';
+import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, finishReviewDb, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
   event: Event | null;
@@ -32,7 +32,7 @@ const RATING_OPTIONS: { value: FriendRating; label: string }[] = [
   { value: 'no', label: 'Probably not' },
 ];
 
-type Step = 'rate' | 'pick' | 'photo' | 'chat';
+type Step = 'rate' | 'pick' | 'photo' | 'chat' | 'done';
 
 /** Three small dots under the buttons: where you are in the three optional steps, without a "Step N of 3" label. */
 const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
@@ -217,12 +217,12 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = ''; // so the same photo can be picked again
-    // Made smaller (and iPhone HEIC converted), so it shows everywhere and fits this device's storage.
+    // Made smaller (and camera HEIC converted), so it shows everywhere and fits this device's storage.
     setBusy(true);
     try {
       setPhotoUrl(await prepareProfilePhoto(file, 1200));
-    } catch {
-      toast({ title: "That photo didn't open", description: 'Try a JPG or PNG instead.', variant: 'destructive' });
+    } catch (error) {
+      toast({ ...photoProblem(error), variant: 'destructive' });
     } finally {
       setBusy(false);
     }
@@ -249,12 +249,14 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
         ? { title: 'Photo shared', description: 'Others who confirmed they went can see it. Find it under Past events on your calendar.' }
         : { title: 'Photo added', description: 'It is saved on this device.' });
     }
+    // The last step: sharing or skipping both finish the event, so nothing asks about it again.
+    void finishReviewDb(event.id);
     const mutuals = picked.filter(hasTaggedMe);
     if (mutuals.length > 0) {
       setStep('chat');
       return;
     }
-    onOpenChange(false);
+    setStep('done');
   };
 
   // Open the 1:1 chat with them. Pages that host messages pass onOpenDM; anywhere else (the
@@ -421,6 +423,19 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
               <button type="button" disabled={busy} onClick={() => void finishPhoto(false)} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={3} />
+          </>
+        )}
+
+        {step === 'done' && (
+          <>
+            <DialogHeader className="items-center text-center sm:text-center">
+              <DialogTitle>You're all set</DialogTitle>
+              <DialogDescription className="text-center">
+                <span className="block">We won't ask about {event.title} again.</span>
+                <span className="mt-3 block">It stays under Past events in your calendar.</span>
+              </DialogDescription>
+            </DialogHeader>
+            <Button className="mt-2 h-12 w-full text-base font-normal" onClick={() => onOpenChange(false)}>Done</Button>
           </>
         )}
 

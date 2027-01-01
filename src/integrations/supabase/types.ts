@@ -15,7 +15,7 @@ export type Database = {
   public: {
     Tables: {
       attendance: {
-        Row: { confirmed_at: string | null; created_at: string; did_not_go_at: string | null; event_id: string; id: string; user_id: string }
+        Row: { confirmed_at: string | null; created_at: string; did_not_go_at: string | null; event_id: string; id: string; review_finished_at: string | null; user_id: string }
         Insert: { confirmed_at?: string | null; created_at?: string; event_id: string; id?: string; user_id: string }
         Update: { confirmed_at?: string | null; created_at?: string; event_id?: string; id?: string; user_id?: string }
         Relationships: []
@@ -767,6 +767,10 @@ export type Database = {
         Returns: undefined
       }
       decline_attendance: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      finish_event_review: {
         Args: { p_event_id: string }
         Returns: undefined
       }

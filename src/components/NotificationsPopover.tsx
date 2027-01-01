@@ -12,7 +12,7 @@ import { useSocial } from '@/context/SocialContext';
 import { reachOutDaysLeft } from '@/lib/connectionPrompts';
 import { useAttending } from '@/context/AttendingContext';
 import { useToast } from '@/hooks/use-toast';
-import { dueReflections, findPerson, isDbId, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
+import { dueReflections, findPerson, isDbId, isReviewFinished, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import { useEvents } from '@/context/EventsContext';
 import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
@@ -134,7 +134,7 @@ const NotificationsPopover = ({
     // The most recent event the user actually registered for and that has happened.
     // (Live events of signed-in members are handled from the database below.)
     const attendedPast = mockEvents
-      .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now && !(db.userId && isDbId(e.id)))
+      .filter(e => attending.has(e.id) && new Date(e.date).getTime() < now && !(db.userId && isDbId(e.id)) && !isReviewFinished(e.id))
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
     // Signed-in members: each live event you registered for, from when it ends until it is rated and
@@ -192,7 +192,7 @@ const NotificationsPopover = ({
     return [...current, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
     // mockEvents is a dependency so notifications point at live events once they load.
-  }, [attending, dismissed, mockEvents, myRating, planReminders, messageNotifs, db.toTag, db.events, db.userId, db.signals]);
+  }, [attending, dismissed, mockEvents, myRating, planReminders, messageNotifs, db.toTag, db.events, db.userId, db.signals, db.finishedReviews]);
 
   const unread = notifications.length;
 
