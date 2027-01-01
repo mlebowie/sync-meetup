@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { OrganizerPicture, OrganizerProfile, saveOrganizerPicture } from '@/lib/organizerProfiles';
-import { UnreadablePhotoError } from '@/lib/profilePhoto';
+import { photoProblem, UnreadablePhotoError } from '@/lib/profilePhoto';
 
 interface Props {
   name: string;
@@ -30,7 +30,7 @@ export default function PartnerPictures({ name, profile, onSaved, profileOnly = 
     } catch (e) {
       toast({
         title: `Could not save the ${LABEL[kind]}`,
-        description: e instanceof UnreadablePhotoError ? 'Try a JPG or PNG.' : (e as Error).message,
+        description: e instanceof UnreadablePhotoError ? photoProblem(e).description : (e as Error).message,
       });
     }
     setBusy(null);

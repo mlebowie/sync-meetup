@@ -26,7 +26,7 @@ import {
   setAboutYouReminder,
 } from '@/lib/onboarding';
 import { CITIES, CITY_NEIGHBORHOODS, NATIONALITIES, cityOfNeighbourhood, neighbourhoodOptions } from '@/lib/onboardingData';
-import { prepareProfilePhoto } from '@/lib/profilePhoto';
+import { photoProblem, prepareProfilePhoto } from '@/lib/profilePhoto';
 import { setReturnTo, takeReturnTo } from '@/lib/returnTo';
 import {
   INTEREST_GROUPS,
@@ -289,8 +289,8 @@ const Onboarding = () => {
     }
     try {
       setPhoto(await prepareProfilePhoto(file));
-    } catch {
-      toast({ title: "Couldn't read that photo", description: 'Try a JPEG or PNG photo instead.', variant: 'destructive' });
+    } catch (error) {
+      toast({ ...photoProblem(error), variant: 'destructive' });
     }
   };
 

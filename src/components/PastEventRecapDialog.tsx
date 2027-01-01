@@ -7,6 +7,7 @@ import { PastAttendance, Participant } from '@/types/event';
 import { mockParticipants } from '@/data/mockData';
 import { useEventMedia } from '@/context/EventMediaContext';
 import { getUserProfile } from '@/lib/userProfile';
+import { photoProblem, prepareProfilePhoto } from '@/lib/profilePhoto';
 import { bannerForPastEvent } from '@/lib/pastEventPhotos';
 import EventPhotoCarousel from './EventPhotoCarousel';
 import { useToast } from '@/hooks/use-toast';
@@ -28,6 +29,7 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [caption, setCaption] = useState('');
+  const [busy, setBusy] = useState(false);
   const photos = photosFor(attendance.eventId);
   const banner = bannerForPastEvent(attendance.seriesId);
 
@@ -35,15 +37,18 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
     .map(id => mockParticipants.find(p => p.id === id))
     .filter(Boolean) as Participant[];
 
-  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
+    e.target.value = '';
+    setBusy(true);
+    try {
+      // Made smaller, camera HEIC converted, and location data dropped before it is shared.
+      const url = await prepareProfilePhoto(file, 1200);
       const profile = getUserProfile();
       const problem = await addPhoto({
         eventId: attendance.eventId,
-        url: String(reader.result),
+        url,
         caption: caption.trim() || undefined,
         ownerId: 'me',
         ownerName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'You',
@@ -58,9 +63,11 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
         title: 'Photo added to the recap',
         description: 'The most-liked photo becomes the event banner.',
       });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } catch (error) {
+      toast({ ...photoProblem(error), variant: 'destructive' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -152,7 +159,7 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
               className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
             />
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickFile} />
-            <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
               <ImagePlus className="h-4 w-4 mr-1" /> Upload photo
             </Button>
           </section>
