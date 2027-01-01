@@ -816,6 +816,10 @@ export type Database = {
           created_at: string
         }[]
       }
+      unsubscribe_all_emails: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
       unsubscribe_tag_reminders: {
         Args: { p_token: string }
         Returns: boolean
