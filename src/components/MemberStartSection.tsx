@@ -57,7 +57,7 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
   const [randomPick, setRandomPick] = useState<Event | null>(null);
   const [seen, setSeen] = useState<string[]>([]);
   const chooseRandom = () => {
-    const current = randomPick?.id ?? happening?.event.id;
+    const current = randomPick?.id ?? (isNew ? firstEvent : happening?.event)?.id;
     const exclude = [...seen, ...(current ? [current] : [])];
     const pick =
       pickRandomActivity(events, profileInterests, isAttending, exclude) ??
@@ -67,7 +67,12 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
     setSeen(exclude);
     setRandomPick(pick);
   };
-  const featured = randomPick ?? happening?.event ?? null;
+  const featured = randomPick ?? (isNew ? firstEvent : happening?.event) ?? null;
+  const heading = randomPick
+    ? 'Something different'
+    : isNew
+      ? goingToFirst ? "You're going" : 'A good place to start'
+      : happening?.today ? 'Happening today' : 'Coming up this week';
 
   // Until SYNC's events arrive the list holds sample events, so show a quiet
   // placeholder of the same shape instead of a made-up pick.
@@ -75,17 +80,12 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
     return (
       <section className="py-8" aria-label="Your start in Porto" aria-busy="true">
         <div className="container px-4 md:px-6">
-          <div className="max-w-6xl mx-auto">
-            <div className="flex flex-col gap-3 max-w-3xl">
+          <div>
+            <div className="flex flex-col gap-3">
               <div className="h-7 w-48 rounded-md bg-muted animate-pulse" />
-              <div className="rounded-2xl bg-sage-deep/15 p-4 md:p-5 flex gap-4 md:gap-6 animate-pulse">
-                <div className="w-[38%] max-w-[240px] aspect-square rounded-xl bg-sage-deep/20" />
-                <div className="flex-1 flex flex-col gap-3 pt-1">
-                  <div className="h-5 w-3/4 rounded bg-sage-deep/20" />
-                  <div className="h-4 w-1/3 rounded bg-sage-deep/20" />
-                  <div className="h-7 w-1/2 rounded-full bg-sage-deep/20" />
-                  <div className="h-4 w-2/3 rounded bg-sage-deep/20" />
-                </div>
+              <div className="overflow-hidden rounded-2xl bg-sage-deep/15 animate-pulse">
+                <div className="h-[340px] bg-sage-deep/20 md:h-[400px] lg:h-[480px]" />
+                <div className="h-[116px] md:h-[124px]" />
               </div>
             </div>
           </div>
@@ -97,75 +97,55 @@ const MemberStartSection = ({ profileInterests, onAttend, onParticipantClick, on
   return (
     <section className="py-8" aria-label="Your start in Porto">
       <div className="container px-4 md:px-6">
-        <div id="first-event" className="max-w-6xl mx-auto scroll-mt-32">
+        <div id="first-event" className="scroll-mt-32">
 
-          {isNew ? (
-            <>
-              {/* 1) Try your first event */}
-              <div className="flex flex-col gap-3 max-w-3xl">
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
-                      {goingToFirst ? "You're going" : 'A good place to start'}
-                    </h2>
-                    {firstEvent && isNewcomerFriendly(firstEvent) && (
-                      <span className="rounded-full bg-event-card px-2.5 py-0.5 text-xs font-semibold text-event-card-foreground">
-                        Good for newcomers
-                      </span>
-                    )}
-                  </div>
+          {/* New members: an easy first event. After that: something on today. Either can be swapped for a random pick. */}
+          {(isNew || featured) && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-xl font-light tracking-[0.015em] text-foreground">{heading}</h2>
+                  {isNew && featured && isNewcomerFriendly(featured) && (
+                    <span className="rounded-full bg-event-card px-2.5 py-0.5 text-xs font-semibold text-event-card-foreground">
+                      Good for newcomers
+                    </span>
+                  )}
                 </div>
-                {firstEvent ? (
-                  <EventCard
-                    layout="feature"
-                    event={firstEvent}
-                    onAttend={onAttend}
-                    onParticipantClick={onParticipantClick}
-                    onOpenGroupChat={onOpenGroupChat}
-                  />
-                ) : (
-                  <div className="rounded-2xl bg-card p-6 text-sm text-muted-foreground">
-                    No coffee meetups, walks or meditation sessions open to everyone in the next two weeks yet. New events land every day.
-                  </div>
-                )}
+                <div className="flex items-center gap-1">
+                  {randomPick && (
+                    <button
+                      type="button"
+                      onClick={() => { setRandomPick(null); setSeen([]); }}
+                      className="min-h-9 rounded-full px-3 text-sm text-muted-foreground hover:text-foreground"
+                    >
+                      Back
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={chooseRandom}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary-text px-3.5 text-sm font-medium text-primary-text hover:bg-primary-text/5"
+                  >
+                    <Shuffle className="h-4 w-4" aria-hidden="true" />
+                    Choose a random activity for me
+                  </button>
+                </div>
               </div>
-
-            </>
-          ) : featured ? (
-                <div className="flex flex-col gap-3 max-w-3xl">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-xl font-light tracking-[0.015em] text-foreground">
-                      {randomPick ? 'Something different' : happening?.today ? 'Happening today' : 'Coming up this week'}
-                    </h2>
-                    <div className="flex items-center gap-1">
-                      {randomPick && (
-                        <button
-                          type="button"
-                          onClick={() => { setRandomPick(null); setSeen([]); }}
-                          className="min-h-9 rounded-full px-3 text-sm text-muted-foreground hover:text-foreground"
-                        >
-                          Back
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={chooseRandom}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary-text px-3.5 text-sm font-medium text-primary-text hover:bg-primary-text/5"
-                      >
-                        <Shuffle className="h-4 w-4" />
-                        Choose a random activity for me
-                      </button>
-                    </div>
-                  </div>
-                  <EventCard
-                    layout="feature"
-                    event={featured}
-                    onAttend={onAttend}
-                    onParticipantClick={onParticipantClick}
-                    onOpenGroupChat={onOpenGroupChat}
-                  />
+              {featured ? (
+                <EventCard
+                  layout="feature"
+                  event={featured}
+                  onAttend={onAttend}
+                  onParticipantClick={onParticipantClick}
+                  onOpenGroupChat={onOpenGroupChat}
+                />
+              ) : (
+                <div className="rounded-2xl bg-card p-6 text-sm text-muted-foreground">
+                  No coffee meetups, walks or meditation sessions open to everyone in the next two weeks yet. New events land every day.
                 </div>
-          ) : null}
+              )}
+            </div>
+          )}
 
         </div>
       </div>
