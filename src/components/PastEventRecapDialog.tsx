@@ -31,7 +31,7 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
   const [caption, setCaption] = useState('');
   const [busy, setBusy] = useState(false);
   const photos = photosFor(attendance.eventId);
-  const banner = bannerForPastEvent(attendance.seriesId);
+  const banner = attendance.imageUrl ?? bannerForPastEvent(attendance.seriesId);
 
   const attendees = attendance.coAttendeeIds
     .map(id => mockParticipants.find(p => p.id === id))
