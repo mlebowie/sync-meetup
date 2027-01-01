@@ -288,3 +288,25 @@
     background-clip: text;
   }
 }
+
+/* Event card photo: keeps the "who it's for" pills and the price on one line. */
+.photo-pills-slim [data-tour="vibe"],
+.photo-pills-slim [data-pills] > span,
+.photo-pills-slim [data-price] > span {
+  padding-inline: 0.625rem;
+}
+@container (max-width: 340px) {
+  .photo-pills-slim [data-tour="vibe"],
+  .photo-pills-slim [data-pills] > span,
+  .photo-pills-slim [data-price] > span {
+    padding-inline: 0.4rem;
+    font-size: 11px;
+  }
+  .photo-pills-slim,
+  .photo-pills-slim [data-pills] {
+    gap: 0.25rem;
+  }
+  .photo-pills-slim [data-price] svg {
+    display: none;
+  }
+}
