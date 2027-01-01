@@ -94,7 +94,7 @@ export interface Event {
   /** Part of the city the venue is in, such as Foz; shown after the venue on the card. */
   neighbourhood?: string;
   imageUrl: string;
-  source: 'meetup' | 'eventbrite' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'expat-girls-porto' | 'partner' | 'fisga' | 'ma-to';
+  source: 'meetup' | 'eventbrite' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'expat-girls-porto' | 'partner' | 'fisga' | 'ma-to' | 'look-sharp';
   vibe: Vibe;
   groupSize: GroupSize;
   maxParticipants: number;
