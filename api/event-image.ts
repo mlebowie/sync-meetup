@@ -1,6 +1,6 @@
 /**
  * The picture in an event's link preview (/api/event-image?id=<event id>): the event's own photo, 1200×630,
- * with the SYNC pins in the middle. A JPEG, because WhatsApp skips previews with a large image file.
+ * under a dark wine tint with the SYNC pins in the middle. A JPEG, because WhatsApp skips previews with a large image file.
  * The title, date and place are not drawn on it: apps show those next to the picture (see event-preview.ts).
  */
 import sharp from 'sharp';
@@ -11,6 +11,8 @@ const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishabl
 export const WIDTH = 1200;
 export const HEIGHT = 630;
 const PINS_HEIGHT = 340;
+/** The hero's deep wine, hsl(340 60% 11%), lighter here so the event's photo stays recognisable. */
+const TINT = { r: 45, g: 11, b: 22, alpha: 0.5 };
 const BLUSH = '#EBD3D3';
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -30,7 +32,10 @@ export async function composeEventImage(photo: Buffer, pins: Buffer): Promise<Bu
 
   const symbol = await sharp(pins).trim().resize({ height: PINS_HEIGHT }).toBuffer();
   return sharp(await picture.png().toBuffer())
-    .composite([{ input: symbol, gravity: 'centre' }])
+    .composite([
+      { input: { create: { width: WIDTH, height: HEIGHT, channels: 4, background: TINT } } },
+      { input: symbol, gravity: 'centre' },
+    ])
     .jpeg({ quality: 78, mozjpeg: true })
     .toBuffer();
 }

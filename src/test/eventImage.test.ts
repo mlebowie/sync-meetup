@@ -18,7 +18,10 @@ describe('event link preview picture', () => {
     // Ruby pins in the middle, with the photo showing right around them (no background of their own).
     const middleRow = Array.from({ length: 300 }, (_, i) => at(450 + i, 230));
     expect(middleRow.some(([r, g, b]) => r > 130 && g < 80 && b < 90)).toBe(true);
-    for (const x of [440, 760]) expect(at(x, 315)[2]).toBeGreaterThan(at(x, 315)[0] + 60);
-    expect(at(600, 100)[2]).toBeGreaterThan(150); // the photo itself, not darkened
+    for (const x of [440, 760]) expect(at(x, 315)[2]).toBeGreaterThan(at(x, 315)[0] + 40);
+    // The blue photo (#3366cc) under the half-strength wine tint: darker, still blue.
+    const blue = at(600, 60)[2];
+    expect(blue).toBeGreaterThan(95);
+    expect(blue).toBeLessThan(130);
   });
 });
