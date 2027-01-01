@@ -57,7 +57,7 @@ const RecommendedSection = ({ filters, profileInterests, onAttend, onParticipant
         </div>
 
         {shown.length === 0 ? (
-          <p className="rounded-2xl bg-muted/60 py-8 text-center text-sm text-muted-foreground">
+          <p className="rounded-2xl bg-muted py-8 text-center text-sm text-muted-foreground">
             No matches for these filters. Try removing one.
           </p>
         ) : showAll ? (

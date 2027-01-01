@@ -128,7 +128,7 @@ const HomeFilterBar = ({ value, onChange, profileInterests, onSaveInterests, int
       <div
         data-sticky-filters
         className={`sticky top-16 z-40 border-b transition-[top,background-color,border-color] duration-200 ${
-          pinned ? 'bg-card/95 backdrop-blur-lg border-border' : 'bg-background border-transparent'
+          pinned ? 'bg-card/95 backdrop-blur-lg border-border' : 'bg-transparent border-transparent'
         }`}
       >
         <div className="container px-4 md:px-6">

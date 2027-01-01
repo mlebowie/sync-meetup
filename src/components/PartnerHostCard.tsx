@@ -34,7 +34,7 @@ const PartnerHostCard = ({ name, bio, dates, neighbourhood, logoUrl, photoUrl, w
   return (
     <aside
       aria-label={`About ${name}`}
-      className={`flex h-full flex-col rounded-2xl bg-[#586A66] overflow-hidden text-[#FFF5E8] ${onOpen ? '' : 'animate-wipe-right motion-reduce:animate-none'}`}
+      className={`feed-surface flex h-full flex-col rounded-2xl bg-[#586A66] overflow-hidden text-[#FFF5E8] ${onOpen ? '' : 'animate-wipe-right motion-reduce:animate-none'}`}
     >
       {/* The name is the same button, so keyboards and screen readers only meet it once. */}
       {photo && onOpen ? (
