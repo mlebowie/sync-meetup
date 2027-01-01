@@ -57,6 +57,8 @@ interface Row {
   auto_published_at?: string | null;
   source: string;
   source_url: string;
+  /** Where people sign up, when it isn't the collected listing. The collector never changes it. */
+  register_url?: string | null;
   title: string;
   description: string | null;
   starts_at: string;
@@ -108,6 +110,14 @@ interface Template {
 /** Same as the database's match_key(): lower case, letters and digits only. */
 const matchKey = (text: string | null | undefined) =>
   (text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+const isWebLink = (text: string) => {
+  try {
+    return /^https?:$/.test(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+};
 
 /** What a card can't be published without: organiser, price, and where it is. */
 const missingInfo = (r: { organizer_name: string | null; price_label: string | null; venue_name: string | null; location: string | null }) =>
@@ -510,6 +520,11 @@ const CuratePage = () => {
       toast({ title: 'The last day must be after the first day' });
       return;
     }
+    const registerUrl = draft.register_url?.trim() || null;
+    if (registerUrl && !isWebLink(registerUrl)) {
+      toast({ title: 'Check the registration link', description: 'It must be a full link starting with https://' });
+      return;
+    }
     const startsAt = lisbonToIso(when.date, when.start);
     // Over several days, the event runs until closing time on its last day
     // (or the end of that day); the card shows the daily hours.
@@ -557,6 +572,8 @@ const CuratePage = () => {
       reviewed_at: new Date().toISOString(),
     };
     const row = rows.find((r) => r.id === id);
+    // Sent only when changed, so "apply to later dates" never wipes their own links.
+    const linkPatch = registerUrl !== (row?.register_url?.trim() || null) ? { register_url: registerUrl } : {};
     const wasRepeating = !!row?.generate_dates && row.recurrence !== 'one-off';
     const repeating = repeat.recurrence !== 'one-off';
     const seriesKey = row?.series_key || `series-${id}`;
@@ -570,7 +587,7 @@ const CuratePage = () => {
           : {}
       : {};
 
-    const { error } = await supabase.from('events').update({ ...patch, ...repeatPatch }).eq('id', id);
+    const { error } = await supabase.from('events').update({ ...patch, ...linkPatch, ...repeatPatch }).eq('id', id);
     if (error) {
       setBusy(null);
       toast({ title: 'Could not save', description: error.message });
@@ -610,7 +627,7 @@ const CuratePage = () => {
           await supabase
             .from('events')
             // Tags (Waitlist, partner) stay per date.
-            .update({ ...Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'tags')), ...repeatPatch, starts_at: sibStart, ends_at: sibEnd })
+            .update({ ...Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'tags')), ...linkPatch, ...repeatPatch, starts_at: sibStart, ends_at: sibEnd })
             .eq('id', sib.id);
         }
         if (later?.length) note += `${later.length} later date${later.length === 1 ? '' : 's'} updated. `;
@@ -1071,6 +1088,21 @@ const CuratePage = () => {
                             onChange={(e) => setDraft((d) => ({ ...d, image_url: e.target.value }))}
                             placeholder="Cover image link (https://…)"
                           />
+                          <div className="space-y-1">
+                            <label htmlFor={`register-url-${row.id}`} className="text-xs font-medium text-foreground">
+                              Registration link
+                            </label>
+                            <Input
+                              id={`register-url-${row.id}`}
+                              type="url"
+                              value={draft.register_url ?? ''}
+                              onChange={(e) => setDraft((d) => ({ ...d, register_url: e.target.value }))}
+                              placeholder="The organiser's own page (https://…)"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              Replaces the {SOURCE_LABELS[row.source] ?? row.source} link on the event. Leave empty to keep that link.
+                            </p>
+                          </div>
                           <Textarea
                             rows={3}
                             maxLength={1500}
