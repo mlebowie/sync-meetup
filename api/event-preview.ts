@@ -52,15 +52,26 @@ export interface PreviewTags {
   url: string;
 }
 
+/** A short fingerprint of the photo's address, so apps fetch the picture again when the photo changes. */
+export function imageVersion(imageUrl: string): string {
+  let hash = 5381;
+  for (let i = 0; i < imageUrl.length; i++) hash = ((hash * 33) ^ imageUrl.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+
 export function previewTags(event: PreviewEvent, siteUrl: string): PreviewTags {
   const place = event.venue_name || event.location;
   const facts = [previewWhen(event.starts_at), place, event.price_label].filter(Boolean).join(' · ');
   const summary = previewSummary(event.description);
+  const site = siteUrl.replace(/\/$/, '');
   return {
     title: `${event.title} · SYNC`,
     description: summary ? `${facts}. ${summary}` : facts,
-    image: /^https?:\/\//.test(event.image_url ?? '') ? event.image_url : null,
-    url: `${siteUrl.replace(/\/$/, '')}/?event=${event.id}`,
+    // The photo with the SYNC logo under it, drawn by event-image.ts.
+    image: event.image_url?.startsWith('https://')
+      ? `${site}/api/event-image?id=${event.id}&v=${imageVersion(event.image_url)}`
+      : null,
+    url: `${site}/?event=${event.id}`,
   };
 }
 
@@ -80,8 +91,7 @@ export function applyPreview(indexHtml: string, tags: PreviewTags): string {
   if (tags.image) {
     for (const key of ['og:image', 'twitter:image']) html = setMeta(html, key, tags.image);
     html = setMeta(html, 'og:image:alt', tags.title.replace(/ · SYNC$/, ''));
-    // The site image's size no longer applies; apps measure the event photo themselves.
-    html = html.replace(/\s*<meta\s+property="og:image:(?:width|height)"[^>]*>/gi, '');
+    // The size tags in index.html (1200×630) hold for the event picture too.
   }
   return html;
 }
