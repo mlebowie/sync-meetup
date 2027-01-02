@@ -3,10 +3,15 @@
  * browser storage (about 5MB in all) and is saved with the account.
  *
  * iPhone photos are often HEIC, which most browsers (Chrome, Firefox, Edge) can't display. Those
- * are converted to JPEG first; the converter loads only when an HEIC photo is picked.
+ * are converted here, including HDR and 48MP photos; the converter loads only when an HEIC photo is picked.
  */
 
-const isHeic = (file: File) => /hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+/** By name or type, or by how the file starts: some apps save an HEIC photo as .jpg, or with no name. */
+const isHeic = async (file: File): Promise<boolean> => {
+  if (/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)) return true;
+  const start = atob((await readAsDataUrl(file.slice(0, 12))).split(',')[1] ?? '');
+  return /^ftyp(hei|hev|mif1|msf1)/.test(start.slice(4));
+};
 
 const readAsDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -29,22 +34,17 @@ export class UnreadablePhotoError extends Error {}
 
 /** The picture drawn at most `maxSize` px on its longest side. Drawing it again also drops its location data. */
 const drawPicture = async (file: File, maxSize: number): Promise<HTMLCanvasElement> => {
-  let blob: Blob = file;
-  if (isHeic(file)) {
-    try {
-      const { default: heic2any } = await import('heic2any');
-      const converted = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 });
-      blob = Array.isArray(converted) ? converted[0] : converted;
-    } catch {
-      // Safari can show HEIC itself; let the browser try below.
-    }
-  }
-
-  let img: HTMLImageElement;
+  let img: HTMLImageElement | ImageBitmap;
   try {
-    img = await loadImage(await readAsDataUrl(blob));
+    img = await loadImage(await readAsDataUrl(file)); // Safari shows HEIC itself
   } catch {
-    throw new UnreadablePhotoError('This photo format cannot be read here.');
+    if (!(await isHeic(file))) throw new UnreadablePhotoError('This photo format cannot be read here.');
+    try {
+      const { heicTo } = await import('heic-to');
+      img = await heicTo({ blob: file, type: 'bitmap' });
+    } catch {
+      throw new UnreadablePhotoError('This photo format cannot be read here.');
+    }
   }
 
   const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
@@ -54,6 +54,7 @@ const drawPicture = async (file: File, maxSize: number): Promise<HTMLCanvasEleme
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new UnreadablePhotoError('This photo could not be prepared.');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  if ('close' in img) img.close(); // a 48MP photo takes about 190MB until it is freed
   return canvas;
 };
 
