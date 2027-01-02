@@ -3,7 +3,7 @@
  * under a dark wine tint with the SYNC pins in the middle. A JPEG, because WhatsApp skips previews with a large image file.
  * The title, date and place are not drawn on it: apps show those next to the picture (see event-preview.ts).
  *
- * With &format=story it is the 1080×1920 background of an Instagram story instead: the whole photo with the pins
+ * With &format=story it is the 1080×1920 background of an Instagram story instead: the photo cut square with the pins
  * above it. The app writes the title, date and place under it (src/lib/storyPicture.ts), where SYNC's font is loaded.
  */
 import sharp from 'sharp';
@@ -43,34 +43,33 @@ export async function composeEventImage(photo: Buffer, pins: Buffer): Promise<Bu
     .toBuffer();
 }
 
-export const STORY = { width: 1080, height: 1920, photoTop: 472, photoWidth: 920, photoHeight: 680 };
+export const STORY = { width: 1080, height: 1920, photoTop: 472, photoSize: 680 };
 
-/** A story's background: the whole photo (or, without one, just the pins) over a blurred, wine-dark copy of itself. */
+/** A story's background: the photo cut square (or, without one, just the pins) over a blurred, wine-dark copy of itself. */
 export async function composeStoryImage(photo: Buffer | null, pins: Buffer): Promise<Buffer> {
-  const { width, height, photoTop, photoWidth, photoHeight } = STORY;
+  const { width, height, photoTop, photoSize } = STORY;
   const symbol = (h: number) => sharp(pins).trim().resize({ height: h }).png().toBuffer({ resolveWithObject: true });
   const centred = (w: number) => Math.round((width - w) / 2);
 
   if (!photo) {
     const big = await symbol(480);
     return sharp({ create: { width, height, channels: 3, background: '#2D0B16' } })
-      .composite([{ input: big.data, left: centred(big.info.width), top: photoTop + (photoHeight - 480) / 2 }])
+      .composite([{ input: big.data, left: centred(big.info.width), top: photoTop + (photoSize - 480) / 2 }])
       .jpeg({ quality: 84, mozjpeg: true })
       .toBuffer();
   }
 
   const upright = await sharp(photo).rotate().flatten({ background: BLUSH }).toBuffer();
-  const sized = await sharp(upright).resize(photoWidth, photoHeight, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
-  const { width: w, height: h } = sized.info;
-  const corners = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="32"/></svg>`);
-  const rounded = await sharp(sized.data).ensureAlpha().composite([{ input: corners, blend: 'dest-in' }]).png().toBuffer();
+  const square = await sharp(upright).resize(photoSize, photoSize, { fit: 'cover' }).toBuffer();
+  const corners = Buffer.from(`<svg width="${photoSize}" height="${photoSize}"><rect width="${photoSize}" height="${photoSize}" rx="32"/></svg>`);
+  const rounded = await sharp(square).ensureAlpha().composite([{ input: corners, blend: 'dest-in' }]).png().toBuffer();
   const small = await symbol(100);
   const backdrop = await sharp(upright).resize(width, height, { fit: 'cover' }).blur(56).png().toBuffer();
   return sharp(backdrop)
     .composite([
       { input: { create: { width, height, channels: 4, background: { ...TINT, alpha: 0.72 } } } },
       { input: small.data, left: centred(small.info.width), top: 252 },
-      { input: rounded, left: centred(w), top: photoTop + Math.round((photoHeight - h) / 2) },
+      { input: rounded, left: centred(photoSize), top: photoTop },
     ])
     .jpeg({ quality: 84, mozjpeg: true })
     .toBuffer();
