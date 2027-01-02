@@ -64,12 +64,12 @@ export async function composeStoryImage(photo: Buffer | null, pins: Buffer): Pro
   const { width: w, height: h } = sized.info;
   const corners = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="32"/></svg>`);
   const rounded = await sharp(sized.data).ensureAlpha().composite([{ input: corners, blend: 'dest-in' }]).png().toBuffer();
-  const small = await symbol(136);
+  const small = await symbol(100);
   const backdrop = await sharp(upright).resize(width, height, { fit: 'cover' }).blur(56).png().toBuffer();
   return sharp(backdrop)
     .composite([
       { input: { create: { width, height, channels: 4, background: { ...TINT, alpha: 0.72 } } } },
-      { input: small.data, left: centred(small.info.width), top: 260 },
+      { input: small.data, left: centred(small.info.width), top: 252 },
       { input: rounded, left: centred(w), top: photoTop + Math.round((photoHeight - h) / 2) },
     ])
     .jpeg({ quality: 84, mozjpeg: true })

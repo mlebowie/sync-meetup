@@ -11,6 +11,9 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const TEXT_TOP = 1208;
 const TEXT_WIDTH = 920;
+const TAGLINE = 'Find your people in Porto';
+/** Between the pins and the photo, which the server places (STORY in api/event-image.ts). */
+const TAGLINE_MIDDLE = 408;
 
 type StoryEvent = Pick<Event, 'id' | 'title' | 'date' | 'endDate' | 'endsAt' | 'time' | 'location' | 'venueName' | 'imageUrl' | 'priceLabel'>;
 
@@ -90,7 +93,7 @@ export async function makeStoryPicture(event: StoryEvent): Promise<File> {
   const [background] = await Promise.all([
     loadPicture(storyBackgroundUrl(event)),
     // The fonts arrive as they are used: ask for these, and draw with the phone's own font if they don't come.
-    Promise.all([document.fonts.load(font(300, 68), event.title), document.fonts.load(font(500, 40), when + where)]).catch(() => undefined),
+    Promise.all([document.fonts.load(font(300, 68), event.title), document.fonts.load(font(500, 40), TAGLINE + when + where)]).catch(() => undefined),
   ]);
 
   const canvas = document.createElement('canvas');
@@ -109,6 +112,8 @@ export async function makeStoryPicture(event: StoryEvent): Promise<File> {
   };
 
   ctx.fillStyle = '#FBF9F3';
+  ctx.font = font(500, 42);
+  ctx.fillText(TAGLINE, WIDTH / 2, TAGLINE_MIDDLE);
   ctx.font = font(300, 68);
   let size = 68;
   if (wrap(event.title, TEXT_WIDTH, measure).length > 2) {
@@ -123,7 +128,7 @@ export async function makeStoryPicture(event: StoryEvent): Promise<File> {
   // The link sticker goes here.
   ctx.fillStyle = '#E6DAD0';
   ctx.font = font(500, 36);
-  write('www.sync-meetup.app', 96);
+  write('sync-meetup.app', 96);
 
   const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', 0.9));
   if (!blob) throw new Error('no picture');
