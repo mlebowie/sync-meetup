@@ -19,10 +19,12 @@ export function shareEventText(event: ShareableEvent): string {
   return `Found this on SYNC: ${parts.join(' · ')}`;
 }
 
+/** The event's own link: opens its details for whoever follows it (SharedEventOpener). */
+export const eventLink = (id: string) => `${window.location.origin}/?event=${encodeURIComponent(id)}`;
+
 /** Opens the native share sheet, or copies the caption and a deep link to the event and confirms with a toast. */
 export async function shareEvent(event: ShareableEvent, toast: Toast) {
-  // Opens the event's details for whoever follows it (SharedEventOpener).
-  const url = `${window.location.origin}/?event=${encodeURIComponent(event.id)}`;
+  const url = eventLink(event.id);
   const text = shareEventText(event);
   try {
     if (navigator.share) {

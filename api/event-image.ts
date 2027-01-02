@@ -2,6 +2,9 @@
  * The picture in an event's link preview (/api/event-image?id=<event id>): the event's own photo, 1200×630,
  * under a dark wine tint with the SYNC pins in the middle. A JPEG, because WhatsApp skips previews with a large image file.
  * The title, date and place are not drawn on it: apps show those next to the picture (see event-preview.ts).
+ *
+ * With &format=story it is the 1080×1920 background of an Instagram story instead: the photo cut square with the pins
+ * above it. The app writes the title, date and place under it (src/lib/storyPicture.ts), where SYNC's font is loaded.
  */
 import sharp from 'sharp';
 
@@ -40,6 +43,38 @@ export async function composeEventImage(photo: Buffer, pins: Buffer): Promise<Bu
     .toBuffer();
 }
 
+export const STORY = { width: 1080, height: 1920, photoTop: 472, photoSize: 680 };
+
+/** A story's background: the photo cut square (or, without one, just the pins) over a blurred, wine-dark copy of itself. */
+export async function composeStoryImage(photo: Buffer | null, pins: Buffer): Promise<Buffer> {
+  const { width, height, photoTop, photoSize } = STORY;
+  const symbol = (h: number) => sharp(pins).trim().resize({ height: h }).png().toBuffer({ resolveWithObject: true });
+  const centred = (w: number) => Math.round((width - w) / 2);
+
+  if (!photo) {
+    const big = await symbol(480);
+    return sharp({ create: { width, height, channels: 3, background: '#2D0B16' } })
+      .composite([{ input: big.data, left: centred(big.info.width), top: photoTop + (photoSize - 480) / 2 }])
+      .jpeg({ quality: 84, mozjpeg: true })
+      .toBuffer();
+  }
+
+  const upright = await sharp(photo).rotate().flatten({ background: BLUSH }).toBuffer();
+  const square = await sharp(upright).resize(photoSize, photoSize, { fit: 'cover' }).toBuffer();
+  const corners = Buffer.from(`<svg width="${photoSize}" height="${photoSize}"><rect width="${photoSize}" height="${photoSize}" rx="32"/></svg>`);
+  const rounded = await sharp(square).ensureAlpha().composite([{ input: corners, blend: 'dest-in' }]).png().toBuffer();
+  const small = await symbol(100);
+  const backdrop = await sharp(upright).resize(width, height, { fit: 'cover' }).blur(56).png().toBuffer();
+  return sharp(backdrop)
+    .composite([
+      { input: { create: { width, height, channels: 4, background: { ...TINT, alpha: 0.72 } } } },
+      { input: small.data, left: centred(small.info.width), top: 252 },
+      { input: rounded, left: centred(photoSize), top: photoTop },
+    ])
+    .jpeg({ quality: 84, mozjpeg: true })
+    .toBuffer();
+}
+
 async function fetchImage(url: string): Promise<Buffer> {
   const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
   if (!res.ok) throw new Error(`image ${res.status}`);
@@ -63,12 +98,23 @@ const jpeg = (body: Buffer, cache: string) =>
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  const pinsUrl = new URL('/icon-512.png', url.origin).toString();
+  if (url.searchParams.get('format') === 'story') {
+    const pins = await fetchImage(pinsUrl);
+    try {
+      const photo = await photoUrl(url.searchParams.get('id') ?? '');
+      if (photo) return jpeg(await composeStoryImage(await fetchImage(photo), pins), 'public, max-age=86400, s-maxage=2592000');
+    } catch {
+      // the photo is gone or can't be read: the pins on their own below
+    }
+    return jpeg(await composeStoryImage(null, pins), 'public, max-age=0, s-maxage=600');
+  }
   try {
     const photo = await photoUrl(url.searchParams.get('id') ?? '');
     if (photo) {
       const [picture, pins] = await Promise.all([
         fetchImage(photo),
-        fetchImage(new URL('/icon-512.png', url.origin).toString()),
+        fetchImage(pinsUrl),
       ]);
       // The link carries the photo's version (v=…), so a new photo gets a new address.
       return jpeg(await composeEventImage(picture, pins), 'public, max-age=86400, s-maxage=2592000');
