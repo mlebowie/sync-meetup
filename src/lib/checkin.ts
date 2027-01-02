@@ -119,22 +119,19 @@ const effectiveEnd = (startsAt: Date, endsAt: Date | null) => endsAt ?? new Date
  */
 export async function fetchMyCheckins(confirmedEventIds: string[], now = new Date()): Promise<MyCheckin[]> {
   if (!confirmedEventIds.length) return [];
-  const { data, error } = await supabase
-    .from('events')
-    .select('id, title, venue_name, starts_at, ends_at, checkin_code, late_window_until')
-    .in('id', confirmedEventIds.slice(0, 200))
-    .not('checkin_code', 'is', null);
+  // Codes are not on the public events table: the database gives them only for the member's own confirmed events.
+  const { data, error } = await supabase.rpc('my_checkins', { p_event_ids: confirmedEventIds.slice(0, 200) });
   if (error || !data) return [];
   return data
     .map((r) => {
       const startsAt = new Date(r.starts_at);
       const end = effectiveEnd(startsAt, r.ends_at ? new Date(r.ends_at) : null);
       return {
-        eventId: r.id,
+        eventId: r.event_id,
         title: r.title,
         venueName: r.venue_name,
         startsAt,
-        code: r.checkin_code as string,
+        code: r.code,
         // 72 hours after the end, or the event's late window if an admin set a later one.
         connectUntil: new Date(Math.max(end.getTime() + 72 * 3600_000, r.late_window_until ? Date.parse(r.late_window_until) : 0)),
       };
