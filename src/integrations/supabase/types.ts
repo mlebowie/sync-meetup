@@ -758,6 +758,18 @@ export type Database = {
           shared_count: number
         }[]
       }
+      my_checkins: {
+        Args: { p_event_ids: string[] }
+        Returns: {
+          event_id: string
+          title: string
+          venue_name: string | null
+          starts_at: string
+          ends_at: string | null
+          late_window_until: string | null
+          code: string
+        }[]
+      }
       ensure_checkin_code: {
         Args: { p_event_id: string }
         Returns: string
