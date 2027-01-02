@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 import { PastAttendance, Participant } from '@/types/event';
 import { mockParticipants } from '@/data/mockData';
 import { useEventMedia } from '@/context/EventMediaContext';
+import { prepareProfilePhoto } from '@/lib/profilePhoto';
 import { getUserProfile } from '@/lib/userProfile';
 import { bannerForPastEvent } from '@/lib/pastEventPhotos';
 import EventPhotoCarousel from './EventPhotoCarousel';
@@ -35,32 +36,36 @@ const PastEventRecapDialog = ({ attendance, open, onOpenChange, onParticipantCli
     .map(id => mockParticipants.find(p => p.id === id))
     .filter(Boolean) as Participant[];
 
-  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const profile = getUserProfile();
-      const problem = await addPhoto({
-        eventId: attendance.eventId,
-        url: String(reader.result),
-        caption: caption.trim() || undefined,
-        ownerId: 'me',
-        ownerName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'You',
-        ownerAvatar: profile?.photo,
-      });
-      if (problem) {
-        toast({ title: "Your photo wasn't shared", description: problem, variant: 'destructive' });
-        return;
-      }
-      setCaption('');
-      toast({
-        title: 'Photo added to the recap',
-        description: 'The most-liked photo becomes the event banner.',
-      });
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    e.target.value = ''; // so the same photo can be picked again
+    let url: string;
+    try {
+      // Made smaller, and iPhone HEIC converted. Also drops its location data.
+      url = await prepareProfilePhoto(file, 1200);
+    } catch {
+      toast({ title: "That photo didn't open", description: 'Try a JPG or PNG instead.', variant: 'destructive' });
+      return;
+    }
+    const profile = getUserProfile();
+    const problem = await addPhoto({
+      eventId: attendance.eventId,
+      url,
+      caption: caption.trim() || undefined,
+      ownerId: 'me',
+      ownerName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'You',
+      ownerAvatar: profile?.photo,
+    });
+    if (problem) {
+      toast({ title: "Your photo wasn't shared", description: problem, variant: 'destructive' });
+      return;
+    }
+    setCaption('');
+    toast({
+      title: 'Photo added to the recap',
+      description: 'The most-liked photo becomes the event banner.',
+    });
   };
 
   return (
