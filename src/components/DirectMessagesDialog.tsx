@@ -9,6 +9,7 @@ import { findPerson, loadMessagesDb, loadSharedPlanEventIds, markChatReadDb, use
 import { useEvents } from '@/context/EventsContext';
 import { Send, MessageCircle, UsersRound, Check, ChevronLeft, ImagePlus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { unreadEventChatCount, useEventChatsDb } from '@/lib/eventChatsDb';
 import EventGroupChatDialog from './EventGroupChatDialog';
 import CrewChatDialog from './CrewChatDialog';
 import { Group } from '@/types/event';
@@ -92,6 +93,8 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
   const { history, tags, connectionIds } = useActivityHistory();
   // Re-render when real connections, names or messages load.
   const db = useConnectionsDb();
+  const eventChats = useEventChatsDb();
+  const unreadGroups = unreadEventChatCount(eventChats);
   const [metFilterOn, setMetFilterOn] = useState(true);
 
   useEffect(() => {
@@ -129,12 +132,14 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
     return Object.values(groupChats)
       .map(gc => {
         // Group chats of private events the person is attending count too.
-        const event = allEvents.find(e => e.id === gc.eventId);
-        return event ? { event, lastTs: lastTs(gc.messages), count: gc.messages.length } : null;
+        const event = allEvents.find(e => e.id === gc.eventId) ?? eventChats.events.get(gc.eventId);
+        const chat = eventChats.chats.get(gc.eventId);
+        const last = Math.max(lastTs(gc.messages), chat?.lastMessageAt?.getTime() ?? 0);
+        return event ? { event, lastTs: last, unread: !!chat?.unread } : null;
       })
-      .filter((x): x is { event: typeof mockEvents[number]; lastTs: number; count: number } => !!x)
+      .filter((x): x is { event: typeof mockEvents[number]; lastTs: number; unread: boolean } => !!x)
       .sort((a, b) => b.lastTs - a.lastTs);
-  }, [groupChats, allEvents]);
+  }, [groupChats, allEvents, eventChats.events, eventChats.chats]);
 
   const crewEntries = useMemo(() => {
     return Object.values(crewChats)
@@ -385,6 +390,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                     )}
                   >
                     {tab.label}
+                    {tab.id === 'groups' && unreadGroups > 0 && ` · ${unreadGroups} new`}
                   </button>
                 );
               })}
@@ -478,7 +484,7 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                       </div>
                     </button>
                   ))}
-                  {groupEntries.map(({ event, lastTs, count }) => (
+                  {groupEntries.map(({ event, lastTs, unread }) => (
                     <button
                       key={event.id}
                       onClick={() => setGroupEvent(event)}
@@ -486,10 +492,10 @@ const DirectMessagesDialog = ({ open, onOpenChange, initialPartnerId, metAtEvent
                     >
                       <img src={event.imageUrl} alt={event.title} className="w-8 h-8 rounded-md object-cover" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm truncate">{event.title}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          {count} message{count === 1 ? '' : 's'} ·{' '}
-                          {lastTs ? formatDistanceToNowStrict(new Date(lastTs), { addSuffix: true }) : 'no messages yet'}
+                        <p className={cn('text-sm truncate', unread && 'font-semibold')}>{event.title}</p>
+                        <p className={cn('text-[11px] truncate', unread ? 'font-medium text-primary-text' : 'text-muted-foreground')}>
+                          {unread && 'New messages · '}
+                          {lastTs ? formatDistanceToNowStrict(new Date(lastTs), { addSuffix: true }) : 'No messages yet'}
                         </p>
                       </div>
                     </button>

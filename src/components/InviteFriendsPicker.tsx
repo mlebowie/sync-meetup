@@ -40,22 +40,39 @@ const InviteFriendsPicker = ({ event, onEngage, onSent, listClassName, quietSend
     });
   };
 
-  const send = () => {
+  const [sending, setSending] = useState(false);
+
+  const send = async () => {
     const ids = Array.from(selected);
-    if (ids.length === 0) return;
-    const names = candidates.filter(c => selected.has(c.participant.id)).map(c => c.participant.name);
-    invite(event.id, ids);
+    if (ids.length === 0 || sending) return;
+    const nameOf = new Map(candidates.map(c => [c.participant.id, c.participant.name]));
+    setSending(true);
+    const { reached, error } = await invite(event.id, ids);
+    setSending(false);
+    if (error) {
+      toast({ title: "Your invites didn't send", description: error, variant: 'destructive' });
+      return;
+    }
     setSelected(new Set());
+    if (!reached.length) {
+      toast({ title: 'No new invites to send', description: 'They may already be going, or already have an invite.' });
+      return;
+    }
+    const names = reached.map(id => nameOf.get(id) ?? 'SYNC member');
     toast({
-      title: `Invite${ids.length === 1 ? '' : 's'} sent to ${namesSummary(names)}`,
+      title: `Invite${reached.length === 1 ? '' : 's'} sent to ${namesSummary(names)}`,
       description: event.title,
       action: (
-        <ToastAction altText="Undo the invites" onClick={() => uninvite(event.id, ids)}>
+        <ToastAction altText="Undo the invites" onClick={() => {
+          void uninvite(event.id, reached).then(ok => {
+            if (!ok) toast({ title: "The invites weren't taken back", description: 'Please try again in a moment.', variant: 'destructive' });
+          });
+        }}>
           Undo
         </ToastAction>
       ),
     });
-    onSent?.(ids);
+    onSent?.(reached);
   };
 
   if (candidates.length === 0) {
@@ -118,7 +135,7 @@ const InviteFriendsPicker = ({ event, onEngage, onSent, listClassName, quietSend
         })}
       </ul>
 
-      <Button className="w-full" variant={quietSend ? 'outline' : 'default'} onClick={send} disabled={count === 0}>
+      <Button className="w-full" variant={quietSend ? 'outline' : 'default'} onClick={send} disabled={count === 0 || sending}>
         <Send className="h-4 w-4 mr-2" />
         {count === 0 ? 'Choose who to invite' : `Send ${count} invite${count === 1 ? '' : 's'}`}
       </Button>

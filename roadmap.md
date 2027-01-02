@@ -58,7 +58,8 @@
 - [x] "Invite friends" / "Invite more" on event cards once you're going, with who you invited
 - [x] Invite row under each event in Coming Up on the calendar page
 - [x] Bottom sheet on phones, dialog on desktop; "Copy event link" for friends not on SYNC; Undo in the sent toast
-- [ ] Deliver invites to the invited person (needs connections and attending in Supabase, below): `event_invites` table, a notification with Attend / Not this time, and accepted / pending status on the card
+- [x] Deliver invites to the invited person: `event_invites` table, a push and a notification with See event / Not this time, and who is going on the card
+- [x] Event group chats shared by everyone registered (`event_messages`), closed and deleted 48 hours after the event ends
 
 ## ⚠️ Before inviting real users: move user data from the device to Supabase
 Today only events live in Supabase. Profiles, attending, wishlist, ratings, event photos and connections are saved in each person's browser, so users can't see each other and lose everything if they switch device or clear the browser.

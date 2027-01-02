@@ -56,6 +56,16 @@ export function buildMessagePush(m: { sender_id: string; sender_first_name: stri
   };
 }
 
+/** "Ana invited you to …". Opens the event. */
+export function buildInvitePush(i: { event_id: string; event_title: string; starts_label: string; inviter_first_name: string | null }) {
+  const who = i.inviter_first_name?.trim() || 'A connection';
+  return {
+    title: `${who} invited you to ${i.event_title}`,
+    body: `${i.starts_label}. Tap to see the event.`,
+    url: `/?event=${encodeURIComponent(i.event_id)}`,
+  };
+}
+
 export interface EventReminder {
   event_id: string;
   kind: 'day' | 'hour';

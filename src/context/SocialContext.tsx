@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useCallback, useMemo } from 'react';
-import { reactToMessageDb, sendMessageDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { isDbId, reactToMessageDb, sendMessageDb, useConnectionsDb } from '@/lib/connectionsDb';
+import { sendEventMessage, useEventChatsDb } from '@/lib/eventChatsDb';
 import type { PreparedMedia } from '@/lib/chatMedia';
 import { toast } from '@/hooks/use-toast';
 import { ChatMessage, Participant, Organizer, Group } from '@/types/event';
@@ -40,7 +41,8 @@ interface SocialContextValue {
   organizerDms: Record<string, OrganizerDMThread>;
   sendOrganizerMessage: (organizer: Organizer, eventTitle: string, content: string) => void;
   groupChats: Record<string, GroupChat>;
-  sendGroupMessage: (eventId: string, content: string, type?: 'text' | 'meme') => void;
+  /** Sends to an event's group chat. False when it didn't send. */
+  sendGroupMessage: (eventId: string, content: string, type?: 'text' | 'meme') => Promise<boolean>;
   ensureGroupChat: (eventId: string, seedMessages: ChatMessage[]) => void;
   crewChats: Record<string, CrewChat>;
   ensureCrewChat: (crew: Group) => void;
@@ -67,7 +69,14 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
     [db.messages],
   );
   const [organizerDms, setOrganizerDms] = useState<Record<string, OrganizerDMThread>>({});
-  const [groupChats, setGroupChats] = useState<Record<string, GroupChat>>({});
+  // Live events' group chats are shared through the database; sample events' chats stay here.
+  const [localGroupChats, setGroupChats] = useState<Record<string, GroupChat>>({});
+  const eventChats = useEventChatsDb();
+  const groupChats = useMemo<Record<string, GroupChat>>(() => {
+    const out = { ...localGroupChats };
+    eventChats.chats.forEach((_, eventId) => { out[eventId] = { eventId, messages: eventChats.messages[eventId] ?? [] }; });
+    return out;
+  }, [localGroupChats, eventChats.chats, eventChats.messages]);
   const [crewChats, setCrewChats] = useState<Record<string, CrewChat>>({});
 
 
@@ -95,13 +104,20 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const ensureGroupChat = useCallback((eventId: string, seedMessages: ChatMessage[]) => {
+    // Never sample messages in a real chat: they would show under real members' names.
+    if (isDbId(eventId)) return;
     setGroupChats(prev => {
       if (prev[eventId]) return prev;
       return { ...prev, [eventId]: { eventId, messages: seedMessages } };
     });
   }, []);
 
-  const sendGroupMessage = useCallback((eventId: string, content: string, type: 'text' | 'meme' = 'text') => {
+  const sendGroupMessage = useCallback(async (eventId: string, content: string, type: 'text' | 'meme' = 'text') => {
+    if (isDbId(eventId)) {
+      const sent = await sendEventMessage(eventId, content, type);
+      if (!sent) toast({ title: "Your message didn't send", description: 'Please try again in a moment.', variant: 'destructive' });
+      return sent;
+    }
     const msg: ChatMessage = {
       id: crypto.randomUUID(),
       authorId: currentUser.id,
@@ -118,6 +134,7 @@ export const SocialProvider = ({ children }: { children: ReactNode }) => {
         messages: [...(prev[eventId]?.messages || []), msg],
       },
     }));
+    return true;
   }, []);
 
   const sendOrganizerMessage = useCallback((organizer: Organizer, eventTitle: string, content: string) => {

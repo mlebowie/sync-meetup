@@ -34,7 +34,7 @@ import {
   buildConnectionEmail, buildReminderEmail, buildTicketReminderEmail, buildWeeklyEmail, fillCampaignEmail,
   type CampaignEmail, type ConnectionNote, type Reminder, type TicketReminder, type WeeklyDigest,
 } from './email.ts';
-import { buildEventReminderPush, buildMessagePush, buildTagPush, fillAdminPush, type EventReminder, type TagPush } from './push.ts';
+import { buildEventReminderPush, buildInvitePush, buildMessagePush, buildTagPush, fillAdminPush, type EventReminder, type TagPush } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -90,6 +90,11 @@ Deno.serve(async req => {
   if (typeof body?.admin_push_id === 'string') {
     if (!UUID.test(body.admin_push_id)) return json({ error: 'Bad push id' }, 400);
     return json(await sendAdminPush(db, body.admin_push_id));
+  }
+  // A new invite (public.event_invites_request_push()).
+  if (typeof body?.invite_id === 'string') {
+    if (!UUID.test(body.invite_id)) return json({ error: 'Bad invite id' }, 400);
+    return json(await sendInvitePush(db, body.invite_id));
   }
   if (typeof body?.message_id === 'string') {
     if (!UUID.test(body.message_id)) return json({ error: 'Bad message id' }, 400);
@@ -382,6 +387,17 @@ async function sendMessagePush(db: ReturnType<typeof createClient>, messageId: s
   const targets = (data ?? []) as { sender_id: string; sender_first_name: string | null; subscriptions: PushSub[] }[];
   const results = [];
   for (const t of targets) results.push(await pushToDevices(db, t.subscriptions, buildMessagePush(t), 24 * 3600));
+  return { targets: targets.length, results };
+}
+
+/** "Ana invited you to …" to the invited person's devices (public.invite_push_target decides). */
+async function sendInvitePush(db: ReturnType<typeof createClient>, inviteId: string) {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return { skipped: 'VAPID keys are not set' };
+  const { data, error } = await db.rpc('invite_push_target', { p_invite_id: inviteId });
+  if (error) return { error: error.message };
+  const targets = (data ?? []) as (Parameters<typeof buildInvitePush>[0] & { subscriptions: PushSub[] })[];
+  const results = [];
+  for (const t of targets) results.push(await pushToDevices(db, t.subscriptions, buildInvitePush(t), 24 * 3600));
   return { targets: targets.length, results };
 }
 

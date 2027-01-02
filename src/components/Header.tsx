@@ -18,6 +18,7 @@ import FeedbackDialog from './FeedbackDialog';
 import { getUserProfile } from '@/lib/userProfile';
 import syncWordmark from '@/assets/sync-wordmark-ruby.svg';
 import { unreadChatCount, useConnectionsDb } from '@/lib/connectionsDb';
+import { unreadEventChatCount, useEventChatsDb } from '@/lib/eventChatsDb';
 
 interface HeaderProps {
   onOpenMessages?: () => void;
@@ -64,7 +65,7 @@ const useHeaderPosition = () => {
 };
 
 const Header = ({ onOpenMessages }: HeaderProps) => {
-  const unreadChats = unreadChatCount(useConnectionsDb());
+  const unreadChats = unreadChatCount(useConnectionsDb()) + unreadEventChatCount(useEventChatsDb());
   const [notifOpen, setNotifOpen] = useState(false);
   const [isGuest, setIsGuest] = useState(() => !getUserProfile());
   const [feedbackOpen, setFeedbackOpen] = useState(false);

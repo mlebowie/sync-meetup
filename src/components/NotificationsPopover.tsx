@@ -5,7 +5,7 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from '@/components/ui/alert-dialog';
-import { Bell, UserPlus, Tag, Star, Ticket, MessageCircle, MessageSquareText } from 'lucide-react';
+import { Bell, UserPlus, Tag, Star, Ticket, MessageCircle, MessageSquareText, Mail } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { useSocial } from '@/context/SocialContext';
@@ -16,10 +16,12 @@ import { dueReflections, findPerson, isDbId, timeLeftLabel, useConnectionsDb } f
 import { useEvents } from '@/context/EventsContext';
 import PostEventReflectionDialog from './PostEventReflectionDialog';
 import { Event } from '@/types/event';
-import { formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
+import { declineEventInvites, useEventInvitesDb } from '@/lib/eventInvitesDb';
+import { namesSummary } from '@/lib/invites';
 import { useEventRatings } from '@/context/EventRatingContext';
 
-type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan' | 'message';
+type NotifType = 'follow' | 'reflect' | 'rate' | 'waitlist' | 'plan' | 'message' | 'invite';
 interface Notif {
   id: string;
   type: NotifType;
@@ -39,6 +41,7 @@ const iconFor = (t: NotifType) => {
     case 'rate': return <Star className={cls} />;
     case 'waitlist': return <Ticket className={cls} />;
     case 'plan': return <MessageCircle className={cls} />;
+    case 'invite': return <Mail className={cls} />;
     case 'message': return <MessageSquareText className={cls} />;
   }
 };
@@ -50,6 +53,7 @@ const tint: Record<NotifType, string> = {
   waitlist: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
   plan: 'bg-primary/10 text-primary-text',
   message: 'bg-primary/10 text-primary-text',
+  invite: 'bg-primary/10 text-primary-text',
 };
 
 interface Props {
@@ -128,6 +132,39 @@ const NotificationsPopover = ({
     return out;
   }, [db.connections, db.people]);
 
+  // Invites from your connections. They stay until you register, answer or the event is over.
+  const invitesDb = useEventInvitesDb();
+  const inviteNotifs = useMemo<Notif[]>(
+    () =>
+      invitesDb.received.flatMap(i => {
+        const ev = invitesDb.events.get(i.eventId) ?? mockEvents.find(e => e.id === i.eventId);
+        if (!ev || attending.has(i.eventId)) return [];
+        const names = namesSummary(i.inviterIds.map(id => findPerson(id)?.name ?? 'A connection'));
+        return [{
+          id: `invite-${i.eventId}-${i.at.getTime()}`,
+          type: 'invite' as const,
+          title: `${names} invited you to ${ev.title}`,
+          body: `${format(ev.date, 'EEE d MMM')}${ev.time ? `, ${ev.time}` : ''}`,
+          when: i.at,
+          read: false,
+          eventId: i.eventId,
+        }];
+      }),
+    [invitesDb.received, invitesDb.events, mockEvents, attending],
+  );
+
+  const answerInvite = async (n: Notif, answer: 'see' | 'decline') => {
+    if (!n.eventId) return;
+    if (answer === 'see') {
+      onOpenChange(false);
+      navigate(`/?event=${encodeURIComponent(n.eventId)}`); // register or get tickets there
+      return;
+    }
+    if (!(await declineEventInvites(n.eventId))) {
+      toast({ title: "Your answer didn't save", description: 'Please try again in a moment.', variant: 'destructive' });
+    }
+  };
+
   const notifications = useMemo<Notif[]>(() => {
     const now = Date.now();
     const list: Notif[] = [];
@@ -161,7 +198,7 @@ const NotificationsPopover = ({
           }];
     });
 
-    const current = [...messageNotifs, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
+    const current = [...inviteNotifs, ...messageNotifs, ...planReminders, ...dbReflect].filter(n => !dismissed.has(n.id));
 
     // No notifications until the member has registered for and attended an event.
     if (!attendedPast) return current.sort((a, b) => b.when.getTime() - a.when.getTime());
@@ -192,7 +229,7 @@ const NotificationsPopover = ({
     return [...current, ...list.filter(n => !dismissed.has(n.id))]
       .sort((a, b) => b.when.getTime() - a.when.getTime());
     // mockEvents is a dependency so notifications point at live events once they load.
-  }, [attending, dismissed, mockEvents, myRating, planReminders, messageNotifs, db.toTag, db.events, db.userId, db.signals]);
+  }, [attending, dismissed, mockEvents, myRating, planReminders, messageNotifs, inviteNotifs, db.toTag, db.events, db.userId, db.signals]);
 
   const unread = notifications.length;
 
@@ -276,7 +313,21 @@ const NotificationsPopover = ({
                   ? 'Nothing here yet. After an event you registered for, this is where you rate it and tag the people you met.'
                   : 'You’re all caught up 🎉'}
               </div>
-            ) : notifications.map(n => (
+            ) : notifications.map(n => n.type === 'invite' ? (
+              <div key={n.id} className="flex gap-3 px-4 py-3 border-b border-border/50 last:border-0">
+                <span className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${tint[n.type]}`}>
+                  {iconFor(n.type)}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground line-clamp-3">{n.title}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{n.body}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" className="min-h-11" onClick={() => void answerInvite(n, 'see')}>See event</Button>
+                    <Button size="sm" variant="outline" className="min-h-11" onClick={() => void answerInvite(n, 'decline')}>Not this time</Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
               <button
                 key={n.id}
                 onClick={() => handleClick(n)}

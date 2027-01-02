@@ -50,6 +50,18 @@ export type Database = {
         Update: { body?: string; created_at?: string; id?: string; room_id?: string; sender_id?: string; media_height?: number | null; media_path?: string | null; media_type?: string | null; media_width?: number | null; reply_to_id?: string | null }
         Relationships: []
       }
+      event_messages: {
+        Row: { id: string; event_id: string; sender_id: string; kind: string; body: string; created_at: string }
+        Insert: { event_id: string; kind?: string; body: string }
+        Update: never
+        Relationships: []
+      }
+      event_invites: {
+        Row: { id: string; event_id: string; inviter_id: string; invitee_id: string; status: string; created_at: string; responded_at: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       message_reactions: {
         Row: { message_id: string; room_id: string; user_id: string; emoji: string | null; updated_at: string }
         Insert: { message_id: string; room_id: string; user_id?: string; emoji?: string | null; updated_at?: string }
@@ -809,6 +821,38 @@ export type Database = {
       shared_plan_events: {
         Args: { p_other_id: string }
         Returns: { event_id: string }[]
+      }
+      my_event_chats: {
+        Args: never
+        Returns: { event_id: string; closes_at: string; last_message_at: string | null; unread: boolean }[]
+      }
+      event_chat_messages: {
+        Args: { p_event_id: string }
+        Returns: { id: string; sender_id: string; first_name: string | null; photo: string | null; kind: string; body: string; created_at: string }[]
+      }
+      mark_event_chat_read: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      send_event_invites: {
+        Args: { p_event_id: string; p_user_ids: string[] }
+        Returns: string[]
+      }
+      withdraw_event_invites: {
+        Args: { p_event_id: string; p_user_ids: string[] }
+        Returns: undefined
+      }
+      decline_event_invites: {
+        Args: { p_event_id: string }
+        Returns: undefined
+      }
+      my_event_invites: {
+        Args: never
+        Returns: { event_id: string; inviter_id: string; first_name: string | null; photo: string | null; created_at: string }[]
+      }
+      my_sent_invites: {
+        Args: never
+        Returns: { event_id: string; invitee_id: string; accepted: boolean }[]
       }
       my_match_blocks: {
         Args: never
