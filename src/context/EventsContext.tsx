@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState, ReactNode, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { Event } from '@/types/event';
 import { mockEvents } from '@/data/mockData';
-import { fetchLiveEvents, sampleFacesFor } from '@/lib/liveEvents';
-import { getSamplePeopleOn, subscribeSamplePeople } from '@/lib/testMode';
+import { fetchLiveEvents } from '@/lib/liveEvents';
 import { getDailyRotatingEvents } from '@/lib/dailyEvents';
 import { fetchGoing, goingCount, Going } from '@/lib/eventGoing';
 import { useConnectionsDb } from '@/lib/connectionsDb';
@@ -90,10 +89,8 @@ export const EventsProvider = ({ children }: { children: ReactNode }) => {
   }, [db.userId, liveIds, myAttendanceKey]);
 
   const sample = useMemo(fallback, []);
-  const samplePeopleOn = useSyncExternalStore(subscribeSamplePeople, getSamplePeopleOn);
 
-  // Attendee faces: members registered on SYNC (signed-in members only), or sample people in admin
-  // test mode.
+  // Attendee faces: members registered on SYNC (signed-in members only).
   const allEvents = useMemo(() => {
     const list = live ?? sample;
     return list.map(e => {
@@ -101,14 +98,9 @@ export const EventsProvider = ({ children }: { children: ReactNode }) => {
       if (g?.people.length) {
         return { ...e, participants: g.people, currentParticipants: goingCount(e.currentParticipants, g) };
       }
-      return {
-        ...e,
-        participants: samplePeopleOn
-          ? (e.participants.length ? e.participants : sampleFacesFor(e.id, e.womenOnly ?? false))
-          : [],
-      };
+      return { ...e, participants: [] };
     });
-  }, [live, sample, samplePeopleOn, going]);
+  }, [live, sample, going]);
   const events = useMemo(() => allEvents.filter(e => !e.unlisted), [allEvents]);
 
   const value = useMemo<EventsContextValue>(

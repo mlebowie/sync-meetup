@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Event, Participant } from '@/types/event';
-import { seedGroupChat, getIcebreaker } from '@/lib/groupChatSeed';
+import { getIcebreaker } from '@/lib/groupChatSeed';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -79,7 +79,7 @@ const EventGroupChatDialog = ({ event, open, onOpenChange }: Props) => {
 
   useEffect(() => {
     if (!event || !open) return;
-    ensureGroupChat(event.id, seedGroupChat(event));
+    ensureGroupChat(event.id, []);
   }, [event, open, ensureGroupChat]);
 
   const sharedId = open && shared && event ? event.id : null;

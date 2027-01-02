@@ -107,6 +107,18 @@ export type Database = {
         }
         Relationships: []
       }
+      event_photos: {
+        Row: { id: string; event_id: string; user_id: string; path: string; caption: string | null; created_at: string }
+        Insert: { id?: string; event_id: string; user_id?: string; path: string; caption?: string | null; created_at?: string }
+        Update: { id?: string; event_id?: string; user_id?: string; path?: string; caption?: string | null; created_at?: string }
+        Relationships: []
+      }
+      event_photo_likes: {
+        Row: { photo_id: string; user_id: string; created_at: string }
+        Insert: { photo_id: string; user_id?: string; created_at?: string }
+        Update: { photo_id?: string; user_id?: string; created_at?: string }
+        Relationships: []
+      }
       event_reviews: {
         Row: {
           id: string
@@ -638,6 +650,21 @@ export type Database = {
         Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent: string }
         Returns: undefined
       }
+      event_photos_for: {
+        Args: { p_event_ids: string[] }
+        Returns: {
+          id: string
+          event_id: string
+          user_id: string
+          first_name: string | null
+          avatar_url: string | null
+          path: string
+          caption: string | null
+          likes: number
+          liked_by_me: boolean
+          created_at: string
+        }[]
+      }
       admin_event_reviews: {
         Args: { p_days_back?: number }
         Returns: {
@@ -832,6 +859,10 @@ export type Database = {
           blocked_name: string | null
           created_at: string
         }[]
+      }
+      unsubscribe_all_emails: {
+        Args: { p_token: string }
+        Returns: boolean
       }
       unsubscribe_tag_reminders: {
         Args: { p_token: string }

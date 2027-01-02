@@ -165,7 +165,7 @@ function render(m: Member, kind: Kind, events: Ev[], nextWeek = false) {
   // Visible link: the app's unsubscribe page. Mail-app button: one-click POST to this function.
   const mailtoUnsub = `mailto:${env("UNSUBSCRIBE_EMAIL")}?subject=Unsubscribe`;
   const tok = m.reminder_unsubscribe_token && UUID.test(m.reminder_unsubscribe_token) ? m.reminder_unsubscribe_token : null;
-  const unsub = tok ? `${APP}/unsubscribe?token=${tok}` : mailtoUnsub;
+  const unsub = tok ? `${APP}/unsubscribe?token=${tok}&list=all` : mailtoUnsub;
   const oneClick = tok ? `${SUPABASE_URL}/functions/v1/send-welcome?unsubscribe=${tok}` : "";
   const picks = events.length
     ? `<p style="margin:0 0 12px 0;font-weight:600;color:#5F716D;">${events.length === 1 ? "One" : events.length === 2 ? "Two" : "Three"} I would go to ${week}</p>

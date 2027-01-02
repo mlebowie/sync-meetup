@@ -35,7 +35,7 @@ const Privacy = () => (
         <h1 className="font-display text-[28px] leading-9 font-light tracking-[0.015em] text-foreground sm:text-4xl">
           Privacy policy
         </h1>
-        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 30 December 2026</p>
+        <p className="mt-2 mb-8 text-sm">Test phase · Last updated 2 January 2027</p>
 
         <P>This policy covers SYNC, both the test version you are using now and the mobile app that will follow it.</P>
 
@@ -58,6 +58,8 @@ const Privacy = () => (
         <UL
           items={[
             'The events you register for, and whether you confirmed you went.',
+            'Your event ratings and reviews. Only SYNC can read them.',
+            'Photos and captions you share from an event, and the photos you like. We make photos smaller first, which also removes their location data.',
             'The people you tag after an event. Tags are private: the person you tag never finds out unless they tag you too.',
             'Your connections (two people who tagged each other after the same event) and the messages, reactions, photos and videos in your one-to-one chats. Only the two of you can see a chat.',
             'The messages you send in an event\'s group chat, and the events you invite your connections to.',
@@ -72,8 +74,8 @@ const Privacy = () => (
           cookies and without identifying you.
         </P>
         <P>
-          Some things stay only on your device and never reach us: the events you save, your event ratings, photos you
-          add to events, your private notes about connections and the contact details you enter for
+          Some things stay only on your device and never reach us: the events you save, your private notes about
+          connections and the contact details you enter for
           calendar reminders.
         </P>
 
@@ -91,7 +93,7 @@ const Privacy = () => (
           ]}
         />
         <P>
-          Our lawful basis is our agreement to provide SYNC to you (your account, events, tagging, connections, chats,
+          Our lawful basis is our agreement to provide SYNC to you (your account, events, tagging, photos, connections, chats,
           reminder emails and founding member perks), your consent (emails about testing SYNC, and news and offers) and
           our legitimate interest in keeping SYNC working well (feedback and usage statistics). We never sell your data
           and we show no advertising.
@@ -101,10 +103,13 @@ const Privacy = () => (
         <P>
           <strong className="text-foreground">Other members.</strong> For 72 hours after an event, other members who
           confirmed they went can see your first name and photo, so they can tag you. Your connections can see your
-          first name and photo. Members registered for the same event can read what you write in its group chat, with
-          your first name and photo, until 48 hours after the event ends. When you invite a connection to an event, they
-          see that it came from you. If you register for an event a connection invited you to, they see that you're
-          going. If you choose "Not this time", we save your answer but don't tell them. Nobody else sees your tags, connections or messages, and nobody sees the rest of your
+          first name and photo. Photos you share from an event can be seen, with your first name and profile photo, by
+          members who confirmed they went to it, for as long as you leave them up; you can remove yours at any time, and
+          SYNC can remove one if someone in it asks us to. Members registered for the same event can read what you write
+          in its group chat, with your first name and photo, until 48 hours after the event ends. When you invite a
+          connection to an event, they see that it came from you. If you register for an event a connection invited you
+          to, they see that you're going. If you choose "Not this time", we save your answer but don't tell them. Nobody
+          else sees your tags, connections or messages, and nobody sees the rest of your
           profile.
         </P>
         <P>
@@ -135,7 +140,7 @@ const Privacy = () => (
         <P>
           You can delete your account yourself at the bottom of your profile; we email you a link to confirm first.
           If you delete your account or ask us to, we delete it and everything linked to it, including your tags,
-          connections and messages, within 30 days. If you don't use your account for 2 years, we will email you and
+          connections, messages and event photos, within 30 days. If you don't use your account for 2 years, we will email you and
           then delete it.
         </P>
 

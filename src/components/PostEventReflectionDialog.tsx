@@ -5,16 +5,16 @@ import { Button } from '@/components/ui/button';
 import { secondaryLink } from '@/lib/ctaStyles';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { MessageCircle, Lock, Heart } from 'lucide-react';
+import { MessageCircle, Lock } from 'lucide-react';
 import PhotoSourceMenu from './PhotoSourceMenu';
 import { useActivityHistory } from '@/context/ActivityHistoryContext';
 import { useEventRatings, FriendRating } from '@/context/EventRatingContext';
 import { useEventMedia } from '@/context/EventMediaContext';
 import { getUserProfile } from '@/lib/userProfile';
 import { useToast } from '@/hooks/use-toast';
-import { mockParticipants } from '@/data/mockData';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { prepareProfilePhoto } from '@/lib/profilePhoto';
 import { confirmAttendanceDb, declineAttendanceDb, dismissTagReminder, isDbId, loadTaggablePeople, sendTagsDb, useConnectionsDb } from '@/lib/connectionsDb';
 
 interface Props {
@@ -47,8 +47,8 @@ const StepDots = ({ current }: { current: 1 | 2 | 3 }) => (
 );
 
 const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startAt = 'rate' }: Props) => {
-  const { tagAttendee, hasTaggedMe, testOn } = useActivityHistory();
-  const { rateEvent } = useEventRatings();
+  const { tagAttendee, hasTaggedMe } = useActivityHistory();
+  const { rateEvent, myRating } = useEventRatings();
   const { addPhoto } = useEventMedia();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -62,7 +62,7 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   const [photoCaption, setPhotoCaption] = useState('');
   // Signed-in members at a live event: attendance is confirmed and tags are saved in the database.
   const db = useConnectionsDb();
-  const realMode = !!db.userId && isDbId(event?.id) && !testOn;
+  const realMode = !!db.userId && isDbId(event?.id);
   const [realOptions, setRealOptions] = useState<Participant[]>([]);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,8 +89,10 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   useEffect(() => {
     if (open) {
       setStep('rate');
-      setRating(null);
-      setComment('');
+      // Rated before: start from that answer, so opening this again never wipes a saved review.
+      const saved = event ? myRating(event.id) : undefined;
+      setRating(saved?.value ?? null);
+      setComment(saved?.comment ?? '');
       setPicked([]);
       setTagged([]);
       setPhotoUrl(null);
@@ -106,16 +108,11 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, event?.id]);
 
-  // Everyone the user could have met at this event: confirmed co-attendees first,
-  // then the rest of the attendee pool.
-  const options = useMemo<Participant[]>(() => {
-    if (realMode) return realOptions;
-    const base = event?.participants ?? [];
-    const seen = new Set(base.map(p => p.id));
-    // The wider sample pool is for admin test mode only; real members see real co-attendees.
-    const extra = testOn ? mockParticipants.filter(p => !seen.has(p.id)) : [];
-    return [...base, ...extra];
-  }, [event?.participants, testOn, realMode, realOptions]);
+  // Members see the people who were there, from the database.
+  const options = useMemo<Participant[]>(
+    () => (realMode ? realOptions : event?.participants ?? []),
+    [event?.participants, realMode, realOptions],
+  );
 
   if (!event) return null;
 
@@ -148,6 +145,11 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
   };
 
   const goToPick = async () => {
+    // Back to rate an event they already tagged people from: nothing left to ask there.
+    if (realMode && db.signals.some(x => x.eventId === event.id)) {
+      setStep('photo');
+      return;
+    }
     if (realMode) await loadPick(event.id);
     setStep('pick');
   };
@@ -211,18 +213,26 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
     setStep('photo');
   };
 
-  const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPhotoUrl(String(reader.result));
-    reader.readAsDataURL(file);
+    e.target.value = ''; // so the same photo can be picked again
+    // Made smaller (and iPhone HEIC converted), so it shows everywhere and fits this device's storage.
+    setBusy(true);
+    try {
+      setPhotoUrl(await prepareProfilePhoto(file, 1200));
+    } catch {
+      toast({ title: "That photo didn't open", description: 'Try a JPG or PNG instead.', variant: 'destructive' });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const finishPhoto = (post: boolean) => {
+  const finishPhoto = async (post: boolean) => {
     if (post && photoUrl) {
       const profile = getUserProfile();
-      addPhoto({
+      setBusy(true);
+      const problem = await addPhoto({
         eventId: event.id,
         url: photoUrl,
         caption: photoCaption.trim() || undefined,
@@ -230,10 +240,14 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
         ownerName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : 'You',
         ownerAvatar: profile?.photo,
       });
-      toast({
-        title: 'Photo posted',
-        description: 'It now headlines the event card. The most-liked photo gets featured first.',
-      });
+      setBusy(false);
+      if (problem) {
+        toast({ title: "Your photo wasn't shared", description: problem, variant: 'destructive' });
+        return;
+      }
+      toast(realMode
+        ? { title: 'Photo shared', description: 'Others who confirmed they went can see it. Find it under Past events on your calendar.' }
+        : { title: 'Photo added', description: 'It is saved on this device.' });
     }
     const mutuals = picked.filter(hasTaggedMe);
     if (mutuals.length > 0) {
@@ -375,7 +389,9 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
             <DialogHeader>
               <DialogTitle>Share a photo from {event.title}</DialogTitle>
               <DialogDescription>
-                Your photo headlines the event card. The most-liked photo gets featured first, credited to whoever posted it.
+                {realMode
+                  ? 'Others who confirmed they went will see it with your first name. Check that the people in it are happy to be shown.'
+                  : 'It is saved on this device.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -395,14 +411,14 @@ const PostEventReflectionDialog = ({ event, open, onOpenChange, onOpenDM, startA
                 placeholder="Caption (optional)"
                 maxLength={100}
               />
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Heart className="h-3 w-3" /> Attendees can like photos. The top one leads the carousel.
-              </p>
+              {realMode && (
+                <p className="text-xs text-muted-foreground">The most-liked photo comes first. You can remove yours at any time.</p>
+              )}
             </div>
 
             <div className="mt-2 flex flex-col items-center">
-              <Button className="h-12 w-full text-base font-normal" disabled={!photoUrl} onClick={() => finishPhoto(true)}>Post photo</Button>
-              <button type="button" onClick={() => finishPhoto(false)} className={secondaryLink}>Skip</button>
+              <Button className="h-12 w-full text-base font-normal" disabled={!photoUrl || busy} onClick={() => void finishPhoto(true)}>{busy ? 'One moment' : 'Share photo'}</Button>
+              <button type="button" disabled={busy} onClick={() => void finishPhoto(false)} className={secondaryLink}>Skip</button>
             </div>
             <StepDots current={3} />
           </>

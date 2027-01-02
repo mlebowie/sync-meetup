@@ -57,7 +57,7 @@ const FeedSetupBanner = ({ interests }: Props) => {
   return (
     <section className="py-6">
       <div className="container px-4 md:px-6">
-        <div className="max-w-5xl mx-auto relative bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-5 pr-10">
+        <div className="max-w-5xl mx-auto relative bg-event-card rounded-2xl p-5 pr-10">
           <button
             onClick={close}
             className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import Header from '@/components/Header';
+import FeedBackdrop from '@/components/FeedBackdrop';
 import Hero from '@/components/Hero';
 import ParticipantProfileDialog from '@/components/ParticipantProfileDialog';
 import EventGroupChatDialog from '@/components/EventGroupChatDialog';
@@ -13,7 +14,8 @@ import { useBeenToAnEvent } from '@/hooks/useBeenToAnEvent';
 import SpotlightSection from '@/components/SpotlightSection';
 import WeeklyEmailCard from '@/components/WeeklyEmailCard';
 import { useHomeSections, sectionsAfter, type SectionAnchor } from '@/lib/homeSections';
-import { dueTagReminder, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
+import { useEventRatings } from '@/context/EventRatingContext';
+import { dueReflections, timeLeftLabel, useConnectionsDb } from '@/lib/connectionsDb';
 import GuestLanding from '@/components/GuestLanding';
 import SharedEventOpener from '@/components/SharedEventOpener';
 import FeedSetupBanner from '@/components/FeedSetupBanner';
@@ -190,7 +192,9 @@ const Index = () => {
   const [dmOpen, setDmOpen] = useState(false);
   const [dmInitialId, setDmInitialId] = useState<string | null>(null);
   const [dmMetAt, setDmMetAt] = useState<string | null>(null);
-  const [reflectionOpen, setReflectionOpen] = useState(false);
+  // Kept while the dialog is open: saving the rating and tags ends the reminder, but the photo step still needs the event.
+  const [reflecting, setReflecting] = useState<{ event: Event; startAt: 'rate' | 'pick' } | null>(null);
+  const { myRating } = useEventRatings();
   const beenToAnEvent = useBeenToAnEvent();
 
   // The most recent past event becomes the post-event reflection prompt.
@@ -219,10 +223,10 @@ const Index = () => {
 
   const localAlreadyTagged = latestPast ? tags.some(t => t.eventId === latestPast.eventId) : false;
 
-  // Signed-in members: the live event whose 72 hours of tagging are open and where they haven't
-  // tagged anyone yet (the one closing soonest). It replaces the on-device prompt.
+  // Signed-in members: the live event whose 72 hours are open and that they haven't both rated and
+  // tagged people from yet (the one closing soonest). It replaces the on-device prompt.
   const db = useConnectionsDb();
-  const due = db.userId ? dueTagReminder(db) : null;
+  const due = db.userId ? dueReflections(db, id => !!myRating(id))[0] ?? null : null;
   const dueEvent = due ? db.events.get(due.eventId) ?? events.find(e => e.id === due.eventId) ?? null : null;
   // "Tag people" from a reminder email (/?tag=<event id>). Kept for this tab until the member is
   // signed in and their tagging windows have loaded, so it also works after logging in.
@@ -246,7 +250,8 @@ const Index = () => {
       setSearchParams(next, { replace: true });
     }
     if (linkEvent) {
-      setReflectionOpen(true);
+      // Straight to tagging once it is rated; otherwise the rating first, with Skip leading to tagging.
+      setReflecting({ event: linkEvent, startAt: myRating(linkEvent.id) ? 'pick' : 'rate' });
     } else {
       // Window not open yet, closed, or not on this event's list: say which, then the home page.
       const eventId = linkTagId;
@@ -258,6 +263,9 @@ const Index = () => {
 
   const cardEvent: Event | null = db.userId ? linkEvent ?? dueEvent : reflectionEvent;
   const cardWindow = linkEvent ? linkWindow : due;
+  // What is left to do for the event on the card.
+  const askRating = !cardEvent || !myRating(cardEvent.id);
+  const askTags = !due || linkEvent ? true : due.needsTags;
   const alreadyTagged = db.userId ? false : localAlreadyTagged;
 
   // One-time nudge to reflect on the most recent past event.
@@ -318,7 +326,7 @@ const Index = () => {
     ));
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className={isGuest ? 'min-h-screen bg-background' : 'min-h-screen'}>
       <Header onOpenMessages={() => { setDmInitialId(null); setDmMetAt(null); setDmOpen(true); }} />
       <SharedEventOpener
         guest={isGuest}
@@ -336,7 +344,8 @@ const Index = () => {
           />
         </>
       ) : (
-        <>
+        <div className="feed-night">
+          <FeedBackdrop />
           {/* 1) Rate the event and tag who you clicked with, while the 72 hours after it are open */}
           {cardEvent && !alreadyTagged && (
             <section className="py-6">
@@ -344,15 +353,15 @@ const Index = () => {
                 <div className="max-w-5xl mx-auto rounded-2xl bg-event-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-light tracking-[0.015em] text-foreground">
-                      How was {cardEvent.title}?
+                      {askRating ? `How was ${cardEvent.title}?` : `Who did you click with at ${cardEvent.title}?`}
                     </h3>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Rate it and tag up to 3 people you'd like to see again.
+                      {!askTags ? 'Rate it and write a short review.' : askRating ? "Rate it and tag up to 3 people you'd like to see again." : "Tag up to 3 people you'd like to see again."}
                       {cardWindow && <span className="font-medium text-primary-text"> {timeLeftLabel(cardWindow.closesAt)}.</span>}
                     </p>
                   </div>
-                  <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflectionOpen(true)}>
-                    Rate and tag
+                  <Button className="h-12 rounded-full px-6 text-base font-normal shrink-0" onClick={() => setReflecting({ event: cardEvent, startAt: askRating ? 'rate' : 'pick' })}>
+                    {!askTags ? 'Rate it' : askRating ? 'Rate and tag' : 'Tag people'}
                   </Button>
                 </div>
               </div>
@@ -503,8 +512,7 @@ const Index = () => {
           >
             <MessageCircle className="h-5 w-5" />
           </Button>
-
-        </>
+        </div>
       )}
 
 
@@ -526,18 +534,18 @@ const Index = () => {
         metAtEventTitle={dmMetAt}
       />
       <PostEventReflectionDialog
-        event={cardEvent}
-        open={reflectionOpen}
+        event={reflecting?.event ?? null}
+        open={!!reflecting}
         onOpenChange={open => {
-          setReflectionOpen(open);
-          if (!open) setLinkTagId(null);
+          if (open) return;
+          setReflecting(null);
+          setLinkTagId(null);
         }}
         onOpenDM={handleOpenDM}
-        // The banner starts with the rating; a "Tag people" email link goes straight to tagging.
-        startAt={linkEvent ? 'pick' : 'rate'}
+        startAt={reflecting?.startAt}
       />
 
-      <footer className="bg-secondary/50 py-8 mt-12">
+      <footer className={`py-8 mt-12 ${isGuest ? 'bg-secondary/50' : 'bg-secondary'}`}>
         <div className="container px-4 md:px-6 text-center">
           <div className="flex items-center justify-center mb-4">
             <img src={syncWordmark} alt="SYNC" className="h-8 w-auto" />

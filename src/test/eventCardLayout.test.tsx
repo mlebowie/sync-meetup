@@ -44,11 +44,10 @@ const renderCard = (layout?: 'default' | 'feature') =>
   );
 
 describe('event card layouts', () => {
-  it('fills the height of its row only when asked', () => {
-    const { container, rerender } = render(<MemoryRouter><EventCard event={event} /></MemoryRouter>);
-    expect(container.firstElementChild!.className).not.toContain('h-full');
-    rerender(<MemoryRouter><EventCard event={event} fillHeight /></MemoryRouter>);
+  it('fills the height of its row, with the organiser straight under the title', () => {
+    const { container } = render(<MemoryRouter><EventCard event={event} /></MemoryRouter>);
     expect(container.firstElementChild!.className).toContain('h-full');
+    expect(screen.getByText('Board games night', { selector: 'h3' }).nextElementSibling!.textContent).toBe('Games Club');
   });
 
   it('the regular card shows the title, organiser, description, wishlist and share', () => {
@@ -60,15 +59,19 @@ describe('event card layouts', () => {
     expect(screen.getByLabelText('Share Board games night')).toBeTruthy();
   });
 
-  it('lets the pills on the photo wrap, so the price is never cut off', () => {
-    render(
+  it('puts the vibe on the first line, who it is for under it, and the price apart at the right', () => {
+    const { container } = render(
       <MemoryRouter>
         <EventCard event={{ ...event, lgbtqFriendly: true, petFriendly: true }} />
       </MemoryRouter>,
     );
-    const row = screen.getByText('€5').parentElement!;
-    expect(row.className).toContain('flex-wrap');
-    expect(row.className).not.toContain('overflow-hidden');
+    const second = container.querySelector('[data-pills]')!;
+    expect(second.textContent).toBe('LGBTQ+ friendlyPet friendly');
+    expect(second.previousElementSibling!.textContent).toContain('Social');
+    const price = container.querySelector('[data-price]')!;
+    expect(price.textContent).toBe('€5');
+    expect(price.parentElement!.className).toContain('items-end');
+    expect(price.parentElement!.className).not.toContain('overflow-hidden');
   });
 
   it('the feature card keeps only the essentials', () => {
@@ -80,6 +83,15 @@ describe('event card layouts', () => {
     expect(screen.queryByLabelText('Share Board games night')).toBeNull();
     expect(screen.getAllByText('View more').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'Invite a friend' }).length).toBeGreaterThan(0);
+  });
+
+  it('the feature photo carries the labels, title, organiser, date and place', () => {
+    const { container } = renderCard('feature');
+    const photo = container.querySelector('img')!.closest('div')!;
+    for (const text of ['Board games night', 'Games Club', '€5', '19:00', 'Café Porto']) {
+      expect(photo.textContent).toContain(text);
+    }
+    expect(photo.textContent).not.toContain('View more');
   });
 
   it('only the feature card offers an invite before you are going', () => {

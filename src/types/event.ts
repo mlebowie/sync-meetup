@@ -84,13 +84,17 @@ export interface Event {
   date: Date;
   /** Last day of an event that runs over several days (a market from 5 to 8 Dec). */
   endDate?: Date;
+  /** When it ends, if the event's page says so (any length, unlike endDate). */
+  endsAt?: Date;
+  /** Taken out of the feed while curating. Only an admin's account can load these. */
+  hidden?: boolean;
   time: string;
   location: string;
   venueName?: string;
   /** Part of the city the venue is in, such as Foz; shown after the venue on the card. */
   neighbourhood?: string;
   imageUrl: string;
-  source: 'meetup' | 'eventbrite' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'expat-girls-porto' | 'partner' | 'fisga' | 'ma-to';
+  source: 'meetup' | 'eventbrite' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'expat-girls-porto' | 'partner' | 'fisga' | 'ma-to' | 'look-sharp';
   vibe: Vibe;
   groupSize: GroupSize;
   maxParticipants: number;

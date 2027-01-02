@@ -22,7 +22,6 @@ import { vibeMeta } from '@/lib/vibe';
 import { useWishlist } from '@/context/WishlistContext';
 import { useAttending } from '@/context/AttendingContext';
 import { useSocial } from '@/context/SocialContext';
-import { seedGroupChat } from '@/lib/groupChatSeed';
 import { cn } from '@/lib/utils';
 import { Calendar06, Clock01, Marker02 } from './icons/StratisIcons';
 import { useToast } from '@/hooks/use-toast';
@@ -53,11 +52,14 @@ interface EventCardProps {
   /** Called when those details are closed. */
   onDetailsClosed?: () => void;
   /**
-   * "feature": a wider card with a square image on the left and the details beside
-   * it, no description. Used for the member's first event so it stands out.
+   * "feature": no description. The photo fills the width of the card, with the labels,
+   * title, date and place on it. Used for the member's first event so it stands out.
    */
   layout?: 'default' | 'feature';
-  /** Fills the height of its row: the photo grows, so the details and buttons line up at the bottom. */
+  /**
+   * Beside something taller (a host card): the photo grows to fill the row.
+   * Otherwise the card fills its row with space above the date.
+   */
   fillHeight?: boolean;
 }
 
@@ -71,6 +73,7 @@ export const sourceLabels: Record<string, string> = {
   'agenda-porto': 'Agenda Porto',
   fisga: 'Fisga',
   'ma-to': 'ma.to',
+  'look-sharp': 'LOOK.Sharp',
   'porto-coffee-week': 'Porto Coffee Week',
   'expat-girls-porto': 'Expat Girls Porto',
   partner: 'Partner',
@@ -195,7 +198,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   const registerAttendance = () => {
     toggleAttending(event.id);
     onAttend?.(event.id);
-    ensureGroupChat(event.id, seedGroupChat(event));
+    ensureGroupChat(event.id, []);
     setConfirmOpen(true);
     // Drop the user into the event group chat 10s after registering
     if (onOpenGroupChat) {
@@ -233,40 +236,23 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
   // no wishlist, share or group chat buttons, and one "Invite a friend" button.
   const feature = layout === 'feature';
   // The feature card is dark sage with cream text, so it stands out from the grey-pink cards.
-  const tone = feature
-    ? {
-        title: 'text-event-card',
-        organiser: 'text-event-card/80',
-        detail: 'text-event-card/90',
-        icon: 'text-blush',
-        pill: 'bg-event-card/15 text-event-card',
-        repeatPill: 'bg-event-card/15 text-event-card hover:bg-event-card/25',
-        price: 'border border-event-card/40 bg-transparent text-event-card',
-        secondary: 'bg-transparent border-event-card/70 text-event-card hover:bg-event-card/10 hover:text-event-card',
-      }
-    : {
-        title: 'text-espresso',
-        organiser: 'text-sage-deep',
-        detail: 'text-sage-deep',
-        icon: 'text-primary-text',
-        pill: 'bg-sage-deep text-event-card',
-        repeatPill: 'bg-primary/10 text-primary-text hover:bg-primary/20',
-        price: 'border border-primary-text/30 bg-background text-primary-text',
-        secondary: 'bg-blush border-primary-text text-primary-text hover:bg-blush hover:brightness-95 hover:text-primary-text',
-      };
+  const secondaryTone = feature
+    ? 'bg-transparent border-event-card/70 text-event-card hover:bg-event-card/10 hover:text-event-card'
+    : 'bg-blush border-primary-text text-primary-text hover:bg-blush hover:brightness-95 hover:text-primary-text';
 
-  // Vibe, inclusivity and price. On the photo the price sits on the right;
-  // off the photo (feature layout) it gets an outline so it shows on the card colour.
-  const pillItems = (onPhoto: boolean) => (
+  // The pills on the photo: vibe, who it's for, and the price.
+  const vibePill = (
+    <span
+      data-tour="vibe"
+      title={vibeMeta(event.vibe).description}
+      className="flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-semibold bg-sage-deep text-event-card"
+    >
+      <span aria-hidden>{vibeMeta(event.vibe).emoji}</span>
+      {vibeMeta(event.vibe).label}
+    </span>
+  );
+  const inclusivityPills = (
     <>
-      <span
-        data-tour="vibe"
-        title={vibeMeta(event.vibe).description}
-        className={cn('flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-semibold', onPhoto ? 'bg-sage-deep text-event-card' : tone.pill)}
-      >
-        <span aria-hidden>{vibeMeta(event.vibe).emoji}</span>
-        {vibeMeta(event.vibe).label}
-      </span>
       {event.womenOnly && (
         <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-pink-700 text-pink-50">Women only</span>
       )}
@@ -276,119 +262,136 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       {event.petFriendly && (
         <span className="flex items-center h-7 px-3 rounded-full text-xs font-semibold bg-emerald-800 text-emerald-50">Pet friendly</span>
       )}
-      {/* Price (Figma option B): grey-pink tag on the photo, right-aligned */}
-      {price && (
-        <span className={cn('flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold', onPhoto ? 'ml-auto bg-event-card text-primary-text' : tone.price)}>
-          <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
-          {price.label}
-        </span>
-      )}
     </>
   );
+  // Price (Figma option B): grey-pink tag
+  const pricePill = price && (
+    <span className="flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold bg-event-card text-primary-text">
+      <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+      {price.label}
+    </span>
+  );
 
-  const pillCount = 1 + [event.womenOnly, event.lgbtqFriendly, event.petFriendly, price].filter(Boolean).length;
+  const inclusivityCount = [event.womenOnly, event.lgbtqFriendly, event.petFriendly].filter(Boolean).length;
   const imagePills = (
-    // Image pills (Figma "pill: vibe"): sage fill, cream label, full pill. They wrap, so the price is never cut off.
-    <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-2 [&>span]:shrink-0 [&>span]:whitespace-nowrap">
-      {pillItems(true)}
+    // Vibe on the first line, who it's for on the line under it, and the price at the right of the last line.
+    // With two or more in that line the pills are slimmer, and smaller on narrow cards (index.css), so they fit.
+    <div className="absolute bottom-3 left-3 right-3 [container-type:inline-size]">
+      <div className={cn('flex items-end justify-between gap-1.5 [&_span]:whitespace-nowrap', inclusivityCount > 1 && 'photo-pills-slim')}>
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          {vibePill}
+          {inclusivityCount > 0 && (
+            <div data-pills className="flex flex-wrap gap-1.5 [&>span]:shrink-0">{inclusivityPills}</div>
+          )}
+        </div>
+        {price && <div data-price className="shrink-0">{pricePill}</div>}
+      </div>
     </div>
+  );
+
+  // Repeating events: how often. Tap it for every upcoming date.
+  const hasRepeatPill = !!recurrenceLabel || seriesDates.length > 1;
+  const hasPeopleRow = event.participants.length > 0 || familiarCount > 0 || isFull;
+  const repeatPill = (className: string) =>
+    hasRepeatPill && (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setDatesOpen(true); }}
+        aria-haspopup="dialog"
+        aria-label={`${recurrenceLabel ?? 'More dates'}: see all upcoming dates`}
+        className={cn('inline-flex items-center gap-1 rounded-full text-xs font-semibold transition-colors', className)}
+      >
+        <Repeat className="h-3 w-3" aria-hidden="true" />
+        {recurrenceLabel ?? 'More dates'}
+      </button>
+    );
+
+  const titleHeading = (className: string) => (
+    <h3
+      role="button"
+      tabIndex={0}
+      aria-label={`View details for ${event.title}`}
+      onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          setDetailsOpen(true);
+        }
+      }}
+      className={cn('leading-snug line-clamp-2 [text-wrap:pretty] cursor-pointer hover:underline', className)}
+    >
+      {event.title}
+    </h3>
   );
 
   // Title row + organiser
   const titleBlock = (
     <div>
-      {/* Repeating events: how often, above the title. Tap it for every upcoming date. */}
-      {(recurrenceLabel || seriesDates.length > 1) && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setDatesOpen(true); }}
-          aria-haspopup="dialog"
-          aria-label={`${recurrenceLabel ?? 'More dates'}: see all upcoming dates`}
-          className={cn('mb-2 inline-flex items-center gap-1 h-6 px-2.5 rounded-full text-xs font-semibold transition-colors', tone.repeatPill)}
-        >
-          <Repeat className="h-3 w-3" aria-hidden="true" />
-          {recurrenceLabel ?? 'More dates'}
-        </button>
-      )}
+      {repeatPill('mb-2 h-6 px-2.5 bg-primary/10 text-primary-text hover:bg-primary/20')}
       <div className="flex items-start justify-between gap-3">
-        <h3
-          role="button"
-          tabIndex={0}
-          aria-label={`View details for ${event.title}`}
-          onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              e.stopPropagation();
-              setDetailsOpen(true);
-            }
-          }}
-          // Always two lines tall, so every card lines up; a smaller size fits
-          // titles of up to about 10 words without "…".
-          className={cn('text-base md:text-[17px] font-semibold leading-snug tracking-[-0.01em] line-clamp-2 min-h-[2.75em] [text-wrap:pretty] cursor-pointer hover:underline', tone.title)}
-        >
-          {event.title}
-        </h3>
-        {!feature && (
-          <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-0.5">
-            {!guest && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); toggleWishlist(event.id); }}
-                aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
-                aria-pressed={wishlisted}
-                className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
-              >
-                <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-current')} />
-              </button>
-            )}
+        {/* One or two lines, with the organiser straight under it on one line. */}
+        <div className="min-w-0 flex-1">
+          {titleHeading('text-base md:text-[17px] font-semibold tracking-[-0.01em] text-espresso')}
+          {event.organizer && (
+            <div className="text-sm md:text-base leading-snug">
+              <OrganizerPopover
+                organizer={event.organizer}
+                className="block max-w-full truncate font-semibold leading-snug text-left hover:underline underline-offset-2 text-sage-deep"
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-0.5">
+          {!guest && (
             <button
               type="button"
-              onClick={handleShare}
-              aria-label={`Share ${event.title}`}
+              onClick={(e) => { e.stopPropagation(); toggleWishlist(event.id); }}
+              aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+              aria-pressed={wishlisted}
               className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
             >
-              <Forward className="h-[18px] w-[18px]" />
+              <Heart className={cn('h-[18px] w-[18px]', wishlisted && 'fill-current')} />
             </button>
-          </div>
-        )}
-      </div>
-      {/* The organiser line is always there, so cards keep the same height. */}
-      <div className="mt-0.5 min-h-[1.375em] text-sm md:text-base leading-snug">
-        {event.organizer && (
-          <OrganizerPopover
-            organizer={event.organizer}
-            className={cn('font-semibold leading-snug text-left hover:underline underline-offset-2', tone.organiser)}
-          />
-        )}
+          )}
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label={`Share ${event.title}`}
+            className="h-8 w-8 rounded-full flex items-center justify-center text-primary-text hover:bg-primary/10 transition-colors"
+          >
+            <Forward className="h-[18px] w-[18px]" />
+          </button>
+        </div>
       </div>
     </div>
   );
 
   // Date + time on one line, venue below
-  const whenWhere = (
-    <div className={cn('flex flex-col gap-1 text-sm font-semibold leading-snug', tone.detail)}>
-      <div className="flex items-center justify-between gap-3 whitespace-nowrap">
+  const whenWhere = (onPhoto: boolean) => (
+    <div className={cn('flex flex-col gap-1 text-sm font-semibold leading-snug', onPhoto ? 'text-event-card md:text-base' : 'text-sage-deep')}>
+      <div className={cn('flex items-center whitespace-nowrap', onPhoto ? 'gap-5' : 'justify-between gap-3')}>
         <span className="flex items-center gap-2">
-          <Calendar06 className={cn('h-4 w-4 shrink-0', tone.icon)} />
+          <Calendar06 className={cn('h-4 w-4 shrink-0', !onPhoto && 'text-primary-text')} />
           {eventDayLabel(event)}
         </span>
         <span className="flex items-center gap-2">
-          <Clock01 className={cn('h-4 w-4 shrink-0', tone.icon)} />
+          <Clock01 className={cn('h-4 w-4 shrink-0', !onPhoto && 'text-primary-text')} />
           {startTime24(event.time)}
         </span>
       </div>
       <div className="flex items-center gap-2 min-w-0">
-        <Marker02 className={cn('h-4 w-4 shrink-0', tone.icon)} />
+        <Marker02 className={cn('h-4 w-4 shrink-0', !onPhoto && 'text-primary-text')} />
         <span className="truncate">{venueLine(event)}</span>
       </div>
     </div>
   );
 
+  const askAboutTicket = paid && ticketPending && !isAttending && !guest;
   const actionsBlock = (
     <>
       {/* Back from the ticket site (Figma "2 · Back on SYNC"): ask once, in place of the buttons */}
-      {paid && ticketPending && !isAttending && !guest ? (
+      {askAboutTicket ? (
         <div className={cn('mt-4 md:mt-5 rounded-xl border border-sage px-4 py-3.5 flex flex-col gap-2.5 text-event-card-foreground', feature ? 'bg-event-card' : 'bg-sage/20')}>
           <p className="font-display text-[15px] font-semibold text-foreground">Got your ticket?</p>
           <p className="text-[13px] leading-relaxed text-muted-foreground">
@@ -422,7 +425,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       <div className="mt-4 md:mt-5 flex gap-2.5" onMouseLeave={disarmCancel}>
         <Button
           variant="outline"
-          className={cn('flex-1 h-9 text-sm font-medium', tone.secondary)}
+          className={cn('flex-1 h-9 text-sm font-medium', secondaryTone)}
           onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
         >
           View more
@@ -489,7 +492,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
           {isAttending && <InvitedSummary event={event} />}
           <Button
             variant="outline"
-            className={cn('w-full h-9 text-sm font-medium', tone.secondary)}
+            className={cn('w-full h-9 text-sm font-medium', secondaryTone)}
             onClick={(e) => { e.stopPropagation(); setInviteOpen(true); }}
           >
             <UserPlus className="h-4 w-4 mr-2" aria-hidden="true" />
@@ -552,36 +555,46 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
     return (
       <div
         ref={cardRef}
-        className="group bg-sage-deep text-event-card rounded-2xl shadow-[0_12px_32px_-12px_rgba(46,58,54,0.45)] hover:shadow-[0_16px_40px_-12px_rgba(46,58,54,0.55)] transition-all duration-300 overflow-hidden p-4 md:p-5"
+        className="group bg-sage-deep text-event-card rounded-2xl shadow-[0_12px_32px_-12px_rgba(46,58,54,0.45)] hover:shadow-[0_16px_40px_-12px_rgba(46,58,54,0.55)] transition-all duration-300 overflow-hidden"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
-        <div className="flex gap-4 md:gap-6">
-          {/* Square image on the left, like a release card */}
+        {/* The photo fills the width of the card, with everything but the buttons on it,
+            like the event details screen. It grows if a long title or many labels need the room. */}
+        <div className="relative flex min-h-[340px] flex-col justify-between overflow-hidden bg-espresso md:min-h-[400px] lg:min-h-[480px]">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setDetailsOpen(true); }}
             aria-label={`View details for ${event.title}`}
-            className="relative shrink-0 w-[38%] max-w-[240px] aspect-square self-start overflow-hidden rounded-xl bg-muted"
+            className="absolute inset-0"
           >
             {event.imageUrl && (
-              <img src={event.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" onError={standInPhoto} />
+              <img src={event.imageUrl} alt="" className="h-full w-full object-cover" onError={standInPhoto} />
             )}
           </button>
-
-          <div className="min-w-0 flex-1 flex flex-col gap-3 [&_h3]:line-clamp-3 [&_h3]:min-h-0">
-            {titleBlock}
-            {/* Vibe, inclusivity and price, off the photo */}
-            <div className="flex flex-wrap items-center gap-2 [&>span]:shrink-0 [&>span]:whitespace-nowrap">
-              {pillItems(false)}
-            </div>
-            {whenWhere}
-            {/* On wider screens the buttons sit with the details */}
-            <div className="hidden md:block">{actionsBlock}</div>
+          <div className="pointer-events-none relative flex flex-wrap items-center gap-2 p-3 md:p-5 [&>button]:pointer-events-auto [&>span]:shrink-0 [&>span]:whitespace-nowrap">
+            {repeatPill('h-7 px-3 bg-event-card text-primary-text hover:bg-blush')}
+            {vibePill}
+            {inclusivityPills}
+            {pricePill}
+          </div>
+          {/* The dark fade belongs to the text, so cream stays readable on a bright photo. */}
+          <div className="pointer-events-none relative flex flex-col items-start bg-gradient-to-t from-espresso/90 via-espresso/75 via-65% to-transparent px-4 pb-4 pt-20 text-event-card md:px-6 md:pb-5">
+            {titleHeading('pointer-events-auto text-xl md:text-2xl font-light tracking-[0.015em]')}
+            {event.organizer && (
+              <div className="pointer-events-auto mt-0.5 text-sm leading-snug md:text-base">
+                <OrganizerPopover
+                  organizer={event.organizer}
+                  className="text-left font-semibold leading-snug text-event-card underline-offset-2 hover:underline"
+                />
+              </div>
+            )}
+            <div className="mt-2 w-full">{whenWhere(true)}</div>
           </div>
         </div>
-        {/* On phones they go full width under the card */}
-        <div className="md:hidden">{actionsBlock}</div>
+        <div className="px-4 pb-4 md:px-6 md:pb-5">
+          {actionsBlock}
+        </div>
         {dialogs}
       </div>
     );
@@ -592,7 +605,7 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       ref={cardRef}
       className={cn(
         'group bg-event-card text-event-card-foreground rounded-2xl shadow-card hover:shadow-card-hover transition-all duration-300 overflow-hidden',
-        fillHeight && 'flex h-full flex-col',
+        'flex h-full flex-col',
       )}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -604,9 +617,13 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
         alt={event.title}
         // Out of the flow, so a tall image never makes the row taller.
         className={cn(
-          fillHeight && 'shrink-0 grow [&>img]:absolute [&>img]:inset-0',
-          // Room for a second line of pills under the photo credit.
-          pillCount >= 3 && '[&_[data-credit]]:bottom-[84px]',
+          'shrink-0',
+          fillHeight && 'grow [&>img]:absolute [&>img]:inset-0',
+          // Room for the second line of pills under the photo credit, and for a third where one may be
+          // needed: all three pills, or two beside a long price on the smallest phones.
+          inclusivityCount > 0 && '[&_[data-credit]]:bottom-[84px]',
+          (inclusivityCount > 2 || (inclusivityCount === 2 && (price?.label.length ?? 0) > 8)) &&
+            '[&_[data-credit]]:bottom-[118px] [&_[data-top]]:top-3',
         )}
       >
         {/* No top pills: listing source, partner status and category are not shown on the card.
@@ -617,12 +634,17 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
       </EventPhotoCarousel>
 
       {/* Content: matches the Figma "event card template" (Default variant) */}
-      <div className="p-5 md:p-6">
-        <div className="flex flex-col gap-3 md:gap-4">
+      <div className={cn('flex flex-col p-5 md:p-6', !fillHeight && 'grow')}>
+        {/* Keeps room for the "Weekly" line and a two-line title and description, so cards are the same height and any
+            space left over falls between the description and the date. */}
+        <div
+          className="flex grow flex-col gap-3 md:gap-4 min-h-[calc(154px+var(--extra))] md:min-h-[calc(166px+var(--extra))]"
+          style={{ '--extra': hasPeopleRow ? '36px' : '0px' } as React.CSSProperties}
+        >
           {titleBlock}
 
           {/* Attendees + familiar faces (no counts: organiser-only, V2) */}
-          {(event.participants.length > 0 || familiarCount > 0 || isFull) && (
+          {hasPeopleRow && (
             <div className="flex items-center gap-3 flex-wrap">
               <ParticipantAvatars
                 participants={event.participants}
@@ -644,9 +666,9 @@ const EventCard = ({ event, onAttend, onParticipantClick, onOpenGroupChat, guest
           <p className="text-sm md:text-[15px] leading-relaxed text-foreground line-clamp-2">
             {event.description}
           </p>
-
-          {whenWhere}
         </div>
+
+        <div className="mt-3 md:mt-4">{whenWhere(false)}</div>
 
         {actionsBlock}
       </div>

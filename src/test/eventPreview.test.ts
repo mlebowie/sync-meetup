@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { applyPreview, previewSummary, previewTags, previewWhen } from '../../api/event-preview';
+import { applyPreview, imageVersion, previewSummary, previewTags, previewWhen } from '../../api/event-preview';
 
 const event = {
   id: '31018f22-b065-42a4-9129-b5e2ed7e7dd7',
@@ -32,10 +32,11 @@ describe('event link previews', () => {
     expect(html).toContain('<title>Founders Run Club Christmas Run · SYNC</title>');
     expect(html).toContain('<meta property="og:title" content="Founders Run Club Christmas Run · SYNC"');
     expect(html).toContain('content="Sat 12 Dec · 10:00 · Jardim do Morro · Free. Meet at Jardim do Morro');
-    expect(html).toContain(`<meta property="og:image" content="${event.image_url}"`);
-    expect(html).toContain(`<meta name="twitter:image" content="${event.image_url}"`);
+    const picture = `https://www.sync-meetup.app/api/event-image?id=${event.id}&amp;v=${imageVersion(event.image_url)}`;
+    expect(html).toContain(`<meta property="og:image" content="${picture}"`);
+    expect(html).toContain(`<meta name="twitter:image" content="${picture}"`);
     expect(html).toContain('content="https://www.sync-meetup.app/?event=31018f22-b065-42a4-9129-b5e2ed7e7dd7"');
-    expect(html).not.toContain('og:image:width');
+    expect(html).toContain('og:image:width" content="1200"');
     // The app still loads.
     expect(html).toContain('<div id="root"></div>');
   });
@@ -43,7 +44,7 @@ describe('event link previews', () => {
   it('keeps the SYNC image when the event has no photo', () => {
     const index = readFileSync('index.html', 'utf8');
     const html = applyPreview(index, previewTags({ ...event, image_url: null }, 'https://www.sync-meetup.app'));
-    expect(html).toContain('content="https://www.sync-meetup.app/og-image.jpg"');
+    expect(html).toContain('content="https://www.sync-meetup.app/og-image.jpg?v=2"');
   });
 
   it('escapes quotes in titles', () => {

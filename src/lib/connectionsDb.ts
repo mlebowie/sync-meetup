@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { mockParticipants } from '@/data/mockData';
 import type { ChatMessage, Event, Participant } from '@/types/event';
 import { fetchEventsByIds } from '@/lib/liveEvents';
 import { mergeHistory, withReaction } from '@/lib/chatMessages';
@@ -39,8 +38,8 @@ export interface ConnectionsDbState {
   /** Signed-in member's id; null when signed out (everything else is then empty). */
   userId: string | null;
   ready: boolean;
-  /** Live event ids the member registered for, and which of them they confirmed. */
-  attendance: Map<string, { confirmed: boolean }>;
+  /** Live event ids the member registered for, and which of them they confirmed or said they missed. */
+  attendance: Map<string, { confirmed: boolean; didNotGo?: boolean }>;
   /** Tags the member sent (never the ones they received). */
   signals: DbSignal[];
   /** Mutual tags, keyed by the other person's id. */
@@ -107,10 +106,10 @@ export const rememberPeople = (list: Participant[]) => {
   set({ people });
 };
 
-/** A real member if we know them, otherwise a sample person (admin test mode), otherwise null. */
+/** A member we know of, otherwise null. */
 export const findPerson = (id: string | null | undefined): Participant | null => {
   if (!id) return null;
-  return state.people.get(id) ?? mockParticipants.find(p => p.id === id) ?? null;
+  return state.people.get(id) ?? null;
 };
 
 interface MessageRow {
@@ -153,7 +152,7 @@ export async function refreshConnectionsDb(): Promise<void> {
   const userId = state.userId;
   if (!userId) return;
   const [att, sig, conn, rooms, due] = await Promise.all([
-    supabase.from('attendance').select('event_id, confirmed_at').eq('user_id', userId),
+    supabase.from('attendance').select('event_id, confirmed_at, did_not_go_at').eq('user_id', userId),
     supabase.from('signals').select('tagged_id, event_id, created_at').eq('tagger_id', userId),
     supabase.from('connections').select('user_a, user_b, first_event_id, created_at'),
     supabase.rpc('my_chat_rooms'),
@@ -161,8 +160,8 @@ export async function refreshConnectionsDb(): Promise<void> {
   ]);
   if (state.userId !== userId) return; // signed out meanwhile
 
-  const attendance = new Map<string, { confirmed: boolean }>();
-  (att.data ?? []).forEach(r => attendance.set(r.event_id, { confirmed: !!r.confirmed_at }));
+  const attendance: ConnectionsDbState['attendance'] = new Map();
+  (att.data ?? []).forEach(r => attendance.set(r.event_id, { confirmed: !!r.confirmed_at, didNotGo: !!r.did_not_go_at }));
 
   const signals: DbSignal[] = (sig.data ?? []).map(r => ({
     taggedId: r.tagged_id,
@@ -195,8 +194,9 @@ export async function refreshConnectionsDb(): Promise<void> {
     endedAt: new Date(r.end_time),
   }));
 
-  // Load the events we need names for and don't have yet.
+  // Load the events we need names for and don't have yet (every registration, for past events on the calendar).
   const wanted = new Set<string>([
+    ...attendance.keys(),
     ...signals.map(x => x.eventId),
     ...[...connections.values()].map(c => c.firstEventId).filter((id): id is string => !!id),
     ...toTag.map(t => t.eventId),
@@ -369,7 +369,9 @@ export async function declineAttendanceDb(eventId: string): Promise<string | nul
   if (!state.userId || !isDbId(eventId)) return null;
   const { error } = await supabase.rpc('decline_attendance', { p_event_id: eventId });
   if (error) return error.message;
-  set({ toTag: state.toTag.filter(t => t.eventId !== eventId) });
+  const attendance = new Map(state.attendance);
+  attendance.set(eventId, { confirmed: false, didNotGo: true });
+  set({ attendance, toTag: state.toTag.filter(t => t.eventId !== eventId) });
   return null;
 }
 
@@ -613,15 +615,25 @@ export const timeLeftLabel = (closesAt: Date, now = Date.now()): string => {
   return `${d} ${d === 1 ? 'day' : 'days'} left`;
 };
 
+export type DueReflection = ConnectionsDbState['toTag'][number] & { needsRating: boolean; needsTags: boolean };
+
 /**
- * The event to remind the member about: tagging still open, nobody tagged from it yet. When there
- * are several, the one closing soonest.
+ * Events to remind the member about while their 72 hours are open, the one closing soonest first.
+ * An event stays until both parts are done: a rating saved, and someone tagged (or "No one this
+ * time"). Pressing Skip on either part does neither, so the reminder stays.
  */
-export const dueTagReminder = (
+export const dueReflections = (
   s: Pick<ConnectionsDbState, 'toTag' | 'signals'>,
+  isRated: (eventId: string) => boolean,
   now = Date.now(),
   dismissed: string[] = dismissedTagReminders(),
-): ConnectionsDbState['toTag'][number] | null =>
+): DueReflection[] =>
   s.toTag
-    .filter(t => t.closesAt.getTime() > now && !s.signals.some(x => x.eventId === t.eventId) && !dismissed.includes(t.eventId))
-    .sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime())[0] ?? null;
+    .filter(t => t.closesAt.getTime() > now)
+    .map(t => ({
+      ...t,
+      needsRating: !isRated(t.eventId),
+      needsTags: !s.signals.some(x => x.eventId === t.eventId) && !dismissed.includes(t.eventId),
+    }))
+    .filter(t => t.needsRating || t.needsTags)
+    .sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());

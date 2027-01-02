@@ -18,6 +18,7 @@ import { shareEvent } from '@/lib/shareEvent';
 import { startTime24 } from '@/lib/startTime';
 import { eventDayLabel } from '@/lib/eventDay';
 import { mapUrl } from '@/lib/mapUrl';
+import { showEventAddress } from '@/lib/eventAddress';
 
 /** "Meetup", "Eventbrite", "Lu.ma" or the site's name, for "Also on" links. */
 function platformName(url: string): string {
@@ -61,6 +62,7 @@ const sourceNames: Record<string, string> = {
   'agenda-porto': 'Agenda Porto',
   fisga: 'Fisga',
   'ma-to': 'ma.to',
+  'look-sharp': 'LOOK.Sharp',
   'porto-coffee-week': 'Porto Coffee Week',
   'expat-girls-porto': 'Expat Girls Porto',
   partner: 'Partner',
@@ -84,6 +86,10 @@ const EventDetailsModal = ({
       if (!guest && me) recordEventView(event, me.interests);
     }
   }, [open, guest, event]);
+
+  // While the details are open, the address bar holds this event's link, so the browser's own share button
+  // and a copied address share the event (with its preview), not the home page.
+  useEffect(() => (open ? showEventAddress(event.id) : undefined), [open, event.id]);
 
   const { isWishlisted, toggle: toggleWishlist } = useWishlist();
   const { friendScore, ratingCount, ratings } = useEventRatings();

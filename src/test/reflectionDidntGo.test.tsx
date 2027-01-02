@@ -9,9 +9,9 @@ const confirmAttendanceDb = vi.fn(async (_id: string) => null);
 let confirmed = false;
 
 vi.mock('@/context/ActivityHistoryContext', () => ({
-  useActivityHistory: () => ({ tagAttendee: vi.fn(), hasTaggedMe: () => false, testOn: false }),
+  useActivityHistory: () => ({ tagAttendee: vi.fn(), hasTaggedMe: () => false }),
 }));
-vi.mock('@/context/EventRatingContext', () => ({ useEventRatings: () => ({ rateEvent: vi.fn() }) }));
+vi.mock('@/context/EventRatingContext', () => ({ useEventRatings: () => ({ rateEvent: vi.fn(), myRating: () => undefined }) }));
 vi.mock('@/context/EventMediaContext', () => ({ useEventMedia: () => ({ addPhoto: vi.fn() }) }));
 vi.mock('@/lib/connectionsDb', () => ({
   useConnectionsDb: () => ({ userId: 'me', attendance: new Map([['11111111-1111-1111-1111-111111111111', { confirmed }]]) }),

@@ -1,5 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { isLookSharpMeetup, LOOK_SHARP_EVENTS, lookSharpLinks, parseLookSharpEvent } from './looksharp.ts';
+import { shortenPhotoLinks } from './photos.ts';
 
 const FIRECRAWL_API = 'https://api.firecrawl.dev/v2';
 
@@ -23,6 +25,7 @@ const MAX_PAGES: Record<SourceId, number> = {
   'porto-coffee-week': 3,
   fisga: 1,
   'ma-to': 4,
+  'look-sharp': 1,
 };
 const MAX_CLASSIFY_PER_RUN = 40;
 /** A run can never outlive the edge time limit (150s), so a short lease is enough. */
@@ -38,12 +41,14 @@ const STOP_VERIFY_MS = 80_000; // per-event date checks are skipped after this
 const STOP_EVENTS_MS = 125_000; // no further events are saved after this (saving is quick)
 const STOP_LABELS_MS = 105_000; // AI labelling only starts before this
 
-type SourceId = 'eventbrite' | 'meetup' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'fisga' | 'ma-to';
+type SourceId = 'eventbrite' | 'meetup' | 'luma' | 'agenda-porto' | 'porto-coffee-week' | 'fisga' | 'ma-to' | 'look-sharp';
 
 const SOURCE_PAGES: Record<SourceId, string[]> = {
   // Fisga's community agenda (Warehouse, Rua de Santos Pousada). Read directly,
   // without Firecrawl or AI, once a week.
   fisga: ['https://www.fisga.space/en/agenda'],
+  // LOOK.Sharp Cafe's own events page, read daily instead of its Meetup group.
+  'look-sharp': [LOOK_SHARP_EVENTS],
   // ma.to, where Porto venues post their own events: pop-ups, markets,
   // workshops and gigs. Read twice a week.
   'ma-to': [
@@ -135,7 +140,6 @@ const THEMED_PAGES: Record<Exclude<Focus, 'general'>, Partial<Record<SourceId, s
   // tech and newcomer socials. Read daily, straight from each group's page.
   groups: {
     meetup: [
-      'https://www.meetup.com/looksharp/events/',
       'https://www.meetup.com/salsa-bachata-kizomba-in-porto/events/',
       'https://www.meetup.com/porto-future-tech/events/',
       'https://www.meetup.com/351-the-portuguese-startup-association/events/',
@@ -267,6 +271,8 @@ interface RawEvent {
   /** Shown to the curator as a review note (for example a missing start time). */
   review_hint?: string;
   organizer_bio?: string;
+  /** Porto wall clock, when the source states when it ends. */
+  end_time?: string;
 }
 
 const decodeHtml = (s: string) =>
@@ -352,6 +358,52 @@ async function fisgaListing(page: string): Promise<RawEvent[]> {
   );
   // The listing also shows past events (its archive); keep today onwards.
   return events.filter((e): e is RawEvent => !!e && e.iso_date! >= today);
+}
+
+/** LOOK.Sharp's website: one entry per date on each event's own page. */
+async function lookSharpListing(page: string): Promise<RawEvent[]> {
+  const get = async (url: string) => {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new Error(`LOOK.Sharp returned ${res.status} for ${url}`);
+    return res.text();
+  };
+  const links = lookSharpLinks(await get(page)).slice(0, 20);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' });
+  let read = 0;
+  const events = await Promise.all(
+    links.map(async (url) => {
+      try {
+        const html = await get(url);
+        read += 1;
+        return parseLookSharpEvent(html, url, today);
+      } catch (e) {
+        // Past events leave dead links on the page (404).
+        console.error(`LOOK.Sharp event ${url}: ${(e as Error).message}`);
+        return [];
+      }
+    }),
+  );
+  if (!read) throw new Error('LOOK.Sharp: no event page could be read');
+  return events.flat().map(({ sold_out, ...e }) => ({
+    ...e,
+    source_title: e.title,
+    source_description: e.description,
+    venue: 'LOOK.Sharp Cafe',
+    address: 'R. de Cimo de Vila 41, 4000-169 Porto',
+    city: 'Porto',
+    organizer: 'LOOK.Sharp Cafe Porto',
+    is_online: false,
+    english_eligible: looksEnglish(e.description),
+    event_language: looksEnglish(e.description) ? 'English' : '',
+    language_evidence: 'Event page written in English',
+    review_hint:
+      [sold_out ? "Sold out on LOOK.Sharp's page" : '', e.time ? '' : "Start time not listed on LOOK.Sharp's page; add it"]
+        .filter(Boolean)
+        .join(' · ') || undefined,
+  }));
 }
 
 // --- Lu.ma ----------------------------------------------------------------------
@@ -574,7 +626,8 @@ async function scrapeListing(url: string): Promise<RawEvent[]> {
     timeout: 30_000,
     formats: ['markdown'],
   });
-  const markdown = compactMarkdown(data?.markdown ?? data?.data?.markdown ?? '');
+  const { markdown: page, fullPhotoUrl } = shortenPhotoLinks(data?.markdown ?? data?.data?.markdown ?? '');
+  const markdown = compactMarkdown(page);
   if (markdown.trim().length < 50) return [];
 
   const request = {
@@ -620,7 +673,7 @@ async function scrapeListing(url: string): Promise<RawEvent[]> {
     return [];
   }
   const events = Array.isArray(json?.events) ? (json.events as RawEvent[]) : [];
-  return events.slice(0, MAX_EVENTS_PER_PAGE);
+  return events.slice(0, MAX_EVENTS_PER_PAGE).map((e) => ({ ...e, image_url: fullPhotoUrl(e.image_url) }));
 }
 
 // Only tokens that do not exist as ordinary English words. Words shared with
@@ -730,6 +783,7 @@ const PLATFORMS: Record<SourceId, string> = {
   'porto-coffee-week': 'Porto Coffee Week',
   fisga: 'Fisga',
   'ma-to': 'ma.to',
+  'look-sharp': 'LOOK.Sharp',
 };
 const platformName = (s: SourceId) => PLATFORMS[s] ?? s;
 
@@ -752,7 +806,9 @@ function sourceEventId(source: SourceId, raw: RawEvent): string | null {
   }
   try {
     const u = new URL(url);
-    return `${canonicalHost(u.host)}${u.pathname}`.replace(/\/$/, '').slice(0, 200);
+    const path = `${canonicalHost(u.host)}${u.pathname}`.replace(/\/$/, '').slice(0, 200);
+    // One LOOK.Sharp page sells every date of an event, so each date is its own card.
+    return source === 'look-sharp' ? `${path}~${raw.iso_date ?? ''}` : path;
   } catch {
     return `${source}:${raw.title}`.slice(0, 200);
   }
@@ -1416,13 +1472,13 @@ Deno.serve(async (req) => {
   } catch {
     // no body — full run
   }
-  const allSources: SourceId[] = ['eventbrite', 'meetup', 'luma', 'agenda-porto', 'porto-coffee-week', 'fisga', 'ma-to'];
-  // Fisga and ma.to run only when asked for by name (their own schedules).
+  const allSources: SourceId[] = ['eventbrite', 'meetup', 'luma', 'agenda-porto', 'porto-coffee-week', 'fisga', 'ma-to', 'look-sharp'];
+  // Fisga, ma.to and LOOK.Sharp run only when asked for by name (their own schedules).
   const sourceIds: SourceId[] = paused
     ? ['eventbrite']
     : requested.length
       ? allSources.filter((s) => requested.includes(s))
-      : allSources.filter((s) => s !== 'fisga' && s !== 'ma-to');
+      : allSources.filter((s) => !['fisga', 'ma-to', 'look-sharp'].includes(s));
 
   RUN_STARTED.at = Date.now();
 
@@ -1551,6 +1607,8 @@ Deno.serve(async (req) => {
           raws =
             source === 'fisga'
               ? await fisgaListing(page)
+              : source === 'look-sharp'
+                ? await lookSharpListing(page)
               : page === 'luma-discover'
                 ? await lumaDiscover()
               : paused
@@ -1567,6 +1625,8 @@ Deno.serve(async (req) => {
 
         for (const raw of raws) {
           if (elapsed() > STOP_EVENTS_MS) break;
+          // LOOK.Sharp is read from its own website.
+          if (source === 'meetup' && isLookSharpMeetup(raw.url)) continue;
           const id = sourceEventId(source, raw);
           // Already stored and still upcoming: keep it and move on.
           if (!refreshExisting && id && known.has(`${source}:${id}`)) continue;
@@ -1595,7 +1655,7 @@ Deno.serve(async (req) => {
           const listed = parseStart(raw);
           // Checking the event page's own date is the slow part; late in a run
           // the listing's date is used instead so the run can finish in time.
-          const verified = raw.url && elapsed() < STOP_VERIFY_MS ? await verifiedStart(raw.url) : null;
+          const verified = raw.url && source !== 'look-sharp' && elapsed() < STOP_VERIFY_MS ? await verifiedStart(raw.url) : null;
           // The event's own page says it is over: never queue or refresh it.
           if (verified?.past) continue;
           const confirmed = verified ? withListedClock(verified, raw) : null;
@@ -1729,6 +1789,9 @@ Deno.serve(async (req) => {
             title: raw.title.trim().slice(0, 300),
             ...(shortened ? {} : { description: t?.description ?? ((raw.description ?? '').slice(0, 4000) || null) }),
             starts_at: starts.toISOString(),
+            ...(raw.end_time && raw.iso_date && lisbonInstant(raw.iso_date, raw.end_time) > starts
+              ? { ends_at: lisbonInstant(raw.iso_date, raw.end_time).toISOString() }
+              : {}),
             time_label: confirmed
               ? portoTimeLabel(confirmed)
               : raw.time?.trim()?.slice(0, 20) || null,

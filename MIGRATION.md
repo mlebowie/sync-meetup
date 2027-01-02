@@ -211,3 +211,8 @@ A one-day event with "market" or "markets" in its title (Christmas market, vinta
 ## 24. Event Full instead of a SYNC waitlist
 
 SYNC sells no tickets in the MVP, so it keeps no waitlist of its own. An event tagged `sold-out` shows **Event Full** on a button that does nothing. If the event's own platform keeps a waitlist (Meetup, Eventbrite, Lu.ma), add the tag `platform-waitlist` too: the card and the event page then show "Join the waitlist on <platform> ↗", linking to the registration page (or the listing). Both are set in Edit on /curate ("Event full" and "Its platform keeps a waitlist"); the badge in /curate reads "Full" or "Full · waitlist link". The automatic curator drops `platform-waitlist` when spots open again.
+
+## LOOK.Sharp from its own website (Jan 2027)
+LOOK.Sharp Cafe's events come from look-sharp.net/events (source `look-sharp`, daily at 06:30 UTC), not from its
+Meetup group, which every Meetup run skips. Each date is its own card. Code: `supabase/functions/scrape-events/looksharp.ts`.
+Run it by hand: `select public.run_event_collector('look-sharp');`

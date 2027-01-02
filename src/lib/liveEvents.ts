@@ -1,10 +1,9 @@
 import { OrganizerLinks, loadOrganizerAvatars, loadOrganizerLinks, organizerKey } from '@/lib/organizerProfiles';
 import { supabase } from '@/integrations/supabase/client';
 import { SECTION_TAG_PREFIX, sectionsFromTags } from '@/lib/spotlight';
-import { Event, Participant, GroupSize, Recurrence } from '@/types/event';
+import { Event, GroupSize, Recurrence } from '@/types/event';
 import { toVibe } from '@/lib/vibe';
 import { normalizeCategory } from '@/lib/categories';
-import { mockParticipants, mockWomenParticipantIds } from '@/data/mockData';
 import { startTime24, time24 } from '@/lib/startTime';
 import { isMultiDay } from '@/lib/lisbonTime';
 
@@ -45,6 +44,7 @@ export interface EventRow {
   pet_friendly: boolean | null;
   good_first_event?: boolean | null;
   updated_at: string;
+  review_status?: string | null;
   created_at?: string | null;
   reviewed_at?: string | null;
 }
@@ -62,17 +62,6 @@ function hash(str: string): number {
   let h = 0;
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
   return h;
-}
-
-const womenParticipants = mockParticipants.filter((p) => mockWomenParticipantIds.includes(p.id));
-
-/** Sample attendee faces for admin test mode only; women-only events only ever show women. */
-export function sampleFacesFor(id: string, womenOnly = false): Participant[] {
-  const pool = womenOnly ? womenParticipants : mockParticipants;
-  const h = hash(id);
-  const count = Math.min(2 + (h % 3), pool.length);
-  const start = h % pool.length;
-  return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
 }
 
 function timeLabel(date: Date, raw: string | null): string {
@@ -100,7 +89,7 @@ export function rowToEvent(row: EventRow): Event {
     : knownCapacity > 0 ? Math.max(knownCapacity, going + 1) : 0;
   // Sold-out events show as full, so the card offers the waitlist instead of registration.
   const attendees = soldOut ? capacity : going;
-  const source = (['meetup', 'eventbrite', 'luma', 'agenda-porto', 'porto-coffee-week', 'expat-girls-porto', 'partner', 'fisga', 'ma-to'] as const).includes(
+  const source = (['meetup', 'eventbrite', 'luma', 'agenda-porto', 'porto-coffee-week', 'expat-girls-porto', 'partner', 'fisga', 'ma-to', 'look-sharp'] as const).includes(
     row.source as 'meetup',
   )
     ? (row.source as Event['source'])
@@ -112,6 +101,8 @@ export function rowToEvent(row: EventRow): Event {
     description: row.description || `${row.category ?? 'Social'} event in Porto. Details on ${source}.`,
     date,
     endDate: row.ends_at && isMultiDay(row.starts_at, row.ends_at) ? new Date(row.ends_at) : undefined,
+    endsAt: row.ends_at ? new Date(row.ends_at) : undefined,
+    hidden: row.review_status === 'rejected',
     time: timeLabel(date, row.time_label),
     location: row.location || row.venue_name || 'Porto, Portugal',
     venueName: row.venue_name?.trim() || undefined,
@@ -122,7 +113,7 @@ export function rowToEvent(row: EventRow): Event {
     groupSize: (row.group_size as GroupSize) ?? 'medium',
     maxParticipants: capacity,
     currentParticipants: attendees,
-    // No real attendee list yet: faces are added only in admin test mode (EventsContext).
+    // Members registered on SYNC are added in EventsContext.
     participants: [],
     category: normalizeCategory(row.category, row.title),
     tags: visibleTags.length ? visibleTags : [row.category || 'social'],
